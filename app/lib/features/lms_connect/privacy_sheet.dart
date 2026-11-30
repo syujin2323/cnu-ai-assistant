@@ -5,8 +5,10 @@
 // 알림 접근 권한(스토어 공개 뒤)은 그 기능이 들어가는 빌드부터 넣는다. '처리방침 전체 보기'는 처리방침 전문을 외부 브라우저가 아니라 앱 안의 덮개
 // 화면으로 연다(`design/widgets/legal_document.dart`). '확인했어요'를 누르면 시트는 true를 돌려주고 폼이 동의를
 // 체크한다(폼의 동의 칸은 이 시트를 열지 않아도 바로 체크된다). 서버 신호 푸시(FCM) 줄은 원격 스위치
-// `push_signal_enabled`가 켜졌을 때만 넣는다(그때부터 그 처리를 함, `platform/push.dart`).
+// `push_signal_enabled`가 켜졌을 때만 넣는다(그때부터 그 처리를 함, `platform/push.dart`). 의견 보내기 줄은
+// `feedback_open`이 켜졌을 때만 넣는다.
 
+import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_sheet.dart';
@@ -40,6 +42,7 @@ class PrivacySheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pushSignal = ref.watch(pushSignalEnabledProvider).value ?? false;
+    final feedback = ref.watch(feedbackOpenProvider).value ?? false;
     final colors = AppColors.of(context);
     Widget section(String title, List<String> lines) => Padding(
       padding: const EdgeInsets.only(top: AppSpace.s20),
@@ -89,6 +92,7 @@ class PrivacySheet extends ConsumerWidget {
             '앱이 멈추거나 오류가 나면 오류 종류와 코드 위치, 기기 모델·OS 버전, 설치마다 만든 무작위 값을 Google(Firebase Crashlytics)로 보내고 90일 동안 남아요. 할 일·일정·학번 같은 내용은 보내지 않아요.',
             '하루 한 번 날짜별 숫자(계획 화면을 봤는지, 계획을 확정했는지, 동기화 시도·성공 수, 설치 후 며칠째인지 등)를 보내요. 무작위 값도 붙이지 않고, 서버는 날짜별 합계에 더하기만 해요. ‘나’ 탭 › AI의 사용 지표 보내기에서 언제든 끌 수 있어요.',
             if (pushSignal) syncSignalPrivacyLine,
+            if (feedback) '‘나’ 탭에서 의견을 보내면 쓴 글과 앱 버전·기기 종류가 앱 서버에 90일 남아요. 학번이나 이름은 함께 보내지 않아요.',
           ]),
           section('알아 둘 것', const [
             '꼭 허락해야 하는 권한은 없어요.',
