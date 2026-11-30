@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:cnu_ai_assistant/domain/task_week.dart';
+import 'package:cnu_ai_assistant/features/me/feedback_controller.dart';
 import 'package:cnu_ai_assistant/lms/account.dart';
 import 'package:cnu_ai_assistant/lms/cookie_vault.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -144,6 +145,7 @@ class DataDeletion {
       return _failed(error);
     }
     _ref.invalidate(installTokenStoreProvider);
+    _ref.invalidate(feedbackControllerProvider);
     appLog('data_deleted', area: 'me');
     return const Ok(null);
   }

@@ -29,6 +29,9 @@ abstract final class RemoteConfigKeys {
   /// 서버 신호 푸시(FCM 토픽 구독)를 쓰는 스위치. 켜는 때는 관리자가 콘솔에서 정한다(2026-11-18에 켬). 꺼져 있으면
   /// 앱은 FCM 토큰을 만들지 않고 토픽을 구독하지 않는다(docs/architecture.md '환경 변수').
   static const pushSignalEnabled = 'push_signal_enabled';
+
+  /// 10 나의 '의견 보내기'를 여는 스위치. 공개 처리방침에 의견 보내기가 시행된 뒤 관리자가 콘솔에서 켠다.
+  static const feedbackOpen = 'feedback_open';
 }
 
 /// `lms_sync_budget`의 앱 기본값(임시값). docs/architecture.md '환경 변수'의 JSON과 같다.
@@ -56,6 +59,7 @@ final Map<String, Object> remoteConfigDefaults = {
   RemoteConfigKeys.minAppVersion: '0.0.0',
   RemoteConfigKeys.aiOpen: false,
   RemoteConfigKeys.pushSignalEnabled: false,
+  RemoteConfigKeys.feedbackOpen: false,
 };
 
 /// 앱 시작 때 `runApp` 전에 한 번 부른다.
