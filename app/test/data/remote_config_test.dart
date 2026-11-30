@@ -18,6 +18,7 @@ void main() {
         'min_app_version',
         'ai_open',
         'push_signal_enabled',
+        'feedback_open',
       ]),
     );
     expect(remoteConfigDefaults['lms_enabled'], isTrue);
@@ -27,6 +28,8 @@ void main() {
     expect(remoteConfigDefaults['ai_open'], isFalse);
     // 콘솔에서 켜기 전에는(설정을 받지 못했을 때도) 서버 신호 푸시(FCM)를 쓰지 않는다.
     expect(remoteConfigDefaults['push_signal_enabled'], isFalse);
+    // 처리방침에 의견 보내기가 시행되기 전에는 의견 보내기를 보이지 않는다.
+    expect(remoteConfigDefaults['feedback_open'], isFalse);
     const documented = {
       'listMinIntervalMin': 10,
       'listMaxPerDay': 8,
