@@ -52,7 +52,7 @@ function inputOf(body: ParseInput): ParseInput {
   };
 }
 
-function installTokenOf(req: Request): string {
+export function installTokenOf(req: Request): string {
   const token = req.get(INSTALL_TOKEN_HEADER);
   if (token === undefined || !INSTALL_TOKEN_PATTERN.test(token)) {
     throw new HttpError(

@@ -50,7 +50,7 @@ export function decideQuota(
 }
 
 /** 문서의 count. 없거나 숫자가 아니면 0으로 본다. */
-function countOf(data: unknown): number {
+export function countOf(data: unknown): number {
   if (typeof data !== "object" || data === null || !("count" in data)) {
     return 0;
   }

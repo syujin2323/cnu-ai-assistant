@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["id", "category", "text", "appVersion", "platform"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$",
+      "not": { "pattern": "^__.*__$" }
+    },
+    "category": {
+      "type": ["string", "null"],
+      "enum": ["bug", "idea", "other", null]
+    },
+    "text": { "type": "string" },
+    "appVersion": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$"
+    },
+    "platform": { "enum": ["android", "ios"] }
+  }
+}

@@ -20,6 +20,17 @@ export const aiDailyLimitTotal = defineInt("AI_DAILY_LIMIT_TOTAL", {
   default: 400,
 });
 
+/** 설치당 하루 의견 보내기 횟수. 넘으면 429 install_limit. */
+export const feedbackDailyLimitPerInstall = defineInt(
+  "FEEDBACK_DAILY_LIMIT_PER_INSTALL",
+  { default: 3 },
+);
+
+/** 서비스 전체 하루 의견 보내기 상한. 넘으면 503 service_limit. */
+export const feedbackDailyLimitTotal = defineInt("FEEDBACK_DAILY_LIMIT_TOTAL", {
+  default: 300,
+});
+
 /** true면 App Check 검증 실패를 401로 거부하고, false면 로그의 appCheck 필드에만 남긴다. */
 export const appCheckEnforce = defineBoolean("APP_CHECK_ENFORCE", {
   default: false,
