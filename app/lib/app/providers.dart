@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/plan_controller.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
+import 'package:cnu_ai_assistant/data/api/feedback_client.dart';
 import 'package:cnu_ai_assistant/data/api/install_token.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
 import 'package:cnu_ai_assistant/data/api/server_api.dart';
@@ -21,6 +22,7 @@ import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/db/demo_database_files.dart';
 import 'package:cnu_ai_assistant/data/demo/demo_seed.dart';
 import 'package:cnu_ai_assistant/data/plan_recalculator.dart';
+import 'package:cnu_ai_assistant/data/remote_config.dart';
 import 'package:cnu_ai_assistant/data/repositories/briefing_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/class_exception_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/class_slot_repository.dart';
@@ -57,6 +59,7 @@ import 'package:cnu_ai_assistant/lms/lms_config.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -377,6 +380,25 @@ final apiProvider = Provider<ServerApi>((ref) {
 final parseClientProvider = Provider<ParseClient>(
   (ref) => ParseClient(ref.watch(apiProvider), aiOpen: readAiOpen),
 );
+
+final feedbackClientProvider = Provider<FeedbackClient>(
+  (ref) => FeedbackClient(ref.watch(apiProvider)),
+);
+
+/// Remote Config `feedback_open`. 가져오기가 끝난 뒤의 값이고, 읽지 못하면 닫힌 것으로 본다.
+final feedbackOpenProvider = FutureProvider<bool>((ref) async {
+  await ref.watch(remoteConfigFetchProvider).done;
+  try {
+    return FirebaseRemoteConfig.instance.getBool(RemoteConfigKeys.feedbackOpen);
+  } on Exception catch (error) {
+    appLog(
+      'feedback_open_read_failed',
+      area: 'feedback',
+      data: {'error': errorKind(error)},
+    );
+    return false;
+  }
+});
 
 /// 지금 시각. 테스트는 `FixedClock`으로 덮어쓴다.
 final clockProvider = Provider<Clock>((ref) => const Clock());
