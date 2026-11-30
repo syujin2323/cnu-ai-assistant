@@ -7,6 +7,9 @@ enum FeedbackPlatform { android, ios }
 
 abstract final class FeedbackLimits {
   static const textLengthRange = (low: 5, high: 1000);
+
+  /// 서버 설정 `FEEDBACK_DAILY_LIMIT_PER_INSTALL`의 기본값. 화면 문구에만 쓰고, 횟수는 서버가 센다.
+  static const sendsPerDay = 3;
 }
 
 final class FeedbackDraft {

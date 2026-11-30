@@ -33,6 +33,7 @@ import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
+import 'package:cnu_ai_assistant/features/me/feedback_screen.dart';
 import 'package:cnu_ai_assistant/features/me/me_controller.dart';
 import 'package:cnu_ai_assistant/features/me/timetable_screen.dart';
 import 'package:cnu_ai_assistant/features/me/widgets/me_rows.dart';
@@ -53,6 +54,8 @@ class MeScreen extends ConsumerWidget {
     final exit = ref.watch(demoExitProvider);
     final version = ref.watch(appVersionProvider).value;
     final contact = contactEmailFrom(privacyPolicyMarkdown);
+    final feedbackOpen =
+        !demo && (ref.watch(feedbackOpenProvider).value ?? false);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -158,6 +161,13 @@ class MeScreen extends ConsumerWidget {
               child: MeGroup(
                 title: '앱 정보',
                 children: [
+                  if (feedbackOpen)
+                    MeRow(
+                      icon: AppIconName.send,
+                      label: '의견 보내기',
+                      sub: '불편한 점이나 바라는 점을 알려 주세요',
+                      onTap: () => openFeedbackScreen(context, ref),
+                    ),
                   MeRow(
                     icon: AppIconName.shield,
                     label: LegalDocument.privacy.title,
