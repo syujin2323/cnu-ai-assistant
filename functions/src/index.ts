@@ -14,6 +14,8 @@ import { ClaudeProvider } from "./ai/claude.js";
 import type { ParseDeps } from "./ai/parse.js";
 import { FirestoreQuotaStore } from "./ai/quota.js";
 import { createApp } from "./app.js";
+import type { FeedbackDeps } from "./feedback/feedback.js";
+import { FirestoreFeedbackStore } from "./feedback/store.js";
 import { adminAppCheckVerifier } from "./http/app_check.js";
 import type { MetricsDeps } from "./metrics/metrics.js";
 import { FirestoreMetricsStore } from "./metrics/store.js";
@@ -21,6 +23,8 @@ import {
   aiDailyLimitPerInstall,
   aiDailyLimitTotal,
   appCheckEnforce,
+  feedbackDailyLimitPerInstall,
+  feedbackDailyLimitTotal,
   llmApiKey,
   syncSignalEnabled,
 } from "./params.js";
@@ -66,6 +70,19 @@ const metricsDeps: MetricsDeps = {
   }),
 };
 
+const feedbackDeps: FeedbackDeps = {
+  store: new FirestoreFeedbackStore(() => getFirestore()),
+  verifyAppCheck: adminAppCheckVerifier,
+  config: () => ({
+    limits: {
+      perInstall: feedbackDailyLimitPerInstall.value(),
+      total: feedbackDailyLimitTotal.value(),
+    },
+    enforceAppCheck: appCheckEnforce.value(),
+    skipAppCheck: isEmulator(),
+  }),
+};
+
 /** API 함수. 비밀값은 쓰는 것만 묶는다. */
 export const api = onRequest(
   {
@@ -76,7 +93,13 @@ export const api = onRequest(
     cors: false,
     secrets: [llmApiKey],
   },
-  createApp({ routes: apiRoutes({ parse: parseDeps, metrics: metricsDeps }) }),
+  createApp({
+    routes: apiRoutes({
+      parse: parseDeps,
+      metrics: metricsDeps,
+      feedback: feedbackDeps,
+    }),
+  }),
 );
 
 const syncSignalDeps: SyncSignalDeps = {

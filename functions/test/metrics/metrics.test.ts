@@ -8,7 +8,7 @@ import type { RequestLogLine } from "../../src/http/request-log.js";
 import type { MetricsDeps } from "../../src/metrics/metrics.js";
 import type { MetricsReport } from "../../src/metrics/report.js";
 import { apiRoutes } from "../../src/routes.js";
-import { unusedParseDeps } from "../support/deps.js";
+import { unusedFeedbackDeps, unusedParseDeps } from "../support/deps.js";
 import { sampleReport } from "../support/metrics.js";
 import { withServer } from "../support/server.js";
 
@@ -63,7 +63,11 @@ async function post(
 ) {
   const app = createApp({
     log: (line) => h.lines.push(line),
-    routes: apiRoutes({ parse: unusedParseDeps, metrics: h.deps }),
+    routes: apiRoutes({
+      parse: unusedParseDeps,
+      metrics: h.deps,
+      feedback: unusedFeedbackDeps,
+    }),
   });
   return withServer(app, async (base) => {
     const res = await fetch(`${base}/v1/metrics`, {
