@@ -2,10 +2,7 @@
 
 충남대학교 심화프로젝트랩 팀 프로젝트다. Claude는 아래 규칙을 지키며 작업한다. Git과 GitHub 작업은 무엇을 왜 하는지 한 줄로 설명하면서 진행한다. 사용자가 규칙에 어긋나는 일을 요청하면 이유를 한 줄로 설명한 뒤 규칙에 맞는 방법을 제안한다.
 
-팀이 정한 구조와 결정은 아래 두 문서에 있다. 작업 전에 관련 부분을 확인하고, 여기와 다른 방향으로 가야 하면 먼저 사용자에게 묻는다. LMS 동작 규칙은 `docs/lms.md`에 있다. `app/lib/lms/`를 고칠 때는 그 문서를 먼저 읽는다. 화면이 보여 주는 것과 동작은 `docs/screens.md`에 있다. `app/lib/features/`의 화면을 만들거나 고칠 때는 그 문서의 해당 화면 절을 먼저 읽는다.
-
-@docs/architecture.md
-@docs/decisions.md
+팀이 정한 구조는 `docs/architecture.md`, 결정과 그 이유는 `docs/decisions.md`(시간순이고 뒤 항목이 앞 항목을 바꿀 수 있다)에 있다. 두 문서는 커서 자동으로 읽어 들이지 않는다. 작업 전에 관련 절을 찾아 읽고(`grep -n '^## ' docs/architecture.md`로 절 목록을, `grep -n '키워드' docs/decisions.md`로 관련 결정을 찾는다), 여기와 다른 방향으로 가야 하면 먼저 사용자에게 묻는다. LMS 동작 규칙은 `docs/lms.md`에 있다. `app/lib/lms/`를 고칠 때는 그 문서를 먼저 읽는다. 화면이 보여 주는 것과 동작은 `docs/screens.md`에 있다. `app/lib/features/`의 화면을 만들거나 고칠 때는 그 문서의 해당 화면 절을 먼저 읽는다.
 
 ## 이름과 식별자
 
