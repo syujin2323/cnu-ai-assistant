@@ -151,6 +151,7 @@ void main() {
         expect(find.text('09:00–10:00 · 끝난 지 1시간 2분'), findsOneWidget);
         // 시간표에는 수업·일정·뒤 블록이 있고, 끝난 블록은 접혀 있다.
         expect(find.textContaining('자료구조'), findsWidgets);
+        await scrollTo(tester, find.textContaining('상담'));
         expect(find.textContaining('상담'), findsWidgets);
         expect(find.bySemanticsLabel('과제 1 완료로 표시'), findsOneWidget);
         expect(find.text('지난 일정 1개 보기'), findsOneWidget);
@@ -531,6 +532,7 @@ void main() {
 
         final (shown, _) = await pumpHome(tester, textScale: textScale);
         await addRules(shown);
+        await scrollTo(tester, find.textContaining('점심 · 30분'));
         expect(find.text('이동 20분'), findsWidgets);
         expect(find.textContaining('점심 · 30분'), findsOneWidget);
         await shown.dispose(tester);
@@ -544,7 +546,9 @@ void main() {
         expect(find.text('이동 20분'), findsNothing);
         expect(find.textContaining('점심 · 30분'), findsNothing);
         // 이동·점심 카드만 숨기고 수업은 그대로 그린다.
+        await scrollTo(tester, find.text('자료구조'));
         expect(find.text('자료구조'), findsOneWidget);
+        expect(find.text('이동 20분'), findsNothing);
         await hidden.dispose(tester);
       });
 

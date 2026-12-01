@@ -1,0 +1,47 @@
+import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/pump_app.dart';
+import 'today_screen_test.dart' show pumpHome;
+
+void main() {
+  for (final (textScale, size) in [
+    (1.0, phonePortrait),
+    (2.0, phonePortrait),
+    (1.0, tabletLandscape),
+  ]) {
+    testWidgets('글자 배율 $textScale, $size: 카드를 보이고 누르면 이번 주 돌아보기를 연다', (
+      tester,
+    ) async {
+      final (app, _) = await pumpHome(tester, textScale: textScale, size: size);
+      final card = find.semantics.byLabel('이번 주 돌아보기 열기');
+
+      expect(card, findsOneWidget);
+      expect(find.textContaining('13:00 · '), findsOneWidget);
+      expect(find.text('0/1'), findsOneWidget);
+      final style = DefaultTextStyle.of(tester.element(find.text('0/1'))).style;
+      expect(style.color, AppColors.dark.ink);
+
+      tester.semantics.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.byType(WeekReviewScreen), findsOneWidget);
+      expect(find.text('이번 주 0% 해냈어요'), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(WeekReviewScreen), findsNothing);
+      await app.dispose(tester);
+    });
+  }
+
+  testWidgets('오늘 일정과 할 일이 없으면 그렇게 말하고 진행 막대를 두지 않는다', (tester) async {
+    final app = await pumpTestApp(tester, now: DateTime(2026, 11, 16, 11));
+    await tester.pumpAndSettle();
+
+    expect(find.text('오늘 남은 일정이 없어요'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await app.dispose(tester);
+  });
+}
