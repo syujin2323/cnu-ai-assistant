@@ -28,6 +28,7 @@ const Map<String, List<Duration>> _durations = {
   'stagger.list': [AppMotion.staggerList, AppMotion.staggerListHomeCard],
   'stagger.word': [AppMotion.staggerWord, AppMotion.wordBlurIn],
   'layer': [AppMotion.layer],
+  'expand': [AppMotion.expand, AppMotion.expandContentDelay],
   'toast': [
     AppMotion.toastIn,
     AppMotion.toastFade,
