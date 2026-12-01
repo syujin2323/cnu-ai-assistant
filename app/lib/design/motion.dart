@@ -150,6 +150,11 @@ abstract final class AppMotion {
   /// layer: 전체 화면 덮개. 오른쪽에서 들어온다. 곡선은 [AppEase.emphasized].
   static const Duration layer = Duration(milliseconds: 550);
 
+  /// expand: 카드를 제자리에서 전체 화면으로 펼친다. 곡선은 [AppEase.emphasized]. 안의 내용은
+  /// [expandContentDelay]부터 나타난다.
+  static const Duration expand = Duration(milliseconds: 400);
+  static const Duration expandContentDelay = Duration(milliseconds: 160);
+
   /// toast: 등장 시간. 아래 [toastOffset]에서 올라오고([AppEase.toast]), 투명도는 [toastFade] 동안
   /// 바뀐다([AppEase.fade]). 사라질 때는 거꾸로다.
   static const Duration toastIn = Duration(milliseconds: 450);
