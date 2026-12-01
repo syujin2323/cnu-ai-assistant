@@ -35,6 +35,47 @@ String weekChangeTextOf(List<WeekTally> tallies) => weekChangeText(
   lastWeek: computeKeptPercent(tallies[tallies.length - 2]),
 );
 
+/// 이번 주 돌아보기의 주말 여유. 오늘부터 일요일까지의 하루([dayHomeProvider])와 할 일·규칙을 읽는다.
+final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
+  final now = ref.watch(minuteClockProvider);
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  final today = logicalDate(now, dayBoundaryMin: boundary);
+  final homes = List.generate(
+    DateTime.sunday + 1 - today.weekday,
+    (i) => ref.watch(
+      dayHomeProvider(DateTime(today.year, today.month, today.day + i)),
+    ),
+  );
+  final tasks = ref.watch(taskEntriesProvider);
+  final config = ref.watch(plannerConfigProvider);
+  final failed = [tasks, ...homes].where((value) => value.hasError);
+  if (failed.isNotEmpty) {
+    return AsyncError(failed.first.error!, failed.first.stackTrace!);
+  }
+  final entries = tasks.value;
+  if (entries == null || config == null || homes.any((h) => h.value == null)) {
+    return const AsyncLoading();
+  }
+  return AsyncData(
+    summarizeWeekend(
+      entries,
+      days: [
+        for (final home in homes.map((h) => h.value!))
+          (
+            date: home.date,
+            free: home.free,
+            blocks: [for (final item in home.blocks) item.block],
+          ),
+      ],
+      monday: logicalWeekStart(now, dayBoundaryMin: boundary),
+      now: now,
+      config: config,
+    ),
+  );
+});
+
 /// 02 홈의 이번 주 카드.
 final weekReviewCardProvider = Provider<AsyncValue<WeekReviewCardContent>>((
   ref,

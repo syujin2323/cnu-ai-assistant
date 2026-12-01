@@ -1,6 +1,8 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/weekend_compare_bars.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,7 @@ class WeekReviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tallies = ref.watch(weekTalliesProvider).value;
+    final weekend = ref.watch(weekendCopyProvider).value;
     return WeekReviewTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -47,8 +50,23 @@ class WeekReviewScreen extends ConsumerWidget {
                   child: BackButton(),
                 ),
                 const SizedBox(height: AppSpace.s16),
-                if (tallies != null)
+                if (tallies != null) ...[
                   Text(weekChangeTextOf(tallies), style: AppText.heading),
+                  const SizedBox(height: AppSpace.s16),
+                  _ChartCard(child: WeekRateChart(tallies: tallies)),
+                ],
+                if (weekend != null) ...[
+                  const SizedBox(height: AppSpace.s32),
+                  Text(weekend.fact, style: AppText.heading),
+                  Text(
+                    weekend.meaning,
+                    style: AppText.heading.copyWith(
+                      color: AppColors.dark.accent,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.s16),
+                  _ChartCard(child: WeekendCompareBars(copy: weekend)),
+                ],
               ],
             ),
           ),
@@ -56,4 +74,20 @@ class WeekReviewScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 그래프를 담는 한 단계 밝은 카드.
+class _ChartCard extends StatelessWidget {
+  const _ChartCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: AppColors.dark.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+    ),
+    child: Padding(padding: const EdgeInsets.all(AppSpace.s20), child: child),
+  );
 }

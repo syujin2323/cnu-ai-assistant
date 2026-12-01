@@ -239,4 +239,24 @@ void main() {
     );
     expect(progress(const [], const []), (done: 0, total: 0));
   });
+
+  test('주말 여유는 오늘의 지금 뒤 빈 시간부터 채워 목표 요일을 정한다', () {
+    final copy = summarizeWeekend(
+      [entry(1, due: nov(21, 9), estimateMin: 240)],
+      days: [
+        (date: nov(18), free: [TimeSpan(nov(18, 8), nov(18, 12))], blocks: []),
+        (
+          date: nov(19),
+          free: [TimeSpan(nov(19, 9), nov(19, 12))],
+          blocks: [block(1, 19, 13, 14, PlanBlockStatus.confirmed)],
+        ),
+      ],
+      monday: monday,
+      now: now,
+      config: PlannerConfig.from(const []),
+    );
+
+    expect(copy.fact, '미루면 주말이 3시간 줄어요');
+    expect(copy.meaning, '목요일까지 끝내면 토요일은 통째로 쉬어요');
+  });
 }

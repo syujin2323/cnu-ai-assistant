@@ -28,7 +28,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WeekReviewScreen), findsOneWidget);
       expect(find.text('이번 주 0% 해냈어요'), findsOneWidget);
+      expect(find.text('4주 전'), findsOneWidget);
+      expect(find.text('–'), findsNWidgets(4));
+      await scrollTo(tester, find.text('이번 주 몫을 다 해 뒀어요'));
+      expect(find.text('20시간'), findsNWidgets(2));
+      expect(
+        tester
+            .widgetList<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .map((bar) => bar.value),
+        [1.0, 1.0],
+      );
 
+      await tester.dragUntilVisible(
+        find.byType(BackButton),
+        find.byType(ListView).last,
+        const Offset(0, 300),
+      );
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(WeekReviewScreen), findsNothing);
