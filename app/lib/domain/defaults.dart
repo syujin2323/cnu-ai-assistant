@@ -94,6 +94,9 @@ abstract final class Defaults {
   /// 블록이 그 과목 수업의 끝(또는 시작)에서 이 분 안이면 '관련 수업과 가까움'으로 본다.
   static const int nearClassMin = 30;
 
+  /// 이번 주 돌아보기의 주말 여유 기준: 토·일 합계 20시간(하루 10시간). 기획 명세의 임시값.
+  static const int weekendBaseMin = 20 * 60;
+
   /// 옮기기 시트('어디로 옮길까요?', `suggestSlots`)가 보이는 다른 시간 수.
   static const int alternativeSlotCount = 3;
 
