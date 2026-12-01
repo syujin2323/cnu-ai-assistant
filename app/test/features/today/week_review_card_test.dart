@@ -53,6 +53,26 @@ void main() {
     });
   }
 
+  testWidgets('할 일을 체크하면 남은 수가 바뀌고, 풀면 남은 일로 돌린다', (tester) async {
+    final (app, _) = await pumpHome(tester, textScale: 2.0);
+    tester.semantics.tap(find.semantics.byLabel('이번 주 돌아보기 열기'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('이번 주 남은 할 일 1개'));
+    final row = find.semantics.byLabel('과제 1, D-4');
+
+    tester.semantics.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('건너뛰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
+
+    tester.semantics.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('이번 주 남은 할 일 1개'), findsOneWidget);
+    expect(find.text('과제 1 · 남은 일로 돌렸어요'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   testWidgets('오늘 일정과 할 일이 없으면 그렇게 말하고 진행 막대를 두지 않는다', (tester) async {
     final app = await pumpTestApp(tester, now: DateTime(2026, 11, 16, 11));
     await tester.pumpAndSettle();

@@ -20,6 +20,7 @@ TaskEntry entry(
   int? estimateMin,
   DateTime? completedAt,
   bool gone = false,
+  bool submitted = false,
 }) => TaskEntry(
   task: Task(
     id: id,
@@ -31,7 +32,7 @@ TaskEntry entry(
     estimateMin: estimateMin,
     completedAt: completedAt,
   ),
-  lmsItem: gone
+  lmsItem: gone || submitted
       ? LmsItem(
           id: id,
           remoteKey: 'k$id',
@@ -43,7 +44,8 @@ TaskEntry entry(
           dueTimeUnknown: false,
           firstSeenAt: now,
           lastSeenAt: now,
-          missCount: Defaults.lmsGoneMissCount,
+          missCount: gone ? Defaults.lmsGoneMissCount : 0,
+          submitted: submitted,
           contentHash: 'h',
         )
       : null,
@@ -258,5 +260,37 @@ void main() {
 
     expect(copy.fact, '미루면 주말이 3시간 줄어요');
     expect(copy.meaning, '목요일까지 끝내면 토요일은 통째로 쉬어요');
+  });
+
+  test('할 일 체크는 이번 주 마감의 남은 일과 오늘 끝낸 일을 마감 순으로 둔다', () {
+    final rows = listWeekChecklist(
+      [
+        entry(1, due: nov(20, 9)),
+        entry(2, due: nov(18, 9), status: TaskStatus.done, completedAt: now),
+        entry(
+          3,
+          due: nov(17, 9),
+          status: TaskStatus.done,
+          completedAt: nov(17),
+        ),
+        entry(4, due: nov(24, 9)),
+        entry(
+          5,
+          due: nov(17, 9),
+          status: TaskStatus.done,
+          completedAt: nov(18, 8),
+          submitted: true,
+        ),
+      ],
+      monday: monday,
+      now: now,
+      dayBoundaryMin: Defaults.dayBoundaryMin,
+    );
+
+    expect([for (final row in rows) row.entry.task.id], [5, 2, 1]);
+    expect([for (final row in rows) row.dueDayOffset], [-1, 0, 2]);
+    expect([for (final row in rows) row.canToggle], [false, true, true]);
+    expect(weekChecklistTitleText(rows), '이번 주 남은 할 일 1개');
+    expect(weekChecklistTitleText(rows.sublist(0, 2)), '이번 주 할 일을 모두 끝냈어요');
   });
 }

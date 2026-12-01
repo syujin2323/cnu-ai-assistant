@@ -1,6 +1,8 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/weekend_compare_bars.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -31,6 +33,7 @@ class WeekReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tallies = ref.watch(weekTalliesProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
+    final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -66,6 +69,18 @@ class WeekReviewScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpace.s16),
                   _ChartCard(child: WeekendCompareBars(copy: weekend)),
+                ],
+                // 이번 주 마감이 없으면 영역 1의 문구가 이미 말하므로 두지 않는다.
+                if (checklist != null && (tallies?.last.total ?? 0) > 0) ...[
+                  const SizedBox(height: AppSpace.s32),
+                  Text(
+                    weekChecklistTitleText(checklist),
+                    style: AppText.heading,
+                  ),
+                  if (checklist.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.s16),
+                    _ChartCard(child: WeekChecklist(rows: checklist)),
+                  ],
                 ],
               ],
             ),

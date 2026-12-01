@@ -76,6 +76,26 @@ final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
   );
 });
 
+/// 이번 주 돌아보기의 할 일 체크.
+final weekChecklistProvider = Provider<AsyncValue<List<WeekChecklistRow>>>((
+  ref,
+) {
+  final now = ref.watch(minuteClockProvider);
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  return ref
+      .watch(taskEntriesProvider)
+      .whenData(
+        (tasks) => listWeekChecklist(
+          tasks,
+          monday: logicalWeekStart(now, dayBoundaryMin: boundary),
+          now: now,
+          dayBoundaryMin: boundary,
+        ),
+      );
+});
+
 /// 02 홈의 이번 주 카드.
 final weekReviewCardProvider = Provider<AsyncValue<WeekReviewCardContent>>((
   ref,
