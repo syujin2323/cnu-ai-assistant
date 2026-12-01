@@ -167,6 +167,54 @@ WeekendCopy weekendCopy({
   );
 }
 
+typedef WeekReviewDay = ({
+  DateTime date,
+  List<TimeSpan> free,
+  List<PlanBlock> blocks,
+});
+
+/// 오늘부터 일요일까지의 [days](첫날이 오늘)로 주말 여유 문구와 막대를 정한다.
+WeekendCopy summarizeWeekend(
+  List<TaskEntry> tasks, {
+  required List<WeekReviewDay> days,
+  required DateTime monday,
+  required DateTime now,
+  required PlannerConfig config,
+}) {
+  final today = days.first.date;
+  final unplacedMin = countUnplacedMin(
+    tasks,
+    monday: monday,
+    now: now,
+    // 하루 경계를 넘는 블록은 두 날에 모두 들어 있으므로 한 번만 센다.
+    confirmedMinByTask: sumConfirmedMinByTask(
+      {for (final block in days.expand((day) => day.blocks)) block.id: block}
+          .values,
+      now,
+    ),
+    config: config,
+  );
+  final weekdays = [
+    for (final day in days.where((d) => d.date.weekday <= DateTime.friday))
+      (
+        date: day.date,
+        freeMin: sumFreeMinFrom(
+          day.free,
+          after: day.date == today ? now : null,
+        ),
+      ),
+  ];
+  final freeMin = weekdays.fold(0, (sum, day) => sum + day.freeMin);
+  return weekendCopy(
+    unplacedMin: unplacedMin,
+    targetWeekday: unplacedMin == 0
+        ? null
+        : findTargetWeekday(unplacedMin: unplacedMin, days: weekdays),
+    todayWeekday: today.weekday,
+    shortMin: math.max(0, unplacedMin - freeMin),
+  );
+}
+
 typedef NextItem = ({DateTime start, String title, int startsInMin});
 
 /// 지금 뒤에 시작하는 첫 일정: 휴강하지 않은 수업, 일정, 고정 일정, 확정 블록. [items]는 `dayItems`의 순서(시작
