@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
@@ -270,15 +271,77 @@ TodayProgress countTodayProgress(
       .where((item) => counted.contains(item.block.status))
       .map((item) => item.block.taskId)
       .toSet();
-  final today = tasks.where((entry) {
-    final completedAt = entry.task.completedAt;
-    return blockTaskIds.contains(entry.task.id) ||
-        (completedAt != null &&
-            !completedAt.isBefore(todayStart) &&
-            completedAt.isBefore(todayEnd));
-  });
+  final today = tasks.where(
+    (entry) =>
+        blockTaskIds.contains(entry.task.id) ||
+        _completedIn(entry, todayStart, todayEnd),
+  );
   return (
     done: today.where((entry) => entry.isDone).length,
     total: today.length,
   );
+}
+
+/// 이번 주 돌아보기의 할 일 체크 한 줄. [dueDayOffset]은 마감까지 남은 날(같은 이름의 함수 값)이다.
+final class WeekChecklistRow {
+  const WeekChecklistRow({required this.entry, required this.dueDayOffset});
+
+  final TaskEntry entry;
+  final int dueDayOffset;
+
+  /// LMS가 제출·출석 인정을 알려 준 일은 앱에서 되돌릴 수 없어 체크를 풀지 못한다.
+  bool get canToggle =>
+      entry.lmsItem?.submitted != true && entry.lmsItem?.officiallyDone != true;
+}
+
+/// 이번 주 마감([isDueInWeek]) 가운데 남은 일과 오늘 끝낸 일. 마감 순(같으면 id 순)이고, 체크해도 줄이 제자리에
+/// 남아 다시 누르면 남은 일로 돌린다(끝내며 지운 확정 블록은 되살리지 않고, 토스트의 [되돌리기]만 되살림).
+List<WeekChecklistRow> listWeekChecklist(
+  List<TaskEntry> tasks, {
+  required DateTime monday,
+  required DateTime now,
+  required int dayBoundaryMin,
+}) {
+  final today = logicalDate(now, dayBoundaryMin: dayBoundaryMin);
+  final todayStart = logicalDayStart(today, dayBoundaryMin: dayBoundaryMin);
+  final todayEnd = logicalDayEnd(today, dayBoundaryMin: dayBoundaryMin);
+  final entries =
+      tasks
+          .where(
+            (entry) =>
+                isDueInWeek(entry, monday) &&
+                (entry.isRemaining ||
+                    (entry.task.status == TaskStatus.done &&
+                        _completedIn(entry, todayStart, todayEnd))),
+          )
+          .toList()
+        ..sort((a, b) {
+          final byDue = a.task.dueAt!.compareTo(b.task.dueAt!);
+          return byDue != 0 ? byDue : a.task.id.compareTo(b.task.id);
+        });
+  return [
+    for (final entry in entries)
+      WeekChecklistRow(
+        entry: entry,
+        dueDayOffset: dueDayOffset(
+          entry.task.dueAt!,
+          now: now,
+          dayBoundaryMin: dayBoundaryMin,
+        ),
+      ),
+  ];
+}
+
+/// 할 일 체크의 제목. 남은 일이 없으면 다 끝냈다고 쓴다(오늘 전에 끝낸 일은 줄에 없어도 끝낸 것).
+String weekChecklistTitleText(List<WeekChecklistRow> rows) {
+  final left = rows.where((row) => !row.entry.isDone).length;
+  return left == 0 ? '이번 주 할 일을 모두 끝냈어요' : '이번 주 남은 할 일 $left개';
+}
+
+/// [entry]를 [start]부터 [end] 전 사이에 끝냈는지(`completedAt`).
+bool _completedIn(TaskEntry entry, DateTime start, DateTime end) {
+  final completedAt = entry.task.completedAt;
+  return completedAt != null &&
+      !completedAt.isBefore(start) &&
+      completedAt.isBefore(end);
 }

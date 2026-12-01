@@ -572,6 +572,10 @@ void main() {
     });
   });
 
+  test('dDayText', () {
+    expect([dDayText(0), dDayText(3), dDayText(-2)], ['D-Day', 'D-3', 'D+2']);
+  });
+
   group('isDueSoon', () {
     test('오늘·내일 마감만 붉게 쓴다', () {
       expect(isDueSoon(0), isTrue);

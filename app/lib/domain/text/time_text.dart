@@ -309,6 +309,13 @@ String timeRangeText(int startMin, int endMin) {
 /// [days]는 그 마감의 [dueDayOffset] 값이다(마감 문구의 날짜 말과 같은 날).
 bool isDueSoon(int days) => days == 0 || days == 1;
 
+/// 마감까지 남은 날 'D-Day'·'D-3'·'D+2'(이번 주 돌아보기의 할 일 체크, 임시). [days]는 [dueDayOffset] 값이다.
+String dDayText(int days) => switch (days) {
+  0 => 'D-Day',
+  > 0 => 'D-$days',
+  _ => 'D+${-days}',
+};
+
 const List<String> _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 /// 'LMS 정보 방금'을 보이는 시간(사용자가 새로 고친 뒤).
