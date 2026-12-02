@@ -13,6 +13,7 @@ import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
+import 'package:cnu_ai_assistant/features/briefing/today_briefing_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -390,12 +391,29 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('상단 바의 브리핑 버튼은 01 계획을 열고, 닫으면 02 홈으로 돌아온다', (tester) async {
-        // docs/screens.md '상단 바'.
+      testWidgets('상단 바의 브리핑 버튼은 오늘의 브리핑 시트를 열고, [계획 세우기]가 01 계획을 연다', (
+        tester,
+      ) async {
+        // docs/screens.md '상단 바'·'오늘의 브리핑'.
         final (app, _) = await pumpHome(tester, textScale: textScale);
 
         await tester.tap(briefingButton());
         await tester.pumpAndSettle();
+        expect(find.byType(TodayBriefingSheet), findsOneWidget);
+        expect(find.byType(BriefingScreen), findsNothing);
+        for (final label in ['남은 일정', '가장 급한 일', '다음 일정', '빈 시간']) {
+          expect(find.text(label), findsOneWidget);
+        }
+
+        // [확인]은 닫고 02 홈에 남는다.
+        await tapText(tester, TodayBriefingSheet.okLabel);
+        expect(find.byType(TodayBriefingSheet), findsNothing);
+        expect(app.router.state.uri.path, Routes.today);
+
+        await tester.tap(briefingButton());
+        await tester.pumpAndSettle();
+        await tapText(tester, TodayBriefingSheet.planLabel);
+        expect(find.byType(TodayBriefingSheet), findsNothing);
         expect(find.byType(BriefingScreen), findsOneWidget);
         expect(app.router.state.uri.path, Routes.briefing);
         // push로 열어 02 홈이 아래에 남는다(go로 열면 하단 탭 셸이 내려감).
