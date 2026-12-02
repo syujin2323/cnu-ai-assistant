@@ -80,6 +80,7 @@ void main() {
       'class_slots',
       'class_exceptions',
       'rules',
+      'task_level_defaults',
     });
     // 모두 이 DB에 있는 표다.
     final names = {for (final table in db.allTables) table.actualTableName};

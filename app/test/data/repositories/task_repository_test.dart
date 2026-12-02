@@ -6,6 +6,7 @@ import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -291,6 +292,199 @@ void main() {
       expect(await db.select(db.undoLog).getSingleOrNull(), isNull);
       expect(
         () => repository.setEstimate(id, 0, now: now),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('중요도·난이도 정하기', () {
+    Future<List<TaskLevelDefault>> pairs() =>
+        db.select(db.taskLevelDefaults).get();
+
+    test('과목 할 일에 정하면 할 일과 짝 수정값에 적고, 되돌리면 둘 다 돌아간다', () async {
+      final courseId = await addCourse('자료구조');
+      final older = await addTask(courseId: courseId);
+      final id = await addTask(courseId: courseId);
+
+      expect(
+        _ok(
+          await repository.setLevel(
+            id,
+            TaskLevelAxis.importance,
+            TaskLevel.high,
+            now: now,
+          ),
+        ),
+        isTrue,
+      );
+      expect((await taskById(id))!.importance, TaskLevel.high);
+      final saved = (await pairs()).single;
+      expect(saved.courseId, courseId);
+      expect(saved.kind, TaskKind.assignment);
+      expect(saved.importance, TaskLevel.high);
+      expect(saved.difficulty, isNull);
+      // 그때 있던 할 일(older, id)에는 쓰지 않고 그 뒤에 생기는 할 일에만 쓴다.
+      expect(saved.sinceTaskId, id);
+      expect(saved.sinceTaskId, greaterThan(older));
+
+      final entries = _ok(await repository.read());
+      expect(entries.first.signals.levelDefaults.single.id, saved.id);
+
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.importance, isNull);
+      expect(await pairs(), isEmpty);
+    });
+
+    test('짝을 고칠 때는 처음 적은 sinceTaskId를 두고 그 축만 바꾼다', () async {
+      final courseId = await addCourse('자료구조');
+      final first = await addTask(courseId: courseId);
+      await repository.setLevel(
+        first,
+        TaskLevelAxis.importance,
+        TaskLevel.high,
+        now: now,
+      );
+      final second = await addTask(courseId: courseId);
+      await repository.setLevel(
+        second,
+        TaskLevelAxis.difficulty,
+        TaskLevel.low,
+        now: now,
+      );
+      final saved = (await pairs()).single;
+      expect(saved.sinceTaskId, first);
+      expect(saved.importance, TaskLevel.high);
+      expect(saved.difficulty, TaskLevel.low);
+
+      // 되돌리면 짝은 고치기 전으로 돌아간다.
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      final reverted = (await pairs()).single;
+      expect(reverted.importance, TaskLevel.high);
+      expect(reverted.difficulty, isNull);
+    });
+
+    test('LMS 할 일은 LMS 원본의 과목으로 짝을 적고, 개인 할 일은 짝을 적지 않는다', () async {
+      final courseId = await addCourse('자료구조');
+      await addLmsItem(courseId);
+      final lms = await addTask(lmsKey: key);
+      await repository.setLevel(
+        lms,
+        TaskLevelAxis.difficulty,
+        TaskLevel.high,
+        now: now,
+      );
+      expect((await pairs()).single.courseId, courseId);
+
+      await db.delete(db.taskLevelDefaults).go();
+      final personal = await addTask(kind: TaskKind.personal);
+      expect(
+        _ok(
+          await repository.setLevel(
+            personal,
+            TaskLevelAxis.importance,
+            TaskLevel.high,
+            now: now,
+          ),
+        ),
+        isTrue,
+      );
+      expect((await taskById(personal))!.importance, TaskLevel.high);
+      expect(await pairs(), isEmpty);
+    });
+
+    test('자동값으로 돌리면 그 할 일만 돌리고 짝은 둔다', () async {
+      final courseId = await addCourse('자료구조');
+      final id = await addTask(courseId: courseId);
+      await repository.setLevel(
+        id,
+        TaskLevelAxis.importance,
+        TaskLevel.low,
+        now: now,
+      );
+      expect(
+        _ok(
+          await repository.setLevel(
+            id,
+            TaskLevelAxis.importance,
+            null,
+            now: now,
+          ),
+        ),
+        isTrue,
+      );
+      expect((await taskById(id))!.importance, isNull);
+      expect((await pairs()).single.importance, TaskLevel.low);
+    });
+
+    test('같은 값·영상의 난이도·없는 할 일은 false이고 기록을 남기지 않는다', () async {
+      final id = await addTask();
+      await repository.setLevel(
+        id,
+        TaskLevelAxis.importance,
+        TaskLevel.high,
+        now: now,
+      );
+      await db.delete(db.undoLog).go();
+      expect(
+        _ok(
+          await repository.setLevel(
+            id,
+            TaskLevelAxis.importance,
+            TaskLevel.high,
+            now: now,
+          ),
+        ),
+        isFalse,
+      );
+      final video = await addTask(kind: TaskKind.video);
+      expect(
+        _ok(
+          await repository.setLevel(
+            video,
+            TaskLevelAxis.difficulty,
+            TaskLevel.high,
+            now: now,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        _ok(
+          await repository.setLevel(
+            999,
+            TaskLevelAxis.importance,
+            TaskLevel.low,
+            now: now,
+          ),
+        ),
+        isFalse,
+      );
+      expect(await db.select(db.undoLog).getSingleOrNull(), isNull);
+    });
+
+    test('넣을 때 고른 값은 할 일에만 적고, 영상에 난이도를 주면 ArgumentError다', () async {
+      final id = _ok(
+        await repository.add(
+          title: '기말 준비',
+          kind: TaskKind.personal,
+          importance: TaskLevel.high,
+          difficulty: TaskLevel.low,
+          source: EntrySource.manual,
+          now: now,
+        ),
+      );
+      final task = (await taskById(id))!;
+      expect(task.importance, TaskLevel.high);
+      expect(task.difficulty, TaskLevel.low);
+      expect(await pairs(), isEmpty);
+      expect(
+        () => repository.add(
+          title: '영상',
+          kind: TaskKind.video,
+          difficulty: TaskLevel.low,
+          source: EntrySource.manual,
+          now: now,
+        ),
         throwsArgumentError,
       );
     });
