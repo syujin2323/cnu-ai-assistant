@@ -10,6 +10,8 @@ import { setGlobalOptions } from "firebase-functions";
 import { onRequest } from "firebase-functions/https";
 import { onSchedule } from "firebase-functions/scheduler";
 
+import type { AgentDeps } from "./ai/agent/endpoint.js";
+import { stateKey } from "./ai/agent/state.js";
 import { ClaudeProvider } from "./ai/claude.js";
 import type { ParseDeps } from "./ai/parse.js";
 import { FirestoreQuotaStore } from "./ai/quota.js";
@@ -20,6 +22,7 @@ import { adminAppCheckVerifier } from "./http/app_check.js";
 import type { MetricsDeps } from "./metrics/metrics.js";
 import { FirestoreMetricsStore } from "./metrics/store.js";
 import {
+  aiAgentEnabled,
   aiDailyLimitPerInstall,
   aiDailyLimitTotal,
   appCheckEnforce,
@@ -52,6 +55,25 @@ const parseDeps: ParseDeps = {
   quota: new FirestoreQuotaStore(() => getFirestore()),
   verifyAppCheck: adminAppCheckVerifier,
   config: () => ({
+    limits: {
+      perInstall: aiDailyLimitPerInstall.value(),
+      total: aiDailyLimitTotal.value(),
+    },
+    enforceAppCheck: appCheckEnforce.value(),
+    skipAppCheck: isEmulator(),
+  }),
+};
+
+/** state 서명 키. 비밀값에서 처음 쓸 때 한 번 뽑는다. */
+let agentStateKey: Buffer | undefined;
+
+const agentDeps: AgentDeps = {
+  provider: () => (claude ??= ClaudeProvider.withApiKey(llmApiKey.value())),
+  stateKey: () => (agentStateKey ??= stateKey(llmApiKey.value())),
+  quota: parseDeps.quota,
+  verifyAppCheck: adminAppCheckVerifier,
+  config: () => ({
+    enabled: aiAgentEnabled.value(),
     limits: {
       perInstall: aiDailyLimitPerInstall.value(),
       total: aiDailyLimitTotal.value(),
@@ -96,6 +118,7 @@ export const api = onRequest(
   createApp({
     routes: apiRoutes({
       parse: parseDeps,
+      agent: agentDeps,
       metrics: metricsDeps,
       feedback: feedbackDeps,
     }),
