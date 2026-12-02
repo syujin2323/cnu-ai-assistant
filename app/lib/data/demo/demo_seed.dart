@@ -325,6 +325,8 @@ enum _Task {
   vocabulary,
   scholarship,
   libraryBook,
+  urgentReport,
+  capstone,
 }
 
 /// LMS 항목 하나와 그 할 일. [dueOffset]·[dueMin]은 마감(오늘에서 떨어진 날과 분), [openOffset]은 공개 날이다.
@@ -572,6 +574,72 @@ Future<Map<_Task, int>> _insertTasks(
     dueAt: days.at(1, 1020),
     estimateMin: 60,
   );
+  // 기획 답변 V-5: 걸린 시간 기록 5건(말한 1시간에 1시간 18분씩 걸려 보정 계수 1.3), 마감 30시간 남은 긴급 과업,
+  // 다음 주 마감 20시간짜리 긴 과업.
+  for (var i = 2; i <= 6; i++) {
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: '주간 복습 노트 ${7 - i}',
+            kind: TaskKind.personal,
+            dueAt: Value(days.at(-i, 1320)),
+            dueTimeUnknown: false,
+            estimateMin: const Value(60),
+            status: TaskStatus.done,
+            source: const Value(EntrySource.manual),
+            completedAt: Value(days.at(-i, 1260)),
+            actualMin: const Value(78),
+            actualAt: Value(days.at(-i, 1265)),
+          ),
+        );
+  }
+  ids[_Task.urgentReport] = await db
+      .into(db.tasks)
+      .insert(
+        TasksCompanion.insert(
+          title: '실험 결과 보고서',
+          kind: TaskKind.personal,
+          dueAt: Value(now.add(const Duration(hours: 30))),
+          dueTimeUnknown: false,
+          estimateMin: const Value(120),
+          status: TaskStatus.todo,
+          source: const Value(EntrySource.manual),
+          importance: const Value(TaskLevel.high),
+          difficulty: const Value(TaskLevel.normal),
+        ),
+      );
+  ids[_Task.capstone] = await db
+      .into(db.tasks)
+      .insert(
+        TasksCompanion.insert(
+          title: '캡스톤 설계서',
+          kind: TaskKind.personal,
+          dueAt: Value(days.at(10, 1439)),
+          dueTimeUnknown: false,
+          estimateMin: const Value(1200),
+          status: TaskStatus.todo,
+          source: const Value(EntrySource.manual),
+          importance: const Value(TaskLevel.high),
+          difficulty: const Value(TaskLevel.high),
+        ),
+      );
+  // 난이도·중요도를 고루(기획 답변 V-5): 사용자가 고친 값으로 둔다.
+  for (final (task, importance, difficulty) in [
+    (_Task.linkedList, TaskLevel.high, TaskLevel.high),
+    (_Task.schedulingQuiz, TaskLevel.normal, TaskLevel.low),
+    (_Task.eigenvalues, TaskLevel.low, TaskLevel.normal),
+    (_Task.teamReport, TaskLevel.high, TaskLevel.normal),
+    (_Task.shell, TaskLevel.normal, TaskLevel.high),
+    (_Task.socket, TaskLevel.low, TaskLevel.low),
+  ]) {
+    await (db.update(db.tasks)..where((t) => t.id.equals(ids[task]!))).write(
+      TasksCompanion(
+        importance: Value(importance),
+        difficulty: Value(difficulty),
+      ),
+    );
+  }
   // 어제 끝낸 일('얼마나 걸렸어요?'에 20분으로 답함).
   ids[_Task.libraryBook] = await personal(
     '도서관 책 반납',

@@ -73,7 +73,7 @@ void main() {
         'class_exceptions': 2,
         'fixed_blocks': 1,
         'events': 2,
-        'tasks': 13,
+        'tasks': 20,
         'plan_blocks': 6,
         'rules': 3,
         'lms_items': 10,
@@ -148,11 +148,16 @@ void main() {
     TaskEntry byTitle(String title) =>
         entries.singleWhere((e) => e.task.title == title);
 
-    expect(entries, hasLength(13));
-    expect([
-      for (final e in entries.where((e) => e.isDone)) e.task.title,
-    ], unorderedEquals(['소켓 프로그래밍 실습', '도서관 책 반납']));
-    expect(entries.where((e) => e.isRemaining), hasLength(11));
+    expect(entries, hasLength(20));
+    expect(
+      [for (final e in entries.where((e) => e.isDone)) e.task.title],
+      unorderedEquals([
+        '소켓 프로그래밍 실습',
+        '도서관 책 반납',
+        for (var i = 1; i <= 5; i++) '주간 복습 노트 $i',
+      ]),
+    );
+    expect(entries.where((e) => e.isRemaining), hasLength(13));
 
     final shell = byTitle('셸 만들기');
     expect(shell.isRemaining, isTrue);
@@ -164,7 +169,29 @@ void main() {
     expect(byTitle('도서관 책 반납').task.actualMin, 20);
     expect(byTitle('연결 리스트 구현').task.spentMin, 60);
     // 개인 할 일과 LMS 할 일이 섞여 있고, LMS 할 일은 원본의 과목을 읽는다.
-    expect(entries.where((e) => e.lmsItem == null), hasLength(3));
+    expect(entries.where((e) => e.lmsItem == null), hasLength(10));
+    // 기획 답변 V-5: 걸린 시간 기록 5건으로 보정 계수 1.3, 마감 30시간 남은 긴급 과업, 다음 주 마감 20시간짜리 과업,
+    // 난이도·중요도를 고루 넣은 할 일 여섯(그리고 두 과업).
+    expect(entries.first.signals.factorTenths, 13);
+    expect(
+      byTitle('실험 결과 보고서').task.dueAt,
+      friday.add(const Duration(hours: 30)),
+    );
+    expect(byTitle('캡스톤 설계서').task.estimateMin, 1200);
+    expect(
+      entries
+          .where((e) => e.task.importance != null)
+          .map((e) => e.task.importance)
+          .toSet(),
+      {TaskLevel.low, TaskLevel.normal, TaskLevel.high},
+    );
+    expect(
+      entries
+          .where((e) => e.task.difficulty != null)
+          .map((e) => e.task.difficulty)
+          .toSet(),
+      {TaskLevel.low, TaskLevel.normal, TaskLevel.high},
+    );
     expect(byTitle('중간고사').course!.name, '선형대수');
 
     final changes = await LmsItemChangeRepository(db)

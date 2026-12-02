@@ -304,7 +304,57 @@ void main() {
         },
         'installAgeDays': 1,
         'daysSinceLmsLogin': null,
+        'suggestionsAnswered': 0,
+        'suggestionsConfirmed': 0,
+        'estimatesChecked': 0,
+        'estimatesWithin30': 0,
       });
+    });
+
+    test('답한 제안 가운데 확정한 것과 예상 시간이 걸린 시간의 ±30% 안인 할 일을 센다(Z-2)', () {
+      final day = DateTime(2026, 11, 18);
+      DateTime at(int hour) => DateTime(2026, 11, 18, hour);
+      TaskEntry took(int id, int actual, DateTime when) => TaskEntry(
+        task: Task(
+          id: id,
+          title: 't$id',
+          kind: TaskKind.assignment,
+          dueTimeUnknown: false,
+          status: TaskStatus.done,
+          actualMin: actual,
+          actualAt: when,
+        ),
+      );
+      final estimates = {1: 100, 2: 100, 3: 100, 4: 100};
+      final report = metricsReport(
+        day: day,
+        dayBoundaryMin: 240,
+        briefing: null,
+        suggested: true,
+        confirmedOutsidePlan: false,
+        tasks: [
+          took(1, 120, at(10)), // 100은 120의 ±30% 안
+          took(2, 200, at(11)), // 밖
+          took(3, 90, DateTime(2026, 11, 19, 10)), // 다른 날
+          took(4, 70, at(12)), // 100은 70의 30%(21)보다 멀어 밖
+        ],
+        syncRuns: const [],
+        installedAt: null,
+        lmsLastConnectedAt: null,
+        autoBlocks: [
+          (startAt: at(9), status: PlanBlockStatus.confirmed),
+          (startAt: at(13), status: PlanBlockStatus.done),
+          (startAt: at(15), status: PlanBlockStatus.missed),
+          (startAt: at(17), status: PlanBlockStatus.dismissed),
+          (startAt: at(19), status: PlanBlockStatus.suggested),
+          (startAt: DateTime(2026, 11, 19, 9), status: PlanBlockStatus.done),
+        ],
+        estimateMinOf: (entry) => estimates[entry.task.id],
+      );
+      expect(report.suggestionsAnswered, 4);
+      expect(report.suggestionsConfirmed, 3);
+      expect(report.estimatesChecked, 3);
+      expect(report.estimatesWithin30, 1);
     });
   });
 

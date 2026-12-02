@@ -18,13 +18,16 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/data/api/server_api.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/metrics_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/metrics.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -132,6 +135,14 @@ class MetricsReporter {
         return;
     }
 
+    // 예상 시간 적중률(기획 답변 Z-2·T-16)은 지금 규칙으로 해석한 앱의 예상 시간과 걸린 시간을 견준다. 규칙을
+    // 읽지 못하면 기본값으로 본다.
+    final config = PlannerConfig.from(switch (await RulesRepository(_db)
+        .read()) {
+      Ok(:final value) => value,
+      Err() => const <Rule>[],
+    });
+
     for (final day in days) {
       final start = logicalDayStart(day, dayBoundaryMin: boundary);
       final end = logicalDayEnd(day, dayBoundaryMin: boundary);
@@ -150,6 +161,8 @@ class MetricsReporter {
         syncRuns: source.syncRuns,
         installedAt: installedAt,
         lmsLastConnectedAt: settings.lmsLastConnectedAt,
+        autoBlocks: source.autoBlocks,
+        estimateMinOf: (entry) => estimateOf(entry, config)?.minutes,
       );
       switch (await _send(report.toJson())) {
         case Ok():
