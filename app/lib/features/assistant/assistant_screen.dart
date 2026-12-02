@@ -37,6 +37,7 @@ import 'package:cnu_ai_assistant/features/assistant/widgets/card_parts.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/change_cards.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/direct_add_form.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/rule_cards.dart';
+import 'package:cnu_ai_assistant/features/assistant/widgets/task_request_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -353,6 +354,9 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     UserMessage(:final text) => UserBubble(text),
     WaitingMessage() => const WaitingBubble(),
     AssistantText(:final text) => SayLine(text),
+    TaskRequestCard() => TaskRequestCardView(card: message),
+    TaskPickCard() => TaskPickCardView(card: message, ruleMode: _ruleMode),
+    WeekListCard() => WeekListCardView(card: message),
     EventCard(:final say) => _withSay(
       say,
       EventCardView(

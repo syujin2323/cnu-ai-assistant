@@ -197,6 +197,77 @@ class TaskRepository {
     }),
   );
 
+  /// 06 AI 비서의 할 일 고치기(기획 답변 C-2): 제목·마감·과목·종류·예상 시간 가운데 넘긴 것만 한 번에 바꾸고
+  /// 하나의 되돌리기 기록으로 남긴다. LMS 할 일은 제목·마감·과목·종류를 바꾸지 않는다(동기화가 원본 값으로
+  /// 되돌리므로. 넘기면 [ArgumentError]). 빈 제목, 0 이하의 예상 시간, 자료 종류도 [ArgumentError]다. 할 일이 없거나
+  /// 바뀌는 것이 없으면 false이고 기록을 남기지 않는다.
+  Future<Result<bool>> edit(
+    int id, {
+    String? title,
+    DateTime? dueAt,
+    bool dueTimeUnknown = false,
+    int? courseId,
+    TaskKind? kind,
+    int? estimateMin,
+    required DateTime now,
+  }) {
+    if (title != null && title.trim().isEmpty) {
+      throw ArgumentError.value(title, 'title');
+    }
+    if (estimateMin != null && estimateMin <= 0) {
+      throw ArgumentError.value(estimateMin, 'estimateMin');
+    }
+    if (kind == TaskKind.material) throw ArgumentError.value(kind, 'kind');
+    return guardStorage(
+      'tasks.edit',
+      () => _db.transaction(() async {
+        final task = await _byId(id);
+        if (task == null) return false;
+        final lmsFields =
+            title != null || dueAt != null || courseId != null || kind != null;
+        if (task.lmsKey != null && lmsFields) {
+          throw ArgumentError.value(id, 'id', 'LMS task fields are read-only');
+        }
+        final values = TasksCompanion(
+          title: title == null || title.trim() == task.title
+              ? const Value.absent()
+              : Value(title.trim()),
+          dueAt: dueAt == null || dueAt == task.dueAt
+              ? const Value.absent()
+              : Value(dueAt),
+          dueTimeUnknown: dueAt == null || dueAt == task.dueAt
+              ? const Value.absent()
+              : Value(dueTimeUnknown),
+          courseId: courseId == null || courseId == task.courseId
+              ? const Value.absent()
+              : Value(courseId),
+          kind: kind == null || kind == task.kind
+              ? const Value.absent()
+              : Value(kind),
+          estimateMin:
+              estimateMin == null ||
+                  estimateMin == task.estimateMin ||
+                  task.kind == TaskKind.video
+              ? const Value.absent()
+              : Value(estimateMin),
+        );
+        final columns = {
+          if (values.title.present) 'title',
+          if (values.dueAt.present) ...const {'due_at', 'due_time_unknown'},
+          if (values.courseId.present) 'course_id',
+          if (values.kind.present) 'kind',
+          if (values.estimateMin.present) 'estimate_min',
+        };
+        if (columns.isEmpty) return false;
+        final undo = UndoRecorder(_db);
+        await undo.beforeColumns(_table, id, columns);
+        await _write(id, values);
+        await undo.write(table: _table, action: UndoAction.update, now: now);
+        return true;
+      }),
+    );
+  }
+
   /// 할 일의 예상 시간(분)을 바꾼다(작은 할 일 시트의 예상 시간 칩). 다음 재계산이 그 시간으로 다시 놓는다.
   /// [minutes]가 0 이하면 [ArgumentError]다. 할 일이 없거나, 영상이거나(출석 인정 시간을 씀), 값이 같으면 false이고
   /// 기록을 남기지 않는다.

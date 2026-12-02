@@ -8,10 +8,12 @@ import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
 import 'package:cnu_ai_assistant/data/api/server_api.dart';
+import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/models/parse_result.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -246,6 +248,89 @@ void main() {
         .read(settingsRepositoryProvider)
         .read();
     expect((settings as Ok<AppSettings>).value.aiEnabled, isFalse);
+
+    await _done(tester);
+  });
+
+  testWidgets('끝내기 카드에서 걸린 시간을 고르고 끝내면 할 일을 끝내고 걸린 시간을 적는다', (tester) async {
+    final (app, agent, _) = await _open(tester, [
+      _reply(
+        calls: const [
+          AgentToolCall(
+            id: 'toolu_5',
+            name: 'propose_task_done',
+            input: {'task_id': 1, 'actual_minutes': ''},
+          ),
+        ],
+      ),
+    ]);
+    await app.db
+        .into(app.db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: '보고서',
+            kind: TaskKind.personal,
+            dueAt: Value(DateTime(2026, 11, 21, 12)),
+            dueTimeUnknown: false,
+            status: TaskStatus.todo,
+          ),
+        );
+    await tester.pumpAndSettle();
+    await _say(tester, '보고서 다 했어');
+
+    expect(find.text('보고서'), findsWidgets);
+    await tapText(tester, '1시간 30분');
+    await tapText(tester, '끝내기');
+
+    final task = await (app.db.select(app.db.tasks)).getSingle();
+    expect(task.status, TaskStatus.done);
+    expect(task.actualMin, 90);
+    expect(find.text('끝냈어요'), findsOneWidget);
+    expect(agent.requests, hasLength(1));
+
+    await _done(tester);
+  });
+
+  testWidgets('후보를 고르면 고른 id를 결과로 보내 이어서 듣는다', (tester) async {
+    final (app, agent, _) = await _open(tester, [
+      _reply(
+        calls: const [
+          AgentToolCall(
+            id: 'toolu_6',
+            name: 'choose_task',
+            input: {
+              'candidate_ids': [1, 2],
+              'question': '어떤 과제를 끝냈어요?',
+            },
+          ),
+        ],
+      ),
+      _reply(text: '보고서 2를 끝낼게요.', state: 'state-2'),
+    ]);
+    for (final title in ['보고서 1', '보고서 2']) {
+      await app.db
+          .into(app.db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              title: title,
+              kind: TaskKind.personal,
+              dueTimeUnknown: false,
+              status: TaskStatus.todo,
+            ),
+          );
+    }
+    await tester.pumpAndSettle();
+    await _say(tester, '과제 끝냈어');
+
+    expect(find.text('어떤 과제를 끝냈어요?'), findsOneWidget);
+    await tapText(tester, '보고서 2');
+
+    final next = agent.requests.last;
+    expect(next.text, isNull);
+    expect(next.state, 'state-1');
+    expect(next.results.single.id, 'toolu_6');
+    expect(next.results.single.output, {'task_id': 2});
+    expect(find.text('보고서 2를 끝낼게요.'), findsOneWidget);
 
     await _done(tester);
   });

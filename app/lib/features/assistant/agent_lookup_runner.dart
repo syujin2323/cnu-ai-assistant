@@ -8,6 +8,10 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/domain/assistant/agent_lookups.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
+import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 조회 도구 이름.
@@ -19,30 +23,40 @@ abstract final class AgentLookups {
   static const all = {schedule, tasks, freeTime};
 }
 
-/// 조회 도구 [call]을 실행한 결과(JSON 값).
+/// 조회 도구 [call]을 실행한 결과(JSON 값). 06에 가려진 화면의 provider는 멈춰 있어 값이 오래되었을 수 있으므로
+/// 저장소에서 새로 읽는다.
 Future<Object?> runAgentLookup(Ref ref, AgentToolCall call) async {
   if (!AgentLookups.all.contains(call.name)) {
     return {'error': 'unknown_tool'};
   }
-  final settings = await ref.read(settingsProvider.future);
-  final boundary = settings.dayBoundaryMin;
+  final settings = await ref.read(settingsRepositoryProvider).read();
+  final rules = await ref.read(rulesRepositoryProvider).read();
+  final tasks = await ref.read(taskRepositoryProvider).read();
+  if (settings is! Ok<AppSettings> ||
+      rules is! Ok<List<Rule>> ||
+      tasks is! Ok<List<TaskEntry>>) {
+    return {'error': 'not_ready'};
+  }
+  final boundary = settings.value.dayBoundaryMin;
+  final config = PlannerConfig.from(rules.value);
   final now = ref.read(clockProvider).now();
   final today = logicalDate(now, dayBoundaryMin: boundary);
   final input = call.input;
-  if (call.name == AgentLookups.tasks) {
-    final tasks = await ref.read(taskEntriesProvider.future);
-    final range = lookupRange(
-      today,
-      agentLookupMaxDays,
-      dayBoundaryMin: boundary,
-    );
-    final schedule = await ref
+  Future<Schedule?> scheduleOf(DateTime first, int days) async {
+    final range = lookupRange(first, days, dayBoundaryMin: boundary);
+    return switch (await ref
         .read(scheduleRepositoryProvider)
-        .watch(start: range.start, end: range.end)
-        .first;
+        .read(start: range.start, end: range.end)) {
+      Ok(:final value) => value,
+      Err() => null,
+    };
+  }
+
+  if (call.name == AgentLookups.tasks) {
+    final schedule = await scheduleOf(today, agentLookupMaxDays);
     return tasksLookup(
-      tasks: tasks,
-      blocks: schedule.planBlocks,
+      tasks: tasks.value,
+      blocks: schedule?.planBlocks ?? const [],
       week: ref.read(planControllerProvider)?.week,
       now: now,
       from: lookupDate(input['from']),
@@ -53,13 +67,8 @@ Future<Object?> runAgentLookup(Ref ref, AgentToolCall call) async {
   }
   final from = lookupDate(input['from']) ?? today;
   final days = lookupDays(from, lookupDate(input['to']) ?? from);
-  final config = ref.read(plannerConfigProvider);
-  if (config == null) return {'error': 'not_ready'};
-  final range = lookupRange(days.first, days.length, dayBoundaryMin: boundary);
-  final schedule = await ref
-      .read(scheduleRepositoryProvider)
-      .watch(start: range.start, end: range.end)
-      .first;
+  final schedule = await scheduleOf(days.first, days.length);
+  if (schedule == null) return {'error': 'not_ready'};
   if (call.name == AgentLookups.freeTime) {
     final min = input['min_minutes'];
     return freeTimeLookup(
@@ -71,13 +80,15 @@ Future<Object?> runAgentLookup(Ref ref, AgentToolCall call) async {
       minMinutes: min is int ? min : 0,
     );
   }
-  final tasks = await ref.read(taskEntriesProvider.future);
-  final slots = await ref.read(classSlotEntriesProvider.future);
+  final slots = switch (await ref.read(classSlotRepositoryProvider).read()) {
+    Ok(:final value) => value,
+    Err() => const <ClassSlotEntry>[],
+  };
   return scheduleLookup(
     days: days,
     schedule: schedule,
     config: config,
-    tasks: tasks,
+    tasks: tasks.value,
     dayBoundaryMin: boundary,
     courseOfSlot: {for (final entry in slots) entry.slot.id: entry.course.name},
   );

@@ -39,8 +39,7 @@ CardStatus? _statusOf(AssistantMessage card) => switch (card) {
   _ => null,
 };
 
-/// 지금 06이 카드로 보이지 못하는 도구(할 일 고치기·끝내기·지우기, 주간 리스트, 후보 고르기)의 안내. 할 일은
-/// 03 할 일에서 바꾸라는 지금 안내를 쓴다(할 일 카드는 뒤 PR).
+/// 06이 모르는 도구(앱보다 새 서버가 보낸 도구 등)의 안내. 할 일은 03 할 일에서 바꾸라는 지금 안내를 쓴다.
 List<AssistantMessage> agentFallbackCards({required int Function() nextId}) => [
   InfoCard(nextId(), InfoKind.taskChange),
 ];
