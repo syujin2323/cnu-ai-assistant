@@ -12,6 +12,7 @@
 import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/domain/ai_consent.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
@@ -365,6 +366,11 @@ class _AiGroup extends ConsumerWidget {
           onTap: () => showAiConsentReview(
             context,
             ref.read(motionLevelProvider),
+            // 동의했으면 그때 본 문구, 아니면 지금 묻게 될 문구를 보인다.
+            agent: settings?.aiEnabled ?? false
+                ? (settings?.aiConsentVersion ?? AiConsentVersions.parse) >=
+                      AiConsentVersions.agent
+                : ref.read(agentClientProvider).isOpen,
             consentedOn: switch (settings) {
               AppSettings(aiEnabled: true, aiConsentAt: final at?) =>
                 monthDayText(
@@ -425,12 +431,18 @@ class _AiGroup extends ConsumerWidget {
       }
       return;
     }
-    if (!await showAiConsentSheet(context, ref.read(motionLevelProvider))) {
+    final agentOpen = ref.read(agentClientProvider).isOpen;
+    if (!await showAiConsentSheet(
+      context,
+      ref.read(motionLevelProvider),
+      agent: agentOpen,
+    )) {
       return;
     }
     final saved = await repository.writeAll({
       SettingKeys.aiEnabled: true,
       SettingKeys.aiConsentAt: ref.read(clockProvider).now(),
+      SettingKeys.aiConsentVersion: aiConsentVersionFor(agentOpen: agentOpen),
     });
     toast.show(switch (saved) {
       Ok() => 'AI 사용에 동의했어요 · ‘나’ 탭 › AI에서 언제든 끌 수 있어요',

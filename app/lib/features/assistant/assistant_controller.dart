@@ -23,6 +23,7 @@ import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/domain/ai_consent.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_message.dart';
@@ -59,6 +60,10 @@ enum AiGate {
 
   /// AI 사용에 동의하지 않았다(화면이 동의 시트를 연다).
   needsConsent,
+
+  /// AI를 켰지만 예전 문구에 동의해 AI 비서 에이전트의 문구로 다시 물어야 한다(domain/ai_consent.dart). 동의하지
+  /// 않으면 AI를 끈다.
+  needsReconsent,
 
   /// 이 화면에서 동의하지 않기로 했다(다시 묻지 않음).
   declined,
@@ -179,6 +184,12 @@ class AssistantController extends Notifier<AssistantState> {
         return AiGate.needsConsent;
       case Ok(:final value):
         if (!value.aiEnabled) return AiGate.needsConsent;
+        if (needsAiReconsent(
+          value,
+          agentOpen: ref.read(agentClientProvider).isOpen,
+        )) {
+          return AiGate.needsReconsent;
+        }
         // 오늘은 서버가 한도를 세는 한국 달력 날짜다(하루 경계와 관계없음).
         if (value.aiLimitReachedOn == isoDate(ref.read(clockProvider).now())) {
           return AiGate.limitReached;
@@ -187,11 +198,15 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
-  /// AI 사용에 동의했다고 적는다(`aiEnabled`, `aiConsentAt`). 적지 못하면 false다.
+  /// AI 사용에 동의했다고 적는다(`aiEnabled`, `aiConsentAt`, 보인 문구의 판 `aiConsentVersion`). 적지 못하면
+  /// false다.
   Future<bool> acceptConsent() async {
     final saved = await ref.read(settingsRepositoryProvider).writeAll({
       SettingKeys.aiEnabled: true,
       SettingKeys.aiConsentAt: ref.read(clockProvider).now(),
+      SettingKeys.aiConsentVersion: aiConsentVersionFor(
+        agentOpen: ref.read(agentClientProvider).isOpen,
+      ),
     });
     if (!ref.mounted) return false;
     final toast = ref.read(toastControllerProvider.notifier);
@@ -209,6 +224,21 @@ class AssistantController extends Notifier<AssistantState> {
         );
         toast.show(AppStrings.saveFailed);
         return false;
+    }
+  }
+
+  /// 새 문구에 다시 동의하지 않았다: AI를 끈다(답변 C-10, '동의하지 않으면 AI 비서를 쓸 수 없음'). 적지 못해도
+  /// 이 화면에서는 [decline]으로 다시 묻지 않는다.
+  Future<void> turnAiOff() async {
+    final saved = await ref.read(settingsRepositoryProvider).writeAll({
+      SettingKeys.aiEnabled: false,
+    });
+    if (saved case Err(:final error)) {
+      appLog(
+        'assistant_ai_off_failed',
+        area: 'assistant',
+        data: errorLogData(error),
+      );
     }
   }
 
@@ -232,7 +262,7 @@ class AssistantController extends Notifier<AssistantState> {
     final gate = await this.gate();
     if (!ref.mounted) return null;
     switch (gate) {
-      case AiGate.needsConsent || AiGate.declined:
+      case AiGate.needsConsent || AiGate.needsReconsent || AiGate.declined:
         decline(text);
         return DirectAddNotice.aiOff;
       case AiGate.limitReached:
