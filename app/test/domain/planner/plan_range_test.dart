@@ -301,7 +301,7 @@ void main() {
     expect(result.ranked, isEmpty);
   });
 
-  test('남은 할 일만 놓는다: 마감 없음·마감 지남·지평 밖·끝냄·LMS 제출·출석 인정·사라진 일은 빼고, 날짜 1이 아니면 ArgumentError다', () {
+  test('남은 할 일만 놓는다: 마감 없음·마감 지남·끝냄·LMS 제출·출석 인정·사라진 일은 빼고, 날짜 1이 아니면 ArgumentError다', () {
     final result = plan([
       TaskEntry(task: task(1, kind: TaskKind.personal)),
       lms(2, due: at(monday, 7)),
@@ -319,8 +319,9 @@ void main() {
       lms(7, due: at(monday + 2, 18), missCount: Defaults.lmsGoneMissCount),
       lms(8, due: at(monday + 2, 18)),
     ]);
-    expect(placedMinutes(result), {8: 60});
-    expect(result.ranked, [8]);
+    // 3(2주 뒤 마감)은 지평 밖이어도 주마다 분량만큼 놓는다(이번 주 30분, 다음 주 30분).
+    expect(placedMinutes(result), {3: 60, 8: 60});
+    expect(result.ranked, [8, 3]);
     expect(
       () => planRange(
         now: at(monday, 8),
@@ -1124,6 +1125,193 @@ void main() {
       }
       expect(perDay.values, everyElement(lessThanOrEqualTo(2)));
       expect(result.shortages, isEmpty);
+    });
+  });
+
+  group('주간 리스트(docs/decisions.md 2026-12-03)', () {
+    final weekdayClasses = scheduleOf(
+      slots: [
+        for (var weekday = 1; weekday <= 5; weekday++)
+          slot(weekday, weekday: weekday, startMin: 540, endMin: 900),
+      ],
+    );
+
+    int placedIn(PlanResult result, int taskId, int fromDay, int toDay) =>
+        result.blocks
+            .where(
+              (b) =>
+                  b.taskId == taskId &&
+                  b.startAt.day >= fromDay &&
+                  b.startAt.day <= toDay,
+            )
+            .fold(0, (sum, b) => sum + b.endAt.difference(b.startAt).inMinutes);
+
+    test(
+      '기획 검증 2번: 다음 주 금 마감 10시간은 이번 주 5시간, 조각 120분 이하로 여러 날에 놓고 이번 주 마감 A가 먼저다',
+      () {
+        final result = plan(
+          [
+            lms(1, due: at(monday + 2, 23, 59), estimate: 120),
+            lms(
+              2,
+              kind: LmsItemKind.team,
+              due: at(monday + 11, 23, 59),
+              estimate: 600,
+            ),
+          ],
+          schedule: weekdayClasses,
+          // 기획 검증의 기준인 공부 가능한 시간대 08–23시(다음 주 월–목 가용 시간 약 1500분).
+          rules: [
+            rule(
+              RuleKind.workWindow,
+              const RuleParams(startMin: 480, endMin: 1380),
+              id: 50,
+            ),
+          ],
+        );
+        final week = result.week!;
+        expect(week.entries.map((e) => e.taskId), [1, 2]);
+        expect(week.entries.first.required, isTrue);
+        final b = week.entries.last;
+        expect(b.required, isFalse);
+        expect(b.quotaMin, 300);
+        expect(placedIn(result, 2, monday, monday + 6), 300);
+        final days = {
+          for (final block in result.blocks)
+            if (block.taskId == 2 && block.startAt.day <= monday + 6)
+              block.startAt.day,
+        };
+        expect(days.length, greaterThanOrEqualTo(3));
+        expect(
+          result.blocks.map((b) => b.endAt.difference(b.startAt).inMinutes),
+          everyElement(lessThanOrEqualTo(120)),
+        );
+        expect(result.ranked.first, 1);
+        expect(result.shortages, isEmpty);
+      },
+    );
+
+    test('기획 검증 6번: 수요일에 들어온 금요일 마감 퀴즈는 필수이고 그 주에 놓는다', () {
+      final result = plan(
+        [lms(1, kind: LmsItemKind.quiz, due: at(monday + 4, 23, 59))],
+        schedule: weekdayClasses,
+        now: at(monday + 2, 20),
+      );
+      expect(result.week!.entries.single.required, isTrue);
+      expect(result.week!.entries.single.quotaMin, 30);
+      expect(placedIn(result, 1, monday + 3, monday + 4), 30);
+    });
+
+    test('기획 검증 10번: 마감 없는 할 일은 리스트에도 블록에도 없다', () {
+      final result = plan([TaskEntry(task: task(1, kind: TaskKind.personal))]);
+      expect(result.week!.entries, isEmpty);
+      expect(result.blocks, isEmpty);
+    });
+
+    test('기획 검증 11번: 다음 주 화 10:00 시험은 예상이 없으면 없고, 6시간이면 이번 주 필수 3시간이다', () {
+      final exam = lms(1, kind: LmsItemKind.exam, due: at(monday + 8, 10));
+      expect(plan([exam], schedule: weekdayClasses).week!.entries, isEmpty);
+      final studied = lms(
+        1,
+        kind: LmsItemKind.exam,
+        due: at(monday + 8, 10),
+        estimate: 360,
+      );
+      final result = plan([studied], schedule: weekdayClasses);
+      final entry = result.week!.entries.single;
+      expect(entry.required, isTrue);
+      // 다음 주 월요일(마감 12시간 전인 월 22:00까지) 가용 시간의 절반만 남기므로 R = 360 − 0.5 × 136 = 292분 →
+      // 30분 단위로 올려 300분.
+      expect(entry.quotaMin, 300);
+      expect(placedIn(result, 1, monday, monday + 6), 300);
+      expect(placedIn(result, 1, monday + 7, monday + 13), 60);
+    });
+
+    test('넣기로 고정한 할 일은 맨 앞이고, 빼기로 고정한 할 일은 이번 주에 놓지 않으며 모자라다고 하지 않는다', () {
+      final result = planRange(
+        now: at(monday, 8),
+        from: at(monday, 0),
+        schedule: scheduleOf(),
+        tasks: [
+          lms(1, due: at(monday + 3, 23, 59), estimate: 60),
+          lms(2, due: at(monday + 25, 23, 59), estimate: 60),
+          lms(3, due: at(monday + 4, 23, 59), estimate: 60),
+          TaskEntry(task: task(4, kind: TaskKind.personal, estimate: 90)),
+        ],
+        config: configOf(const []),
+        dayBoundaryMin: Defaults.dayBoundaryMin,
+        weekPins: const {2: true, 3: false, 4: true},
+      );
+      expect(result.ranked.take(2).toSet(), {2, 4});
+      expect(result.ranked.last, 3);
+      final week = result.week!;
+      expect(week.entries.map((e) => e.taskId).toSet(), {1, 2, 4});
+      expect(week.entries.where((e) => e.pinned).map((e) => e.taskId).toSet(), {
+        2,
+        4,
+      });
+      expect(placedMinutes(result)[3], isNull);
+      expect(placedMinutes(result)[4], 90);
+      expect(result.shortages, isEmpty);
+    });
+
+    test('기획 검증 3번: 과부하는 필수 할 일이 이번 주에 다 들어가지 못하는 시간이다', () {
+      final schedule = scheduleOf(
+        fixed: [
+          FixedBlock(
+            id: 1,
+            name: '막힘',
+            weekdays: const [1, 2],
+            startMin: 540,
+            endMin: 1020,
+            bufferMin: 0,
+            kind: FixedBlockKind.other,
+            source: EntrySource.manual,
+          ),
+          FixedBlock(
+            id: 2,
+            name: '막힘',
+            weekdays: const [3],
+            startMin: 600,
+            endMin: 1080,
+            bufferMin: 0,
+            kind: FixedBlockKind.other,
+            source: EntrySource.manual,
+          ),
+        ],
+      );
+      final week = plan([
+        lms(1, due: at(monday + 2, 23, 59), estimate: 360),
+      ], schedule: schedule).week!;
+      expect(week.overloadMin, 216);
+      expect(week.quotaMin, 360);
+    });
+
+    test('주중에 다시 뽑아도 이번 주에 한 만큼 분량이 불어나지 않는다', () {
+      final due = at(monday + 11, 23, 59);
+      final before = plan([
+        lms(2, kind: LmsItemKind.team, due: due, estimate: 600),
+      ], schedule: weekdayClasses).week!.entries.single;
+      // 월요일에 120분을 하고 다음 날 다시 뽑는다.
+      final schedule = scheduleOf(
+        slots: weekdayClasses.classSlots,
+        blocks: [
+          block(
+            1,
+            2,
+            at(monday, 15, 10),
+            at(monday, 17, 10),
+            status: PlanBlockStatus.done,
+          ),
+        ],
+      );
+      final after = plan(
+        [lms(2, kind: LmsItemKind.team, due: due, estimate: 600, spent: 120)],
+        schedule: schedule,
+        now: at(monday + 1, 8),
+      ).week!.entries.single;
+      expect(after.quotaMin, before.quotaMin);
+      expect(after.doneMin, 120);
     });
   });
 }
