@@ -272,6 +272,68 @@ void main() {
     });
   });
 
+  group('고치기(06 AI 비서)', () {
+    test('넘긴 칸만 한 번에 바꾸고 한 번에 되돌린다', () async {
+      final course = await addCourse('선형대수');
+      final id = await addTask(
+        title: '과제',
+        dueAt: DateTime(2026, 11, 20, 23, 59),
+      );
+      final due = DateTime(2026, 11, 22, 18);
+      expect(
+        _ok(
+          await repository.edit(
+            id,
+            title: '과제 3',
+            dueAt: due,
+            courseId: course,
+            kind: TaskKind.team,
+            estimateMin: 120,
+            now: now,
+          ),
+        ),
+        isTrue,
+      );
+      final edited = (await taskById(id))!;
+      expect(edited.title, '과제 3');
+      expect(edited.dueAt, due);
+      expect(edited.courseId, course);
+      expect(edited.kind, TaskKind.team);
+      expect(edited.estimateMin, 120);
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      final back = (await taskById(id))!;
+      expect(back.title, '과제');
+      expect(back.dueAt, DateTime(2026, 11, 20, 23, 59));
+      expect(back.courseId, isNull);
+      expect(back.kind, TaskKind.assignment);
+      expect(back.estimateMin, isNull);
+    });
+
+    test(
+      '바뀌는 것이 없거나 없는 할 일은 false, LMS 할 일의 제목·마감과 빈 제목은 ArgumentError다',
+      () async {
+        final id = await addTask(title: '과제');
+        expect(_ok(await repository.edit(id, title: '과제', now: now)), isFalse);
+        expect(_ok(await repository.edit(999, title: 'x', now: now)), isFalse);
+        expect(
+          () => repository.edit(id, title: ' ', now: now),
+          throwsArgumentError,
+        );
+        await addLmsItem(await addCourse('자료구조'));
+        final lms = await addTask(title: 'LMS 과제', lmsKey: key);
+        expect(
+          () => repository.edit(lms, dueAt: DateTime(2026, 11, 22), now: now),
+          throwsArgumentError,
+        );
+        // LMS 할 일도 예상 시간은 바꾼다.
+        expect(
+          _ok(await repository.edit(lms, estimateMin: 30, now: now)),
+          isTrue,
+        );
+      },
+    );
+  });
+
   group('예상 시간 바꾸기', () {
     test('예상 시간을 바꾸고 되돌리면 전 값으로 돌아간다', () async {
       final id = await addTask();
