@@ -116,6 +116,7 @@ void main() {
         'sync_lease',
         'settings',
         'undo_log',
+        'task_level_defaults',
       ]),
     );
   });
@@ -1312,12 +1313,13 @@ void main() {
 
     test('파일이 이 앱보다 새 버전이면 NewerDatabaseException으로 멈추고 파일을 고치지 않는다', () async {
       final file = await _tempDatabaseFile();
-      // 새 빌드가 만든 파일 흉내: 이 앱이 모르는 표 하나와 user_version 2.
+      // 새 빌드가 만든 파일 흉내: 이 앱이 모르는 표 하나와 이 앱보다 하나 큰 user_version.
+      final newerVersion = db.schemaVersion + 1;
       await _withoutMigrations(file, (raw) async {
         await raw.customStatement(
           'CREATE TABLE later (id INTEGER PRIMARY KEY)',
         );
-        await raw.customStatement('PRAGMA user_version = 2');
+        await raw.customStatement('PRAGMA user_version = $newerVersion');
       });
 
       final newer = AppDatabase(NativeDatabase(file));
@@ -1325,14 +1327,18 @@ void main() {
         newer.customSelect('SELECT 1').get(),
         throwsA(
           isA<NewerDatabaseException>()
-              .having((error) => error.fileVersion, 'fileVersion', 2)
-              .having((error) => error.appVersion, 'appVersion', 1),
+              .having((error) => error.fileVersion, 'fileVersion', newerVersion)
+              .having(
+                (error) => error.appVersion,
+                'appVersion',
+                db.schemaVersion,
+              ),
         ),
       );
       await newer.close();
 
       await _withoutMigrations(file, (raw) async {
-        expect(await _userVersion(raw), 2);
+        expect(await _userVersion(raw), newerVersion);
         expect(await _tableNames(raw), ['later']);
       });
     });
@@ -1345,7 +1351,7 @@ void main() {
         await db.close();
       }
       await _withoutMigrations(file, (raw) async {
-        expect(await _userVersion(raw), 1);
+        expect(await _userVersion(raw), db.schemaVersion);
       });
     });
 
@@ -1365,7 +1371,7 @@ void main() {
       await expectLater(again.customSelect('SELECT 1').get(), completes);
       await again.close();
       await _withoutMigrations(file, (raw) async {
-        expect(await _userVersion(raw), 1);
+        expect(await _userVersion(raw), db.schemaVersion);
       });
     });
   });

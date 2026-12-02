@@ -7,7 +7,8 @@
 // - 기본 키는 `id`(autoIncrement. 행이 하나뿐인 `sync_lease`·`undo_log`는 기본값 1). 시각은
 //   DateTimeColumn(ISO 8601 문자열로 저장, `app/build.yaml`), 날짜만 있는 값은 `YYYY-MM-DD` 문자열,
 //   하루 안의 시각은 자정 기준 분.
-// - 고유 키·CHECK·인덱스는 첫 테스트 배포 전에 둔다(배포 뒤에 바꾸려면 표를 다시 만들어야 한다).
+// - 고유 키·CHECK·인덱스는 표를 만들 때 둔다(이미 있는 표에 더하려면 표를 다시 만들어야 해서, 첫 테스트
+//   배포 뒤 기존 표에 더한 열에는 CHECK를 두지 않는다).
 //   CHECK에는 바뀌지 않을 불변식(요일 1–7, 시작 0–1439, 끝 > 시작이고 하루보다 짧음, 끝 시각 ≥
 //   시작 시각, 0 이상인 수)만 넣고, 화면이 정한 범위(고정 일정 앞뒤 여유 0–60분 등)는
 //   `domain/timetable_checks.dart`처럼 저장소가 먼저 부르는 Dart 검사에 둔다. CHECK에 걸리면
@@ -31,6 +32,11 @@ class Courses extends Table {
   IntColumn get color => integer().nullable()();
   DateTimeColumn get lastSeenAt =>
       dateTime().nullable().map(const KstDateTimeConverter())();
+
+  /// '이 과목 중요도'(2판). null이면 보통. 모르는 값은 보통으로 읽는다.
+  TextColumn get importance => text().nullable().map(
+    const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal),
+  )();
 
   /// LMS 과목은 학기마다 하나다. 직접 만든 과목은 `remoteId`가 null이라 걸리지 않는다.
   @override
@@ -197,10 +203,63 @@ class Tasks extends Table {
   /// 시간 부족에서 '다른 일 미루기'로 이번 계획에서 뺀 할 일이 다시 배치되는 날(`YYYY-MM-DD`).
   TextColumn get deferredUntil => text().nullable()();
 
+  // 아래는 2판에서 더한 열이다(docs/decisions.md 2026-12-03 항목들). 배포 뒤에 더한 열이라 표 CHECK를
+  // 두지 않고 값 범위는 저장소가 본다.
+
+  /// 사용자가 정한 중요도. null이면 자동값(저장하지 않음). 모르는 값은 보통으로 읽는다.
+  TextColumn get importance => text().nullable().map(
+    const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal),
+  )();
+
+  /// 사용자가 정한 난이도. null이면 자동값. 모르는 값은 보통으로 읽는다.
+  TextColumn get difficulty => text().nullable().map(
+    const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal),
+  )();
+
+  /// '말한 값으로 두기': true면 `estimateMin`에 보정 계수를 곱하지 않는다.
+  BoolColumn get estimateExact =>
+      boolean().withDefault(const Constant(false))();
+
+  /// '남은 시간'으로 더하거나 뺀 분(음수도 됨).
+  IntColumn get extraMin => integer().nullable()();
+
+  /// 사용자가 급하다고 말한 할 일.
+  BoolColumn get urgent => boolean().withDefault(const Constant(false))();
+
+  /// `actualMin`을 적은 시각.
+  DateTimeColumn get actualAt =>
+      dateTime().nullable().map(const KstDateTimeConverter())();
+
   @override
   List<String> get customConstraints => const [
     'CHECK ("actual_min" IS NULL OR "actual_min" >= 0)',
     'CHECK ("partial_goal_min" IS NULL OR "partial_goal_min" > 0)',
+  ];
+}
+
+/// 과목·종류 짝의 중요도·난이도 수정값(2판). 짝마다 한 행이다.
+@UseRowClass(TaskLevelDefault)
+class TaskLevelDefaults extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get courseId => integer().references(Courses, #id)();
+
+  /// 모르는 값은 `material`로 읽는다. 자료는 할 일로 만들지 않으므로 그 행은 어디에도 쓰이지 않는다.
+  TextColumn get kind => text().map(
+    const EnumConverter(TaskKind.values, fallback: TaskKind.material),
+  )();
+  TextColumn get importance => text().nullable().map(
+    const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal),
+  )();
+  TextColumn get difficulty => text().nullable().map(
+    const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal),
+  )();
+  IntColumn get sinceTaskId => integer()();
+  DateTimeColumn get updatedAt =>
+      dateTime().map(const KstDateTimeConverter())();
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {courseId, kind},
   ];
 }
 
