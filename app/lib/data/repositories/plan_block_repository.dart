@@ -84,6 +84,131 @@ class PlanBlockRepository {
     );
   }
 
+  /// 조기 완료 추천의 [지금 하기](docs/decisions.md 2026-12-03 '조기 완료 추천 카드와 …'): 할 일 [taskId]를
+  /// [start]–[end]에 직접 정한 확정 블록으로 놓고, [reduceBlockId](같은 할 일의 가장 늦은 미래 확정 블록)를 끝에서
+  /// 그 길이만큼 줄이거나(남는 것이 5분보다 짧으면 지움), [rest] 구간을 쉬는 시간(`rest_marks`)으로 둔다. 한 번에
+  /// 되돌린다. 할 일이 없으면 null이고, 놓은 블록의 id를 돌려준다. [end]가 [start]보다 늦지 않으면 [ArgumentError]다.
+  Future<Result<int?>> takeRecommendation({
+    required int taskId,
+    required DateTime start,
+    required DateTime end,
+    int? reduceBlockId,
+    DateTime? restStart,
+    DateTime? restEnd,
+    required DateTime now,
+  }) {
+    _checkSpan(start, end);
+    return guardStorage(
+      'plan_blocks.takeRecommendation',
+      () => _db.transaction(() async {
+        if (!await _taskExists(taskId)) return null;
+        final id = await _insert(
+          BlockDraft(
+            taskId: taskId,
+            startAt: start,
+            endAt: end,
+            source: BlockSource.manual,
+          ),
+          status: PlanBlockStatus.confirmed,
+        );
+        final undo = UndoRecorder(_db)..inserted(_table, id);
+        final minutes = end.difference(start).inMinutes;
+        if (reduceBlockId != null) {
+          final block =
+              await (_db.select(_db.planBlocks)..where(
+                    (b) =>
+                        b.id.equals(reduceBlockId) &
+                        b.taskId.equals(taskId) &
+                        b.status.equalsValue(PlanBlockStatus.confirmed),
+                  ))
+                  .getSingleOrNull();
+          if (block != null) {
+            await undo.before(_table, block.id);
+            final newEnd = block.endAt.subtract(Duration(minutes: minutes));
+            if (newEnd.difference(block.startAt).inMinutes < 5) {
+              await (_db.delete(
+                _db.planBlocks,
+              )..where((b) => b.id.equals(block.id))).go();
+            } else {
+              await (_db.update(_db.planBlocks)
+                    ..where((b) => b.id.equals(block.id)))
+                  .write(PlanBlocksCompanion(endAt: Value(newEnd)));
+            }
+          }
+        }
+        if (restStart != null &&
+            restEnd != null &&
+            restEnd.isAfter(restStart)) {
+          final restId = await _db
+              .into(_db.restMarks)
+              .insert(
+                RestMarksCompanion.insert(
+                  startAt: restStart,
+                  endAt: restEnd,
+                  createdAt: now,
+                ),
+              );
+          undo.inserted('rest_marks', restId);
+        }
+        await undo.write(table: _table, action: UndoAction.insert, now: now);
+        return id;
+      }),
+    );
+  }
+
+  /// 긴급 과업 재배치안의 [반영](docs/decisions.md 2026-12-03 '조기 완료 추천 카드와 긴급 과업 재배치안을 둔다'):
+  /// 할 일 [taskId]를 [urgent] 자리마다 확정 블록으로 놓고, [moves](블록 id → 새 자리, null이면 마감 넘김이라 지움)대로
+  /// 확정 블록을 옮긴다. 한 번에 되돌린다. 할 일이 없으면 false다.
+  Future<Result<bool>> applyRearrangement({
+    required int taskId,
+    required List<(DateTime, DateTime)> urgent,
+    required Map<int, (DateTime, DateTime)?> moves,
+    required DateTime now,
+  }) => guardStorage(
+    'plan_blocks.applyRearrangement',
+    () => _db.transaction(() async {
+      if (!await _taskExists(taskId)) return false;
+      final undo = UndoRecorder(_db);
+      for (final MapEntry(key: id, value: to) in moves.entries) {
+        final block =
+            await (_db.select(_db.planBlocks)..where(
+                  (b) =>
+                      b.id.equals(id) &
+                      b.status.equalsValue(PlanBlockStatus.confirmed),
+                ))
+                .getSingleOrNull();
+        if (block == null) continue;
+        await undo.before(_table, id);
+        if (to == null) {
+          await (_db.delete(
+            _db.planBlocks,
+          )..where((b) => b.id.equals(id))).go();
+        } else {
+          await (_db.update(
+            _db.planBlocks,
+          )..where((b) => b.id.equals(id))).write(
+            PlanBlocksCompanion(startAt: Value(to.$1), endAt: Value(to.$2)),
+          );
+        }
+      }
+      for (final (start, end) in urgent) {
+        _checkSpan(start, end);
+        final id = await _insert(
+          BlockDraft(
+            taskId: taskId,
+            startAt: start,
+            endAt: end,
+            source: BlockSource.manual,
+          ),
+          status: PlanBlockStatus.confirmed,
+        );
+        undo.inserted(_table, id);
+      }
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
+
   /// 블록을 [start]–[end]로 옮겨 직접 정한 확정 블록으로 두고 그 id를 돌려준다(옮기기 시트, 02 홈 끌어
   /// 옮기기). 제안 블록이면 그 자리를 지운 자리로 남기고 새 확정 블록을 만들고, 확정 블록이면 그 블록의
   /// 시각을 바꾼다. 다른 상태이거나 블록이 없으면 null이다. [end]가 [start]보다 늦지 않으면

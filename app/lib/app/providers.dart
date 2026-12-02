@@ -33,6 +33,7 @@ import 'package:cnu_ai_assistant/data/repositories/fixed_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/lms_item_change_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/rest_mark_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
@@ -322,6 +323,7 @@ final planRecalculatorProvider = Provider<PlanRecalculator>(
     apply: ref.watch(planApplyRepositoryProvider),
     weekPins: ref.watch(weekPinRepositoryProvider),
     notices: ref.watch(homeNoticeRepositoryProvider),
+    rests: RestMarkRepository(ref.watch(databaseProvider)),
     clock: ref.watch(clockProvider),
   ),
 );

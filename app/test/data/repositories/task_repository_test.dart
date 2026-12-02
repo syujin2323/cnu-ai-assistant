@@ -519,6 +519,15 @@ void main() {
       );
     });
 
+    test('급한 할 일로 두고 되돌리며, 같은 값이면 false다', () async {
+      final id = await addTask();
+      expect(_ok(await repository.setUrgent(id, true, now: now)), isTrue);
+      expect((await taskById(id))!.urgent, isTrue);
+      expect(_ok(await repository.setUrgent(id, true, now: now)), isFalse);
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.urgent, isFalse);
+    });
+
     test('다른 일 미루기는 다시 놓는 날을 적고 시작 전 확정 블록을 지우며 한 번에 되돌린다', () async {
       final id = await addTask();
       final done = await addBlock(
