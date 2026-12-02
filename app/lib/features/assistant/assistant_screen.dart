@@ -12,8 +12,8 @@
 // 직접 추가 폼(`widgets/direct_add_form.dart`)은 [직접 추가](대화가 없을 때의 안내, 대화가 시작되면 위 막대),
 // 카드의 [고치기], 못 알아들음·찾지 못함 안내와 보내지 못한 카드의 [직접 추가], AI를 쓸 수 없어 보내지 못했을 때
 // (동의 안 함, 오늘 사용량 다 씀, AI 닫힘, 오프라인. 그 까닭과 보내려던 문장을 함께) 대화 위에 덮개로 연다.
-// 폼으로 열라는 인자([AssistantArgs.form])를 받았거나 AI가 아직 닫혀 있으면(Remote Config `ai_open`, 데모 모드는
-// 아님) 이 화면 자체가 폼이다. 그 폼에서는 AI를 쓸 수 있으면 '말로 넣기'로 대화로 가고, 동의하지 않았으면
+// 폼으로 열라는 인자([AssistantArgs.form])를 받았을 때만 이 화면 자체가 폼이다. AI가 아직 닫혀 있어도(Remote
+// Config `ai_open`) 대화 화면으로 열고, 보내면 닫혀 있다는 까닭과 그 문장으로 폼을 덮개로 연다. 그 폼에서는 AI를 쓸 수 있으면 '말로 넣기'로 대화로 가고, 동의하지 않았으면
 // [AI 켜기]로 동의를 묻는다. 새 폼의 처음 날짜·시각은 받은 [AssistantArgs.at]이 있으면 그것이다.
 
 import 'dart:async';
@@ -80,7 +80,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     super.initState();
     final args = widget.args;
     final closed = !ref.read(parseClientProvider).isOpen;
-    _formRoot = args.form != null || closed;
+    // AI가 닫혀 있어도(`ai_open`) 대화 화면으로 연다. 보내면 닫혀 있다는 까닭과 함께 폼을 덮개로 연다.
+    _formRoot = args.form != null;
     _rootInitial = DirectAddDraft.initial(
       args.form ?? DirectAddKind.event,
       now: ref.read(clockProvider).now(),
@@ -91,8 +92,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       _input.text = String.fromCharCodes(
         prefill.runes.take(AssistantScreen.maxLength),
       );
-      if (closed) {
-        // AI가 닫혀 있으면 보내지 않고 폼 위에 그 문장을 보인다.
+      if (_formRoot && closed) {
+        // 폼으로 열었고 AI가 닫혀 있으면 보내지 않고 폼 위에 그 문장을 보인다.
         _rootQuote = _input.text;
       } else if (args.sendNow) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -771,14 +771,14 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('데모 모드에서도 AI 경로가 닫혀 있으면 직접 추가 폼이다', (tester) async {
+  testWidgets('데모 모드에서 AI 경로가 닫혀 있어도 대화 화면으로 연다', (tester) async {
     final (app, parse) = await _open(
       tester,
       start: TestStart.demo,
       settings: const {},
       aiOpen: false,
     );
-    expect(find.text('일정 추가·변경이나 배치 규칙처럼'), findsNothing);
+    expect(find.text('일정 추가·변경이나 배치 규칙처럼'), findsOneWidget);
     expect(parse.requests, isEmpty);
     await app.dispose(tester);
   });
@@ -2165,7 +2165,9 @@ void main() {
       await app.dispose(tester);
     });
 
-    testWidgets('AI가 닫혀 있으면 화면 자체가 폼이고 받은 문장을 보내지 않고 보인다', (tester) async {
+    testWidgets('AI가 닫혀 있어도 대화 화면으로 열고, 받은 문장은 보내지 않고 까닭과 함께 폼을 덮는다', (
+      tester,
+    ) async {
       final (app, parse) = await _open(
         tester,
         aiOpen: false,
@@ -2174,11 +2176,18 @@ void main() {
       expect(parse.requests, isEmpty);
       expect(find.text('AI 비서는 아직 준비 중이에요'), findsOneWidget);
       expect(find.text('보내려던 문장'), findsOneWidget);
-      expect(find.text('내일 3시 회의'), findsOneWidget);
-      expect(find.text('말로 넣기'), findsNothing);
-      // 대화 위에 덮은 폼이 아니라 이 화면 자체다.
-      expect(find.byTooltip('닫기'), findsNothing);
-      expect(find.byType(BackButton), findsOneWidget);
+      // 이 화면 자체가 아니라 대화 위에 덮은 폼이다.
+      expect(find.byTooltip('닫기'), findsOneWidget);
+      await _closeForm(tester);
+      expect(find.text('아직 AI 비서를 쓸 수 없어요'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('AI가 닫혀 있을 때 그냥 열면 폼이 아니라 대화 화면이다', (tester) async {
+      final (app, parse) = await _open(tester, aiOpen: false);
+      expect(find.text('일정 추가·변경이나 배치 규칙처럼'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(parse.requests, isEmpty);
       await app.dispose(tester);
     });
 
