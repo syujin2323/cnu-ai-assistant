@@ -21,3 +21,4 @@ export 'package:cnu_ai_assistant/domain/models/task_level_default.dart';
 export 'package:cnu_ai_assistant/domain/models/task_signals.dart';
 export 'package:cnu_ai_assistant/domain/models/undo_log_entry.dart';
 export 'package:cnu_ai_assistant/domain/models/value_codec.dart';
+export 'package:cnu_ai_assistant/domain/models/week_pin.dart';

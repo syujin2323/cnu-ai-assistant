@@ -84,6 +84,7 @@ void main() {
         'settings': 0,
         'undo_log': 0,
         'task_level_defaults': 0,
+        'week_pins': 0,
       },
     );
   });

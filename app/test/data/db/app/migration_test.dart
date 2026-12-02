@@ -106,4 +106,19 @@ void main() {
     expect(saved.importance, TaskLevel.high);
     expect(saved.difficulty, isNull);
   });
+
+  test('v2의 할 일은 v3에서 그대로이고 주 고정 표는 비어 있다', () async {
+    final schema = await verifier.schemaAt(2);
+    schema.rawDatabase.execute(
+      'INSERT INTO tasks (id, title, kind, due_time_unknown, status, importance, '
+      "urgent) VALUES (3, '보고서', 'assignment', 0, 'todo', 'high', 1)",
+    );
+    final db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 3);
+    final task = await db.select(db.tasks).getSingle();
+    expect(task.importance, TaskLevel.high);
+    expect(task.urgent, isTrue);
+    expect(await db.select(db.weekPins).get(), isEmpty);
+  });
 }

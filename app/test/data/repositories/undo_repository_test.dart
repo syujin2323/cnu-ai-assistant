@@ -81,6 +81,7 @@ void main() {
       'class_exceptions',
       'rules',
       'task_level_defaults',
+      'week_pins',
     });
     // 모두 이 DB에 있는 표다.
     final names = {for (final table in db.allTables) table.actualTableName};

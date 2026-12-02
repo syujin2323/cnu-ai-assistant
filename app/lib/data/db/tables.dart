@@ -459,3 +459,20 @@ class UndoLog extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
+
+/// 주간 리스트에 사용자가 넣거나 뺀 할 일(3판). 주·할 일마다 한 행이고, 할 일을 지워도 남아 쓰이지 않도록 외래 키를
+/// 두지 않는다.
+@UseRowClass(WeekPin)
+class WeekPins extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get weekStart => text()();
+  IntColumn get taskId => integer()();
+  BoolColumn get include => boolean()();
+  DateTimeColumn get createdAt =>
+      dateTime().map(const KstDateTimeConverter())();
+
+  @override
+  List<Set<Column<Object>>> get uniqueKeys => [
+    {weekStart, taskId},
+  ];
+}
