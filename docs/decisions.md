@@ -1179,3 +1179,13 @@
 - 이유: 새 프로토타입의 브리핑은 읽기만 하는 요약 시트이고, 할 일을 골라 확정하는 01 계획은 프로토타입에 없다. 프로토타입에 없는 기능은 지금처럼 둔다는 2026-12-02 결정에 따라 01 계획을 남긴다. 02 홈 머리의 [계획]을 상단 바로 옮겨 뺐으므로, 시트에 01 계획으로 가는 버튼이 없으면 손으로 01 계획을 열 길이 없어진다.
 - 다른 후보: 01 계획을 없애고 시트만 두기(오늘 할 일 확정, 어제 못 한 일, 앱을 열 때의 첫 화면을 새로 정해야 함), 브리핑 버튼은 01 계획을 그대로 열고 시트를 두지 않기, 프로토타입의 모양까지 따르기.
 - 영향: screens.md '상단 바'·새 절 '오늘의 브리핑'·'01 계획', architecture.md '화면 이동', `app/lib/app/router.dart`(`_TabShell`), `app/lib/features/briefing/`(시트).
+
+## 2026-12-03 상단 바 검색 버튼은 일정과 할 일을 찾는 검색 화면을 연다
+
+- 결정: 상단 바에 검색 버튼을 두고, 누르면 셸 밖 전체 화면 '검색'(`/search`)을 push로 연다. 프로토타입의 흐름(뒤로 가기, 검색 칸 '일정, 할 일 검색', 추천 검색어 칩)을 따르고 모양은 지금 앱의 토큰을 쓴다.
+  - 찾는 것은 일정(제목·장소)과 할 일(제목·과목 이름)이다. AI 없이 폰 DB에서 글자가 들어 있는지로 찾는다. 수업, 고정 일정, LMS 공지는 찾지 않는다.
+  - 추천 검색어는 이번 학기 수업 과목 이름이다(6개까지, 임시). 최근 검색어는 저장하지 않는다.
+  - 결과를 누르면 이미 있는 시트를 연다: 할 일은 작은 할 일 시트, 일정은 일정 정보 시트.
+- 이유: 프로토타입 검색 칸의 안내 문구가 '일정, 할 일 검색'이다. 과목 이름은 학생이 할 일을 찾을 때 가장 먼저 떠올리는 말이고, 따로 저장할 것이 없다. 검색어를 저장하지 않으면 폰 DB 표를 늘리지 않아도 된다. 결과 화면을 새로 만들지 않고 있는 시트를 열면 할 일 상세(재설계 예정)를 건드리지 않는다.
+- 다른 후보: 수업·고정 일정도 찾기, 최근 검색어 저장하기, 결과를 누르면 그 날짜의 09 일간 열기.
+- 영향: screens.md '하단 탭과 AI 비서 버튼'·'상단 바'·새 절 '검색', architecture.md '화면 이동'·'화면과 기능 폴더', `app/lib/domain/search.dart`, `app/lib/features/search/search_screen.dart`, `app/lib/data/repositories/event_repository.dart`(`watchAll`), `app/lib/app/providers.dart`(`allEventsProvider`), `app/lib/app/router.dart`(`Routes.search`), `app/lib/design/widgets/app_top_bar.dart`, `app/lib/design/icons.dart`·`icon_svgs.dart`(`search`), `app/lib/design/strings.dart`(`openSearch`).
