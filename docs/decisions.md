@@ -1354,3 +1354,14 @@
   - 지평 밖이라 놓지 않던 먼 마감의 할 일도 이제 주마다 분량만큼 놓는다(예: 2주 뒤 마감 60분 과제는 이번 주 30분, 다음 주 30분).
 - 이유: 기획 답변이 정하지 않아 구현하면서 정했다(관리자 결정 2026-12-03 '답변에 없으면 가까운 기존 동작으로 정하고 적는다').
 - 영향: architecture.md '도메인 기본값과 배치 엔진' 4번·'폰 DB'(`week_pins`), screens.md '03 할 일', `app/lib/domain/planner/weekly.dart`, `planRange`, `PlanRecalculator`, `WeekPinRepository`, `domain/task_week.dart`.
+
+## 2026-12-03 AI 비서 에이전트의 도구는 /v1/parse의 출력을 그대로 쓰는 propose 하나와 할 일 도구로 나눈다 (2026-12-03 'AI 비서를 도구를 쓰는 에이전트로 바꾼다' 구체화)
+
+- 결정:
+  - 일정·할 일 넣기, 일정 바꾸기·지우기, 그날 수업 변경, 내 규칙, 마감·하루 계획·빈 시간 질문은 도구 하나(`propose`)로 받는다. 입력의 `result`는 `/v1/parse`의 제공사용 응답 그대로이고, 새 할 일의 중요도·난이도·급함만 곁에 더한다. 한 문장에 요청이 여럿이면 요청마다 `propose`를 한 번씩 부른다.
+  - 이미 있는 할 일을 다루는 요청(고치기, 끝내기, 지우기·숨기기, 주간 리스트에 넣기·빼기)은 `get_tasks`로 id를 찾은 뒤 할 일 도구(`propose_task_change`·`propose_task_done`·`propose_task_remove`·`propose_week_list`)로 받는다. 후보가 둘 이상이면 `choose_task`로 3개까지 칩을 보인다.
+  - 일정을 바꾸거나 지울 대상은 지금처럼 앱이 `target` 말로 찾는다(모델이 일정 id를 고르지 않음). 그래서 `find_events`는 두지 않고 `get_schedule`만 둔다.
+  - 모델은 아무것도 저장하지 않는다. 제안·표시 도구를 부르면 그 차례를 끝내고, 학생이 카드에서 한 일(saved, edited, cancelled, ignored)은 다음 말과 함께 도구 결과로 받는다.
+- 이유: 일정 넣기·바꾸기와 규칙의 해석 규칙, 앱의 확인 카드, 평가 세트(142개)와 채점기가 모두 `/v1/parse`의 출력 꼴에 맞춰져 있다. 의도마다 도구를 나누면 같은 규칙을 도구 설명에 다시 써야 하고 카드 어댑터와 채점기를 새로 만들어야 한다. 할 일 도구는 id가 있어야 해서 따로 둔다. 기획 답변이 도구의 모양을 정하지 않아 구현하면서 정했다.
+- 다른 후보: 의도마다 제안 도구를 하나씩(넣기, 수업 변경, 규칙, 일정 바꾸기를 따로) 두기, 일정도 id로 고르게 `find_events` 두기.
+- 영향: architecture.md '제공사 호출 규칙', `functions/src/ai/agent/`, `functions/src/ai/prompts/agent.ts`, 앱의 에이전트 카드 어댑터(뒤 PR).
