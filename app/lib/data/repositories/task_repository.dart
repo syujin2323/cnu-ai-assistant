@@ -18,7 +18,9 @@ import 'package:cnu_ai_assistant/domain/models/lms_item.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
+import 'package:cnu_ai_assistant/domain/models/task_signals.dart';
 import 'package:cnu_ai_assistant/domain/models/undo_log_entry.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:drift/drift.dart';
 
 /// 할 일 저장소.
@@ -35,7 +37,12 @@ class TaskRepository {
   Stream<List<TaskEntry>> watch() => _db
       .customSelect(
         'SELECT 1 AS task_tables',
-        readsFrom: {_db.tasks, _db.lmsItems, _db.courses},
+        readsFrom: {
+          _db.tasks,
+          _db.lmsItems,
+          _db.courses,
+          _db.taskLevelDefaults,
+        },
       )
       .watch()
       .asyncMap((_) => _read());
@@ -44,10 +51,11 @@ class TaskRepository {
   Future<Result<List<TaskEntry>>> read() =>
       guardStorage('tasks.read', () => _db.transaction(_read));
 
-  /// 직접 추가 폼·06 AI 비서가 만든 할 일을 넣고 id를 돌려준다(되돌리면 지운다).
+  /// 직접 추가 폼·06 AI 비서가 만든 할 일을 넣고 id를 돌려준다(되돌리면 지운다). [importance]·[difficulty]는
+  /// 사용자가 고른 값이고 null이면 자동값이다(과목·종류 짝의 수정값은 남기지 않음).
   ///
-  /// 제목이 비었거나, LMS '자료'이거나, 예상 시간이 0 이하이거나, 개인 할 일에 과목을 두면
-  /// [ArgumentError]다(개인 할 일은 과목이 없고 과목 할 일의 종류에 '개인'이 없다).
+  /// 제목이 비었거나, LMS '자료'이거나, 예상 시간이 0 이하이거나, 개인 할 일에 과목을 두거나, 난이도가 없는
+  /// 종류(영상)에 난이도를 주면 [ArgumentError]다(개인 할 일은 과목이 없고 과목 할 일의 종류에 '개인'이 없다).
   Future<Result<int>> add({
     required String title,
     required TaskKind kind,
@@ -55,9 +63,14 @@ class TaskRepository {
     bool dueTimeUnknown = false,
     int? estimateMin,
     int? courseId,
+    TaskLevel? importance,
+    TaskLevel? difficulty,
     required EntrySource source,
     required DateTime now,
   }) {
+    if (difficulty != null && !hasDifficulty(kind)) {
+      throw ArgumentError.value(difficulty, 'difficulty', 'kind $kind');
+    }
     if (title.trim().isEmpty) throw ArgumentError.value(title, 'title');
     if (kind == TaskKind.material) throw ArgumentError.value(kind, 'kind');
     if (estimateMin != null && estimateMin <= 0) {
@@ -81,6 +94,8 @@ class TaskRepository {
                 status: TaskStatus.todo,
                 courseId: Value(courseId),
                 source: Value(source),
+                importance: Value(importance),
+                difficulty: Value(difficulty),
               ),
             );
         final undo = UndoRecorder(_db)..inserted(_table, id);
@@ -163,6 +178,48 @@ class TaskRepository {
       }),
     );
   }
+
+  /// 할 일의 중요도나 난이도([axis])를 [level]로 정한다(할 일 시트의 칩). null이면 자동값으로 돌린다.
+  ///
+  /// 과목이 있는 할 일에 값을 정하면 그 (과목, 종류) 짝의 수정값(`task_level_defaults`)에도 적어, 같은 과목·
+  /// 종류로 그 뒤에 생기는 할 일에 쓴다(docs/decisions.md 2026-12-03 '난이도·중요도는 종류와 제목 낱말 표로
+  /// 정한다'). 짝을 처음 만들 때 그때까지의 가장 큰 할 일 id를 `sinceTaskId`로 적고, 고칠 때는 그대로 둔다
+  /// (이미 그 짝을 쓰던 할 일이 다시 표의 값으로 돌아가지 않게). 자동값으로 돌리면 그 할 일만 돌리고 짝은 두며,
+  /// 할 일과 짝은 한 번에 되돌린다. 할 일이 없거나, 난이도가 없는 종류(영상)의 난이도이거나, 값이 같으면
+  /// false이고 기록을 남기지 않는다.
+  Future<Result<bool>> setLevel(
+    int id,
+    TaskLevelAxis axis,
+    TaskLevel? level, {
+    required DateTime now,
+  }) => guardStorage(
+    'tasks.setLevel',
+    () => _db.transaction(() async {
+      final task = await _byId(id);
+      if (task == null) return false;
+      final isImportance = axis == TaskLevelAxis.importance;
+      if (!isImportance && !hasDifficulty(task.kind)) return false;
+      if ((isImportance ? task.importance : task.difficulty) == level) {
+        return false;
+      }
+      final undo = UndoRecorder(_db);
+      await undo.beforeColumns(_table, id, {
+        isImportance ? 'importance' : 'difficulty',
+      });
+      await _write(
+        id,
+        isImportance
+            ? TasksCompanion(importance: Value(level))
+            : TasksCompanion(difficulty: Value(level)),
+      );
+      final courseId = await _courseIdOf(task);
+      if (level != null && courseId != null) {
+        await _savePair(courseId, task.kind, axis, level, undo, now);
+      }
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
 
   /// '얼마나 걸렸어요?'에 답한 걸린 시간(분)을 적는다. [minutes]가 0 이하면 [ArgumentError]다. 할 일이
   /// 없으면 false다.
@@ -274,12 +331,18 @@ class TaskRepository {
       for (final course in await _db.select(_db.courses).get())
         course.id: course,
     };
+    final signals = TaskSignals(
+      levelDefaults: List.unmodifiable(
+        await _db.select(_db.taskLevelDefaults).get(),
+      ),
+    );
     return [
       for (final row in rows)
         _entry(
           row.readTable(_db.tasks),
           row.readTableOrNull(_db.lmsItems),
           courses,
+          signals,
         ),
     ];
   }
@@ -288,17 +351,79 @@ class TaskRepository {
     Task task,
     LmsItem? lmsItem,
     Map<int, Course> courses,
+    TaskSignals signals,
   ) {
     final courseId = task.courseIdWith(lmsItem);
     return TaskEntry(
       task: task,
       lmsItem: lmsItem,
       course: courseId == null ? null : courses[courseId],
+      signals: signals,
     );
   }
 
   Future<Task?> _byId(int id) =>
       (_db.select(_db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  /// [task]의 과목 id([Task.courseIdWith]). LMS 할 일은 그 LMS 원본의 과목이다.
+  Future<int?> _courseIdOf(Task task) async {
+    final lmsKey = task.lmsKey;
+    if (lmsKey == null) return task.courseId;
+    final item = await (_db.select(
+      _db.lmsItems,
+    )..where((i) => i.remoteKey.equals(lmsKey))).getSingleOrNull();
+    return task.courseIdWith(item);
+  }
+
+  /// (과목, 종류) 짝의 [axis] 수정값을 [level]로 적는다(없으면 만든다). [setLevel]의 설명.
+  Future<void> _savePair(
+    int courseId,
+    TaskKind kind,
+    TaskLevelAxis axis,
+    TaskLevel level,
+    UndoRecorder undo,
+    DateTime now,
+  ) async {
+    const pairs = 'task_level_defaults';
+    final existing =
+        await (_db.select(_db.taskLevelDefaults)..where(
+              (p) => p.courseId.equals(courseId) & p.kind.equalsValue(kind),
+            ))
+            .getSingleOrNull();
+    final isImportance = axis == TaskLevelAxis.importance;
+    if (existing != null) {
+      await undo.before(pairs, existing.id);
+      await (_db.update(
+        _db.taskLevelDefaults,
+      )..where((p) => p.id.equals(existing.id))).write(
+        TaskLevelDefaultsCompanion(
+          importance: isImportance ? Value(level) : const Value.absent(),
+          difficulty: isImportance ? const Value.absent() : Value(level),
+          updatedAt: Value(now),
+        ),
+      );
+      return;
+    }
+    final maxId = _db.tasks.id.max();
+    final since =
+        await (_db.selectOnly(
+          _db.tasks,
+        )..addColumns([maxId])).map((row) => row.read(maxId)).getSingle() ??
+        0;
+    final pairId = await _db
+        .into(_db.taskLevelDefaults)
+        .insert(
+          TaskLevelDefaultsCompanion.insert(
+            courseId: courseId,
+            kind: kind,
+            importance: Value(isImportance ? level : null),
+            difficulty: Value(isImportance ? null : level),
+            sinceTaskId: since,
+            updatedAt: now,
+          ),
+        );
+    undo.inserted(pairs, pairId);
+  }
 
   Future<void> _write(int id, TasksCompanion values) =>
       (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(values);
