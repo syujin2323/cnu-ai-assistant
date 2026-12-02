@@ -85,6 +85,8 @@ void main() {
         'undo_log': 0,
         'task_level_defaults': 0,
         'week_pins': 0,
+        'home_notices': 0,
+        'rest_marks': 0,
       },
     );
   });

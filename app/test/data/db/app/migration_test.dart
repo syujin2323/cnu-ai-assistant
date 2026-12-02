@@ -121,4 +121,18 @@ void main() {
     expect(task.urgent, isTrue);
     expect(await db.select(db.weekPins).get(), isEmpty);
   });
+
+  test('v3의 주 고정은 v4에서 그대로이고 알림·쉬는 시간 표는 비어 있다', () async {
+    final schema = await verifier.schemaAt(3);
+    schema.rawDatabase.execute(
+      'INSERT INTO week_pins (week_start, task_id, include, created_at) '
+      "VALUES ('2026-12-07', 4, 1, '2026-12-07T01:00:00.000Z')",
+    );
+    final db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 4);
+    expect((await db.select(db.weekPins).getSingle()).taskId, 4);
+    expect(await db.select(db.homeNotices).get(), isEmpty);
+    expect(await db.select(db.restMarks).get(), isEmpty);
+  });
 }
