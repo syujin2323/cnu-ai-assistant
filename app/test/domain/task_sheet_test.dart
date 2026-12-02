@@ -190,4 +190,10 @@ void main() {
       ['지금 하는 중 · 11:00까지', '오늘 22:00–24:00 · 확정', '내일 14:00–15:00 · 제안'],
     );
   });
+
+  test('중요도·난이도를 보이고 영상은 난이도가 없다', () {
+    expect(sheet(lms(1)).levels!.text, '중요도 보통 · 난이도 보통');
+    expect(sheet(personal(2)).levels!.text, '중요도 낮음 · 난이도 보통');
+    expect(sheet(lms(3, kind: TaskKind.video)).levels!.text, '중요도 보통');
+  });
 }

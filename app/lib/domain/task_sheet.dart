@@ -11,6 +11,7 @@ import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/task_list.dart';
 import 'package:cnu_ai_assistant/domain/text/task_kind_text.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
@@ -62,6 +63,7 @@ final class TaskSheetContent {
     required this.blocks,
     required this.lms,
     required this.remaining,
+    this.levels,
   });
 
   /// 머리('자료구조 · 과제', '개인').
@@ -94,6 +96,11 @@ final class TaskSheetContent {
 
   /// 남은 할 일이면 [끝내기]를 둔다(끝냈거나 LMS가 제출·출석 인정을 알려 준 일은 아님).
   final bool remaining;
+
+  /// 중요도·난이도(칩 '중요도 높음 · 난이도 보통'은 [TaskLevels.text]). 고르는 칩은 낮음·보통·높음과 '자동'이고
+  /// 고르면 `TaskRepository.setLevel`을 부른다. 난이도가 없는 영상은 [TaskLevels.difficulty]가 null이다. 화면은
+  /// 아직 그리지 않는다(docs/screens.md '할 일 시트').
+  final TaskLevels? levels;
 }
 
 /// [entry]의 작은 할 일 시트. [blocks]는 앞으로의 블록이다(이 할 일이 아니거나 확정·제안이 아니거나 지난 것은 안에서
@@ -162,6 +169,7 @@ TaskSheetContent taskSheetContent(
     ],
     lms: task.lmsKey != null,
     remaining: entry.isRemaining,
+    levels: taskLevelsOf(entry),
   );
 }
 
