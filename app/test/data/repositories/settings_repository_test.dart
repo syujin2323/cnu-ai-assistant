@@ -71,6 +71,8 @@ void main() {
       expect(settings.showTravelMeal, isTrue);
       expect(settings.onboardingSkipped, isEmpty);
       expect(settings.installedAt, isNull);
+      expect(settings.weekRecords, isEmpty);
+      expect(settings.showRecordComparison, isTrue);
       expect(settings, AppSettings.defaults);
     });
 
@@ -95,6 +97,8 @@ void main() {
         'showTravelMeal': true,
         'onboardingSkipped': <int>[],
         'installedAt': null,
+        'weekRecords': <Object?>[],
+        'showRecordComparison': true,
       });
       expect(SettingKeys.all, AppSettings.defaults.toValues().keys.toList());
     });

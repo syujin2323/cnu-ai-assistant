@@ -14,6 +14,8 @@ import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/home_notices.dart';
@@ -82,9 +84,11 @@ class PlanRecalculator {
   Future<Result<PlanRun>> recalculate() async {
     final now = _clock.now();
     final int boundary;
+    final List<WeekRecord> records;
     switch (await _settings.read()) {
       case Ok(:final value):
         boundary = value.dayBoundaryMin;
+        records = value.weekRecords;
       case Err(:final error):
         return Err(error);
     }
@@ -178,6 +182,26 @@ class PlanRecalculator {
       case Err(:final error):
         return Err(error);
     }
+    // 이번 주 분량과 한 시간을 기록해 둔다(03 주간 탭의 비교 문구, 기획 답변 M-1). 바뀐 것이 없으면 쓰지 않는다
+    // (설정을 쓰면 다시 계산이 돌 수 있으므로).
+    // 할 일이 없는 주(분량 0)는 적지 않는다(비교할 것이 없음).
+    if (result.week case final week? when week.quotaMin > 0) {
+      final updated = withWeekRecord(
+        records,
+        WeekRecord(
+          monday: week.monday,
+          quotaMin: week.quotaMin,
+          doneMin: week.doneMin,
+        ),
+      );
+      if (!_sameRecords(updated, records)) {
+        if (await _settings.write(SettingKeys.weekRecords, updated) case Err(
+          :final error,
+        )) {
+          return Err(error);
+        }
+      }
+    }
 
     var nextWake = now.add(recheckEvery);
     final dayEnd = logicalDayEnd(today, dayBoundaryMin: boundary);
@@ -201,3 +225,7 @@ class PlanRecalculator {
     return Ok(PlanRun(result: result, changed: changed, nextWake: nextWake));
   }
 }
+
+bool _sameRecords(List<WeekRecord> a, List<WeekRecord> b) =>
+    a.length == b.length &&
+    [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((same) => same);
