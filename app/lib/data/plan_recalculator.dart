@@ -80,19 +80,19 @@ class PlanRecalculator {
   /// 조기 완료 추천으로 비운 쉬는 시간. 없으면(테스트) 없다고 본다.
   final RestMarkRepository? _rests;
 
-  /// 지금 상태로 다시 계산해 쓴다.
-  Future<Result<PlanRun>> recalculate() async {
-    final now = _clock.now();
-    final int boundary;
-    final List<WeekRecord> records;
-    switch (await _settings.read()) {
-      case Ok(:final value):
-        boundary = value.dayBoundaryMin;
-        records = value.weekRecords;
-      case Err(:final error):
-        return Err(error);
-    }
-    final today = logicalDate(now, dayBoundaryMin: boundary);
+  /// 계산에 넣는 것(일정·할 일·규칙·이번 주 고정·쉬는 시간)을 읽는다.
+  Future<
+    Result<
+      ({
+        Schedule schedule,
+        List<TaskEntry> tasks,
+        List<Rule> rules,
+        Map<int, bool> pins,
+        List<TimeSpan> rests,
+      })
+    >
+  >
+  _inputs(DateTime now, int boundary) async {
     // 이번 주 월요일부터(이번 주에 한 블록) 다음 주 일요일까지(배치 지평) 읽는다.
     final monday = weekMonday(now, dayBoundaryMin: boundary);
     final afterNext = DateTime(monday.year, monday.month, monday.day + 14);
@@ -139,6 +139,76 @@ class PlanRecalculator {
         case Err(:final error):
           return Err(error);
       }
+    }
+    return Ok((
+      schedule: schedule,
+      tasks: tasks,
+      rules: rules,
+      pins: pins,
+      rests: rests,
+    ));
+  }
+
+  /// 이번 주 주간 리스트에 할 일 [taskId]를 넣거나([include] true) 뺐을 때를 저장하지 않고 미리 계산해, 지금과
+  /// 그 뒤의 주간 리스트를 돌려준다. 06 AI 비서의 주간 넣기 카드가 '{할 일} 1시간이 다음 주로 밀려요'(기획 답변
+  /// C-5)를 `pushedByPin`으로 만든다. 주간 리스트가 없으면(계산할 할 일이 없음) null이다.
+  Future<Result<({WeekPlan before, WeekPlan after})?>> previewWeekPin(
+    int taskId,
+    bool include,
+  ) async {
+    final now = _clock.now();
+    final int boundary;
+    switch (await _settings.read()) {
+      case Ok(:final value):
+        boundary = value.dayBoundaryMin;
+      case Err(:final error):
+        return Err(error);
+    }
+    switch (await _inputs(now, boundary)) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(:final value):
+        final today = logicalDate(now, dayBoundaryMin: boundary);
+        PlanResult run(Map<int, bool> pins) => planRange(
+          now: now,
+          from: today,
+          schedule: value.schedule,
+          tasks: value.tasks,
+          config: PlannerConfig.from(value.rules),
+          dayBoundaryMin: boundary,
+          weekPins: pins,
+          rests: value.rests,
+        );
+        final before = run(value.pins).week;
+        final after = run({...value.pins, taskId: include}).week;
+        if (before == null || after == null) return const Ok(null);
+        return Ok((before: before, after: after));
+    }
+  }
+
+  /// 지금 상태로 다시 계산해 쓴다.
+  Future<Result<PlanRun>> recalculate() async {
+    final now = _clock.now();
+    final int boundary;
+    final List<WeekRecord> records;
+    switch (await _settings.read()) {
+      case Ok(:final value):
+        boundary = value.dayBoundaryMin;
+        records = value.weekRecords;
+      case Err(:final error):
+        return Err(error);
+    }
+    final today = logicalDate(now, dayBoundaryMin: boundary);
+    final Schedule schedule;
+    final List<TaskEntry> tasks;
+    final List<Rule> rules;
+    final Map<int, bool> pins;
+    final List<TimeSpan> rests;
+    switch (await _inputs(now, boundary)) {
+      case Ok(:final value):
+        (:schedule, :tasks, :rules, :pins, :rests) = value;
+      case Err(:final error):
+        return Err(error);
     }
     final result = planRange(
       now: now,
