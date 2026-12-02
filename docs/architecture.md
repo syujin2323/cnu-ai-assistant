@@ -442,6 +442,7 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
 | 경로 | 요약 | 단계 |
 |---|---|---|
 | `POST /v1/parse` | 문장 → 일정·할 일·규칙 JSON | R0 |
+| `POST /v1/agent` | AI 비서 에이전트의 한 걸음(도구 호출과 서명한 대화) | `AI_AGENT_ENABLED`·`agent_open`을 켠 뒤 |
 | `POST /v1/extract` | 알림 조각 → 일정 후보 | 스토어 공개 뒤 |
 | `POST /v1/metrics` | 앱: 하루 1회 지표 집계값 | R1 |
 | `POST /v1/feedback` | 앱: 10 나의 의견 보내기(글, 하루 3번) | R1 (`feedback_open`을 켠 뒤) |
@@ -540,18 +541,52 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
   - `unsupportedRule`(최상위): `set_rule`인데 정해 둔 규칙 종류로 나타낼 수 없는 조건의 종류입니다. 알림 조건 `notification`, 특정 날짜 하루만 `specific_date`, 시험 기간·방학 같은 기간 모드 `mode`, 할 일·과목 사이의 우선순위 `priority`, 그 밖 `other`이고, 앱은 '아직 그런 조건은 정할 수 없어요'와 함께 답할 문구를 고르는 데 씁니다(문구는 06 화면 PR에서 정함).
   - `fixedBlockKind`(`items[]`): 반복 일정의 종류이고 폰 DB `fixed_blocks.kind`와 같은 값(`meal`·`work`·`exercise`·`commute`·`other`)입니다. 반복 일정이 아니면 null이고, 앱은 고정 일정을 이 종류로 저장합니다(null이면 `other`).
 
+`POST /v1/agent`
+
+AI 비서 에이전트의 한 걸음입니다(decisions.md 2026-12-03 'AI 비서를 도구를 쓰는 에이전트로 바꾼다', '/v1/agent는 대화를 서명한 state로 앱에 맡긴다'). 루프는 폰이 돌고 요청 한 번이 제공사 호출 한 번입니다. 서버 설정값 `AI_AGENT_ENABLED`가 false면 404 `not_found`이고 앱은 `/v1/parse`를 씁니다. 요청 스키마는 서버만 쓰므로 `functions/src/ai/agent_request.schema.json`에, 응답 약속은 `schema/agent_response.schema.json`에 둡니다. 도구와 걸음의 규칙은 아래 '제공사 호출 규칙'에 있습니다.
+
+학생이 새로 말한 걸음(대화의 첫 걸음에는 `state`가 없음. 앞 응답에 도구 호출이 있었으면 그 결과를 함께 보내고, 빠진 제안·표시 호출은 서버가 `ignored`로 채움):
+
+```json
+{"state": "<앞 응답의 state>", "toolset": 1,
+ "results": [{"id": "toolu_01", "output": {"status": "saved"}}],
+ "text": "선대 과제 다 했어, 두 시간 걸렸어",
+ "context": {"today": "2026-10-12", "weekday": "월", "now": "21:10", "courses": [{"name": "선형대수"}]}}
+```
+
+조회를 이어 가는 걸음(앞 응답의 모든 호출에 결과. 조회와 함께 부른 제안·표시 호출은 `{"status": "pending"}`):
+
+```json
+{"state": "<앞 응답의 state>", "toolset": 1,
+ "results": [{"id": "toolu_02", "output": {"tasks": [{"id": 7, "title": "과제 3", "course": "선형대수", "kind": "assignment", "due": "2026-10-14T23:59"}]}}]}
+```
+
+응답(`final`이 false면 폰이 도구를 실행해 바로 다음 걸음을 부르고, true면 이 차례의 글과 카드를 보이고 학생의 다음 말을 기다림. `propose`는 `parse`에 `/v1/parse` 응답 꼴을 함께 담음):
+
+```json
+{"state": "<서명한 대화>", "text": "", "final": true,
+ "toolCalls": [{"id": "toolu_03", "name": "propose_task_done", "input": {"task_id": 7, "actual_minutes": "120"}}]}
+```
+
+- `toolset`은 앱이 아는 도구 묶음 판입니다. 서버는 이 판과 대화를 시작한 판 가운데 낮은 판까지의 도구만 씁니다. `text`는 300자까지, `results`는 20개까지이고 `text`와 `context`는 함께 오거나 함께 빠집니다. 본문 상한은 이 경로만 256KB입니다(`functions/src/app.ts`의 `BODY_LIMITS`).
+- `state`는 서버가 서명한 대화(제공사 메시지)입니다. 서버는 대화를 저장하지 않고, 앱은 열어 보지 않은 채 다음 요청에 그대로 보내며 06 AI 비서 화면을 닫으면 버립니다(답변 C-11). 서명은 HMAC-SHA256이고 키는 `LLM_API_KEY`에서 HKDF로 뽑습니다(키를 바꾸면 그때까지의 대화는 `invalid_state`). state는 그 설치에서만 쓰이고(설치 토큰의 해시를 담음) 마지막 걸음에서 30분이 지나면 409 `state_expired`입니다. 둘 다 앱은 대화를 비우고 새로 시작합니다.
+- 호출 한도: 학생이 새로 말한 걸음만 설치별 한도(`AI_DAILY_LIMIT_PER_INSTALL`, 30)를 세고, 조회를 이어 가는 걸음은 서비스 전체(`AI_DAILY_LIMIT_TOTAL`)만 셉니다. 전체 상한이 하루 비용 상한을 겸합니다(걸음마다 하나씩 세므로 하루 제공사 호출 수가 상한을 넘지 않음). 순서는 스위치 → 설치 토큰 → App Check → 본문 검증 → state 확인 → 한도 → 제공사 호출이고, 앞의 400·401·404·409는 세지 않습니다.
+- 대화와 맞지 않는 걸음(첫 걸음에 `text`가 없음, 기다리는 호출에 없는 결과 id, 조회를 이어 가는데 결과가 빠짐)은 400 `invalid_request`, 말 한 번에 네 걸음을 넘으면 400 `too_many_steps`입니다.
+
 오류 응답과 앱의 동작. 오류 본문은 늘 `{"error": {"code": "<코드>", "message": "<영문 한 줄>"}}`이고, 앱은 상태 코드로만 동작을 정하고 `code`는 로그에만 씁니다.
 
 | 상태 | 코드 | 뜻 | 앱의 동작 |
 |---|---|---|---|
 | 400 | `invalid_request` | 게이트웨이의 요청 본문 검증 실패, 입력 크기 초과 | 직접 추가 폼 |
 | 401 | `unauthorized` | App Check 실패(강제 때), 설치 토큰 없음·형식 오류 | 직접 추가 폼. 앱은 다음 실행 때 App Check 토큰을 새로 받고, 설치 토큰은 형식이 깨졌을 때만 새로 만듭니다 |
-| 404 | `not_found` | 없는 경로 | 직접 추가 폼 |
+| 400 | `invalid_state` / `too_many_steps` | `/v1/agent`: state의 서명·설치가 맞지 않음 / 말 한 번에 걸음이 넷을 넘음 | 대화를 비우고 새로 시작 / 그 말에 실패 안내 |
+| 404 | `not_found` | 없는 경로, 꺼진 `/v1/agent` | 직접 추가 폼(`/v1/agent`면 `/v1/parse`로) |
+| 409 | `state_expired` | `/v1/agent`: 마지막 걸음에서 30분이 지난 state | 대화를 비우고 새로 시작 |
 | 429 | `install_limit` | 설치당 하루 한도 초과 | "오늘 AI 사용량을 다 썼어요" 안내 후 직접 추가 폼. `/v1/feedback`이면 그날 더 보낼 수 없다고 알림 |
 | 503 | `service_limit` / `provider_error` / `refusal` / `invalid_output` | 서비스 전체 상한 초과 / 제공사 오류(월 사용 한도 도달 때의 400 `invalid_request_error`, 429, 5xx, 529, 시간 초과) / 모델 거부(`stop_reason: refusal`) / `stop_reason: max_tokens`이거나 응답이 `schema/` 검증에 실패 | 직접 추가 폼 |
 | 500 | `internal` | 위 표에 없는 예상하지 못한 서버 오류(코드 결함, Firestore 실패 등). 응답에는 고정 문구만 넣고 오류 메시지는 어디에도 남기지 않습니다 | 직접 추가 폼 |
 
-앱에 400을 돌려주는 것은 게이트웨이 자체의 검증 실패뿐이고 제공사 응답은 성공이 아니면 모두 503으로 바꿉니다. 입력 크기 상한은 `/v1/parse`의 `text` 300자, `courses` 20개·각 40자, `/v1/extract` 2KB입니다. 이와 별도로 본문이 16KB(`functions/src/app.ts`의 `MAX_BODY_BYTES`)를 넘으면 경로와 관계없이 400 `invalid_request`입니다. 배포된 함수와 에뮬레이터에서는 Functions 런타임이 본문을 먼저 읽으므로(32MB까지), 이 크기는 런타임이 남긴 `rawBody`의 길이로 봅니다. 같은 까닭으로 JSON 문법이 틀린 본문은 런타임이 앱에 넘기기 전에 400으로 끝내고, 이 오류 형식과 아래 요청 로그를 따르지 않습니다(앱은 늘 올바른 JSON을 보내므로 앱의 동작은 같습니다). 오류 응답은 `functions/src/http/errors.ts`의 `HttpError`(상태, `code`, 영문 한 줄)를 던지거나 `sendError`로 보내고, 표에 없는 `code`를 더하면 이 표를 같은 PR에서 고칩니다.
+앱에 400을 돌려주는 것은 게이트웨이 자체의 검증 실패뿐이고 제공사 응답은 성공이 아니면 모두 503으로 바꿉니다. 입력 크기 상한은 `/v1/parse`의 `text` 300자, `courses` 20개·각 40자, `/v1/extract` 2KB입니다. 이와 별도로 본문이 16KB(`functions/src/app.ts`의 `MAX_BODY_BYTES`, `/v1/agent`만 256KB)를 넘으면 400 `invalid_request`입니다. 배포된 함수와 에뮬레이터에서는 Functions 런타임이 본문을 먼저 읽으므로(32MB까지), 이 크기는 런타임이 남긴 `rawBody`의 길이로 봅니다. 같은 까닭으로 JSON 문법이 틀린 본문은 런타임이 앱에 넘기기 전에 400으로 끝내고, 이 오류 형식과 아래 요청 로그를 따르지 않습니다(앱은 늘 올바른 JSON을 보내므로 앱의 동작은 같습니다). 오류 응답은 `functions/src/http/errors.ts`의 `HttpError`(상태, `code`, 영문 한 줄)를 던지거나 `sendError`로 보내고, 표에 없는 `code`를 더하면 이 표를 같은 PR에서 고칩니다.
 
 앱의 요청 타임아웃은 8초(dio `connectTimeout` 3초, `receiveTimeout` 8초. decisions.md 2026-11-19 '앱의 서버 요청 기다림을 8초로 늘린다')이고 토큰 구하기와 콜드 스타트를 포함한 전체 요청 시간입니다(`ServerApi.totalTimeout`, 요청마다 `CancelToken`으로 취소). 넘으면 요청을 취소하고 직접 추가 폼으로 넘어갑니다. 이때와 dio의 연결·수신 시간 초과는 `ApiError(null, 'timeout')`이고(06 AI 비서의 '응답 없음'), 데모 모드에서 보내지 않은 요청은 `ApiError(null, 'demo')`입니다. 데모 모드에서도 `/v1/parse`는 보냅니다. 이 둘과 `ParseClient`의 `ai_closed`·`invalid_request`(보내지 않음)·`invalid_response`(상태 200)는 서버가 보낸 `code`가 아니라 앱이 정한 값이고, 그 밖에 응답을 받지 못한 실패(연결 실패 등)는 상태와 `code` 모두 null입니다. 게이트웨이의 제공사 호출은(후보 Claude 기준) SDK 클라이언트 옵션 `timeout: 4000`(밀리초), `maxRetries: 0`으로 만들고, 시간 초과·연결 오류·제공사 429·5xx를 모두 503으로 돌려주며 서버에서 재시도하지 않습니다. 평가 기준 p95 3초는 평가 스크립트가 잰 제공사 호출 시간입니다(decisions.md 2026-11-15 'AI 평가의 응답 시간 기준을 p95 3초로 늦춘다').
 
@@ -575,9 +610,10 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
 
 | 이름 | 종류 | 용도 |
 |---|---|---|
-| `LLM_API_KEY` | Functions 비밀값 (Secret Manager) | AI 게이트웨이의 제공사 API 키. 모델이 정해져도 이름은 그대로 둡니다 |
+| `LLM_API_KEY` | Functions 비밀값 (Secret Manager) | AI 게이트웨이의 제공사 API 키. 모델이 정해져도 이름은 그대로 둡니다. `/v1/agent`의 state 서명 키도 이것에서 뽑습니다 |
 | `AI_DAILY_LIMIT_PER_INSTALL` | Functions 설정값, 기본 30 | 설치당 하루 AI 호출 한도(모든 AI 경로 합계) |
-| `AI_DAILY_LIMIT_TOTAL` | Functions 설정값, 기본 400 | 서비스 전체 하루 AI 호출 상한. 월 API 예산($100)에 맞춘 시작값이고 실제 사용량을 보고 조정합니다 |
+| `AI_DAILY_LIMIT_TOTAL` | Functions 설정값, 기본 400 | 서비스 전체 하루 AI 호출 상한. 월 API 예산($100)에 맞춘 시작값이고 실제 사용량을 보고 조정합니다. `/v1/agent`는 걸음마다 셉니다 |
+| `AI_AGENT_ENABLED` | Functions 설정값, 기본 false | true면 `/v1/agent`를 받습니다. false면 404이고 앱은 `/v1/parse`로 동작합니다. 앱의 Remote Config `agent_open`과 함께 켭니다 |
 | `APP_CHECK_ENFORCE` | Functions 설정값, 기본 false | true면 App Check 검증 실패를 401로 거부, false면 로그만 남김(R1에 true). 코드를 고치지 않고 이 값만 바꿉니다 |
 | `FEEDBACK_DAILY_LIMIT_PER_INSTALL` | Functions 설정값, 기본 3 | 설치당 하루 의견 보내기 횟수 |
 | `FEEDBACK_DAILY_LIMIT_TOTAL` | Functions 설정값, 기본 300 | 서비스 전체 하루 의견 보내기 상한(남용 방지) |

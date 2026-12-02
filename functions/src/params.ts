@@ -43,5 +43,13 @@ export const syncSignalEnabled = defineBoolean("SYNC_SIGNAL_ENABLED", {
   default: true,
 });
 
-/** AI 게이트웨이의 제공사 API 키. 모델을 바꿔도 이름은 그대로 둔다. */
+/**
+ * true면 /v1/agent(AI 비서 에이전트)를 받는다. false면 404이고 앱은 /v1/parse로 동작한다. 평가를 통과하고 앱 쪽
+ * Remote Config agent_open과 함께 켠다.
+ */
+export const aiAgentEnabled = defineBoolean("AI_AGENT_ENABLED", {
+  default: false,
+});
+
+/** AI 게이트웨이의 제공사 API 키. 모델을 바꿔도 이름은 그대로 둔다. state 서명 키도 이것에서 뽑는다. */
 export const llmApiKey = defineSecret("LLM_API_KEY");

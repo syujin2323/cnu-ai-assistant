@@ -2,12 +2,14 @@
 // '앱과 서버 사이 약속 (API)'). 경로를 더하면 그 문서의 경로 표도 같은 PR에서 고친다.
 import { Router } from "express";
 
+import { agentHandler, type AgentDeps } from "./ai/agent/endpoint.js";
 import { parseHandler, type ParseDeps } from "./ai/parse.js";
 import { feedbackHandler, type FeedbackDeps } from "./feedback/feedback.js";
 import { metricsHandler, type MetricsDeps } from "./metrics/metrics.js";
 
 export interface ApiDeps {
   parse: ParseDeps;
+  agent: AgentDeps;
   metrics: MetricsDeps;
   feedback: FeedbackDeps;
 }
@@ -16,6 +18,7 @@ export interface ApiDeps {
 export function apiRoutes(deps: ApiDeps): Router {
   const router = Router();
   router.post("/v1/parse", parseHandler(deps.parse));
+  router.post("/v1/agent", agentHandler(deps.agent));
   router.post("/v1/metrics", metricsHandler(deps.metrics));
   router.post("/v1/feedback", feedbackHandler(deps.feedback));
   return router;
