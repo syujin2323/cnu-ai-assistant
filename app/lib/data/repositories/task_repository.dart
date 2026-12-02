@@ -225,6 +225,80 @@ class TaskRepository {
     }),
   );
 
+  /// 시간 부족에서 '밤 시간 쓰기'를 고른다: [fromDate](`YYYY-MM-DD`, 오늘)부터 이 할 일의 마감일까지 하루 창 끝을
+  /// 늘린다(docs/screens.md '시간 부족'). 할 일이 없거나 이미 골랐으면 false다.
+  Future<Result<bool>> useNightWindow(
+    int id, {
+    required String fromDate,
+    required DateTime now,
+  }) => _setShortageColumn(
+    'tasks.useNightWindow',
+    id,
+    column: 'night_window_from',
+    unchanged: (task) => task.nightWindowFrom != null,
+    values: TasksCompanion(nightWindowFrom: Value(fromDate)),
+    now: now,
+  );
+
+  /// 시간 부족에서 '부분 목표'를 고른다: 이 할 일은 [minutes]만 놓고 블록에 '부분'을 붙인다. [minutes]가 0 이하면
+  /// [ArgumentError]다. 할 일이 없거나 이미 골랐으면 false다.
+  Future<Result<bool>> setPartialGoal(
+    int id,
+    int minutes, {
+    required DateTime now,
+  }) {
+    if (minutes <= 0) throw ArgumentError.value(minutes, 'minutes');
+    return _setShortageColumn(
+      'tasks.setPartialGoal',
+      id,
+      column: 'partial_goal_min',
+      unchanged: (task) => task.partialGoalMin != null,
+      values: TasksCompanion(partialGoalMin: Value(minutes)),
+      now: now,
+    );
+  }
+
+  /// 시간 부족에서 '다른 일 미루기'로 이 할 일을 이번 계획에서 뺀다: [untilDate](`YYYY-MM-DD`)부터 다시 놓고, 아직
+  /// 시작하지 않은 확정 블록은 지운다(완료 블록은 남김). 고른 할 일과 함께 한 번에 되돌린다. 할 일이 없거나 이미
+  /// 뺐으면 false다.
+  Future<Result<bool>> deferTask(
+    int id, {
+    required String untilDate,
+    required DateTime now,
+  }) => guardStorage(
+    'tasks.deferTask',
+    () => _db.transaction(() async {
+      final task = await _byId(id);
+      if (task == null || task.deferredUntil != null) return false;
+      final undo = UndoRecorder(_db);
+      await undo.beforeColumns(_table, id, const {'deferred_until'});
+      await _write(id, TasksCompanion(deferredUntil: Value(untilDate)));
+      await _deleteUpcomingConfirmed(id, now, undo);
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
+
+  Future<Result<bool>> _setShortageColumn(
+    String label,
+    int id, {
+    required String column,
+    required bool Function(Task task) unchanged,
+    required TasksCompanion values,
+    required DateTime now,
+  }) => guardStorage(
+    label,
+    () => _db.transaction(() async {
+      final task = await _byId(id);
+      if (task == null || unchanged(task)) return false;
+      final undo = UndoRecorder(_db);
+      await undo.beforeColumns(_table, id, {column});
+      await _write(id, values);
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
+
   /// '얼마나 걸렸어요?'에 답한 걸린 시간(분)을 적는다. [minutes]가 0 이하면 [ArgumentError]다. 할 일이
   /// 없으면 false다.
   Future<Result<bool>> setActualMin(

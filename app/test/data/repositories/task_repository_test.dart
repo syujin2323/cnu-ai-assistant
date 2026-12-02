@@ -491,6 +491,58 @@ void main() {
     });
   });
 
+  group('시간 부족 선택', () {
+    test('밤 시간 쓰기·부분 목표를 적고 되돌리며, 이미 골랐으면 false다', () async {
+      final id = await addTask();
+      expect(
+        _ok(
+          await repository.useNightWindow(id, fromDate: '2026-11-15', now: now),
+        ),
+        isTrue,
+      );
+      expect((await taskById(id))!.nightWindowFrom, '2026-11-15');
+      expect(
+        _ok(
+          await repository.useNightWindow(id, fromDate: '2026-11-16', now: now),
+        ),
+        isFalse,
+      );
+      expect(_ok(await repository.setPartialGoal(id, 90, now: now)), isTrue);
+      expect((await taskById(id))!.partialGoalMin, 90);
+      expect(_ok(await repository.setPartialGoal(id, 60, now: now)), isFalse);
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.partialGoalMin, isNull);
+      expect((await taskById(id))!.nightWindowFrom, '2026-11-15');
+      expect(
+        () => repository.setPartialGoal(id, 0, now: now),
+        throwsArgumentError,
+      );
+    });
+
+    test('다른 일 미루기는 다시 놓는 날을 적고 시작 전 확정 블록을 지우며 한 번에 되돌린다', () async {
+      final id = await addTask();
+      final done = await addBlock(
+        id,
+        now.subtract(const Duration(hours: 3)),
+        status: PlanBlockStatus.done,
+      );
+      final upcoming = await addBlock(id, now.add(const Duration(hours: 2)));
+      expect(
+        _ok(await repository.deferTask(id, untilDate: '2026-11-18', now: now)),
+        isTrue,
+      );
+      expect((await taskById(id))!.deferredUntil, '2026-11-18');
+      expect(await blockIds(), {done});
+      expect(
+        _ok(await repository.deferTask(id, untilDate: '2026-11-19', now: now)),
+        isFalse,
+      );
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.deferredUntil, isNull);
+      expect(await blockIds(), {done, upcoming});
+    });
+  });
+
   group('끝내기', () {
     test('끝낸 시각을 적고 아직 시작하지 않은 확정 블록만 지우며, 되돌리면 모두 되살린다', () async {
       final id = await addTask();
