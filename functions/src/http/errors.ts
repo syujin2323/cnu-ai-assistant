@@ -16,6 +16,9 @@ export type ErrorCode =
   | "provider_error"
   | "refusal"
   | "invalid_output"
+  | "invalid_state"
+  | "state_expired"
+  | "too_many_steps"
   | "internal";
 
 /** 핸들러가 던지면 오류 처리기가 그 상태와 code로 응답한다. */
