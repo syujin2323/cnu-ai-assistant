@@ -119,7 +119,8 @@ export const AGENT_TOOLS: readonly AgentTool[] = [
       to: { ...DATE, description: "끝 날짜(포함)." },
       min_minutes: {
         type: "integer",
-        description: "이보다 짧은 빈 시간은 빼고 돌려준다(분).",
+        default: 0,
+        description: "이보다 짧은 빈 시간은 빼고 돌려준다(분). 없으면 0.",
       },
     }),
   },
@@ -264,7 +265,10 @@ export function lenientSchema(schema: unknown): unknown {
   );
 }
 
-/** [value]의 빠진 키를 [schema]의 빈 값으로 채운다. 모르는 키와 꼴이 다른 값은 그대로 둬 검증에서 걸리게 한다. */
+/**
+ * [value]의 빠진 키를 [schema]의 default나 빈 값으로 채운다. 모르는 키와 꼴이 다른 값은 그대로 둬 검증에서 걸리게
+ * 한다.
+ */
 export function withDefaults(
   schema: Schema,
   value: unknown,
@@ -276,6 +280,9 @@ export function withDefaults(
     return target === undefined
       ? value
       : withDefaults(target, value, definitions);
+  }
+  if (value === undefined && schema.default !== undefined) {
+    return schema.default;
   }
   switch (schema.type) {
     case "string":

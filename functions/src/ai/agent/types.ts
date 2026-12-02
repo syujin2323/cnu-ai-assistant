@@ -20,7 +20,10 @@ export interface AgentContext {
 export interface ToolResult {
   /** 그 도구 호출의 id. */
   id: string;
-  /** 조회 결과, 또는 제안·표시 도구면 학생이 한 일({ status: "saved" | "edited" | "cancelled" | "ignored" | "skipped" } 등). */
+  /**
+   * 조회 결과, 또는 제안·표시 도구면 학생이 한 일({ status: "saved" | "edited" | "cancelled" | "ignored" }). 조회와 함께
+   * 부른 제안은 그 걸음에서 { status: "pending" }이다.
+   */
   output: unknown;
 }
 
@@ -61,8 +64,9 @@ export interface AgentStep {
   text: string;
   toolCalls: AgentToolCall[];
   /**
-   * 조회 도구 호출이 없으면 true다. 이때 폰은 글과 카드를 보이고 학생의 다음 말을 기다린다. false면 폰은 모든 호출에
-   * 결과를 붙여 바로 다음 걸음을 부른다(같은 응답의 제안·표시 도구는 보이지 않고 { status: "skipped" }로 답함).
+   * 조회 도구 호출이 없으면 true다. 이때 폰은 이 차례의 글과 카드를 보이고 학생의 다음 말을 기다린다. false면 폰은
+   * 모든 호출에 결과를 붙여 바로 다음 걸음을 부른다. 같은 응답의 제안·표시 도구는 { status: "pending" }으로 답하고
+   * 들고 있다가, 이 차례가 끝날 때 뒤 걸음의 제안과 함께 확인 카드 하나로 보인다(답변 C-8).
    */
   final: boolean;
   usage: TokenUsage;

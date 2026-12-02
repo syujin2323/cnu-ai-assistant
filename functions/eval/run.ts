@@ -20,12 +20,16 @@ import type { ParseResult } from "../src/ai/types.js";
 import { asParseResult, runAgent } from "./agent.js";
 import { loadCases, type EvalCase } from "./cases.js";
 import {
+  p95,
   passes,
   reportLines,
   scoreCase,
   summarize,
   type CaseScore,
 } from "./score.js";
+
+/** 에이전트에서 조회를 거친 말의 응답 시간 기준(밀리초, 답변 C-12). 조회 없는 말은 parse와 같은 3초다. */
+const AGENT_LOOKUP_P95_MS = 6000;
 
 const { values } = parseArgs({
   options: {
@@ -129,6 +133,8 @@ interface CaseRun {
   cacheRead: number;
   outputTokens: number;
   calls: number;
+  /** 에이전트가 마지막 말에서 조회 도구를 거쳤는지. */
+  lookedUp: boolean;
 }
 
 interface Solved {
@@ -137,6 +143,8 @@ interface Solved {
   outputTokens: number;
   calls: number;
   skipDateTime: boolean;
+  skipRule: boolean;
+  lookedUp: boolean;
   /** 잰 시간(밀리초). 없으면 부른 앞뒤로 잰다. */
   ms?: number;
 }
@@ -152,6 +160,8 @@ function parseSolver(provider: AiProvider): Solve {
       outputTokens: outcome.usage.outputTokens,
       calls: 1,
       skipDateTime: false,
+      skipRule: false,
+      lookedUp: false,
     };
   };
 }
@@ -166,6 +176,8 @@ function agentSolver(provider: AgentProvider): Solve {
       outputTokens: run.usage.outputTokens,
       calls: run.calls,
       skipDateTime: answer.skipDateTime,
+      skipRule: answer.skipRule,
+      lookedUp: run.steps.length > 1,
       ms: run.ms,
     };
   };
@@ -188,6 +200,7 @@ async function runCase(solve: Solve, item: EvalCase): Promise<CaseRun> {
   const ms = solved?.ms ?? performance.now() - started;
   const score = scoreCase(item.expected, solved?.result ?? null);
   if (solved?.skipDateTime) score.dateTime = null;
+  if (solved?.skipRule) score.rule = null;
   return {
     item,
     actual: solved?.result ?? null,
@@ -197,6 +210,7 @@ async function runCase(solve: Solve, item: EvalCase): Promise<CaseRun> {
     cacheRead: solved?.cacheRead ?? 0,
     outputTokens: solved?.outputTokens ?? 0,
     calls: solved?.calls ?? 0,
+    lookedUp: solved?.lookedUp ?? false,
   };
 }
 
@@ -249,7 +263,14 @@ async function main(): Promise<void> {
     const miss = describeMiss(run);
     if (miss !== null) console.log(miss);
   }
-  const summary = summarize(runs);
+  // 에이전트는 조회 없는 말만 3초 기준으로 재고, 조회를 거친 말은 6초 기준으로 따로 적는다(답변 C-12).
+  const direct = values.agent ? runs.filter((run) => !run.lookedUp) : runs;
+  const lookups = runs.filter((run) => run.lookedUp);
+  const summary = {
+    ...summarize(runs),
+    p95Ms: Math.round(p95(direct.map((run) => run.ms))),
+  };
+  const lookupP95 = Math.round(p95(lookups.map((run) => run.ms)));
   const cached = runs.filter((run) => run.cacheRead > 0).length;
   const ms = runs.map((run) => run.ms).sort((a, b) => a - b);
   const median = ms.length === 0 ? 0 : ms[Math.ceil(ms.length / 2) - 1]!;
@@ -263,7 +284,13 @@ async function main(): Promise<void> {
     `제공사 호출 ${calls}번, 예상 비용 ${spentUsd.toFixed(2)}달러(데우기 포함, 가정한 가격)`,
   );
   for (const text of reportLines(summary)) console.log(text);
-  process.exitCode = passes(summary) ? 0 : 1;
+  const lookupOk = lookupP95 <= AGENT_LOOKUP_P95_MS;
+  if (values.agent) {
+    console.log(
+      `(위 p95는 조회 없는 말 ${direct.length}개) 조회를 거친 말 ${lookups.length}개의 p95: ${lookupP95}ms, 기준 ${AGENT_LOOKUP_P95_MS}ms ${lookupOk ? "통과" : "미달"}`,
+    );
+  }
+  process.exitCode = passes(summary) && lookupOk ? 0 : 1;
 }
 
 await main();
