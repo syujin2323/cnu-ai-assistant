@@ -572,6 +572,8 @@ AI 비서 에이전트의 한 걸음입니다(decisions.md 2026-12-03 'AI 비서
 - `state`는 서버가 서명한 대화(제공사 메시지)입니다. 서버는 대화를 저장하지 않고, 앱은 열어 보지 않은 채 다음 요청에 그대로 보내며 06 AI 비서 화면을 닫으면 버립니다(답변 C-11). 서명은 HMAC-SHA256이고 키는 `LLM_API_KEY`에서 HKDF로 뽑습니다(키를 바꾸면 그때까지의 대화는 `invalid_state`). state는 그 설치에서만 쓰이고(설치 토큰의 해시를 담음) 마지막 걸음에서 30분이 지나면 409 `state_expired`입니다. 둘 다 앱은 대화를 비우고 새로 시작합니다.
 - 호출 한도: 학생이 새로 말한 걸음만 설치별 한도(`AI_DAILY_LIMIT_PER_INSTALL`, 30)를 세고, 조회를 이어 가는 걸음은 서비스 전체(`AI_DAILY_LIMIT_TOTAL`)만 셉니다. 전체 상한이 하루 비용 상한을 겸합니다(걸음마다 하나씩 세므로 하루 제공사 호출 수가 상한을 넘지 않음). 순서는 스위치 → 설치 토큰 → App Check → 본문 검증 → state 확인 → 한도 → 제공사 호출이고, 앞의 400·401·404·409는 세지 않습니다.
 - 대화와 맞지 않는 걸음(첫 걸음에 `text`가 없음, 기다리는 호출에 없는 결과 id, 조회를 이어 가는데 결과가 빠짐)은 400 `invalid_request`, 말 한 번에 네 걸음을 넘으면 400 `too_many_steps`입니다.
+- 앱은 `app/lib/data/api/agent_client.dart`의 `AgentClient`로 부릅니다(`agentClientProvider`). Remote Config `agent_open`과 `ai_open`이 모두 켜져 있을 때만 보내고 아니면 `ApiError(null, 'agent_closed')`이며, 서버가 404를 주면 그 실행 동안 닫힌 것으로 기억합니다(06은 `/v1/parse`를 씀). 요청(`AgentRequest.say`·`continueWith`)의 `context`는 `/v1/parse` 요청과 같은 규칙(`ParseRequest.at`)으로 만들고, 도구 묶음 판은 `agentToolsetVersion`(서버의 `TOOLSET_VERSION`과 같게 둠)입니다. 응답은 `AgentResponse`로 읽고 꼴이 틀리면 `ApiError(200, 'invalid_response')`입니다.
+- 조회 도구는 폰이 답합니다(`features/assistant/agent_lookup_runner.dart`, 결과의 꼴은 `domain/assistant/agent_lookups.dart`). AI 사용 동의에 적은 것만 담습니다: `get_schedule`은 날마다 수업(과목 이름, 휴강·보강·시험), 일정(제목, 종일), 고정 일정, 할 일 블록(제안·확정·완료)의 제목과 시각, `get_tasks`는 할 일의 id·제목·종류·과목·마감·끝냈는지·LMS인지·주간 리스트에 들었는지·다음 블록(마감 순서, 30개까지), `find_free_time`은 지금 뒤의 빈 시간(확정·완료 블록 뺌, 40개까지)입니다. 장소, 메모, 준비물, 예상 시간, 걸린 시간 기록, 난이도·중요도, 내 규칙은 넣지 않습니다. 날짜를 주지 않으면 오늘(논리적 하루)부터이고 한 번에 14일까지 읽습니다.
 
 오류 응답과 앱의 동작. 오류 본문은 늘 `{"error": {"code": "<코드>", "message": "<영문 한 줄>"}}`이고, 앱은 상태 코드로만 동작을 정하고 `code`는 로그에만 씁니다.
 
@@ -623,6 +625,7 @@ AI 비서 에이전트의 한 걸음입니다(decisions.md 2026-12-03 'AI 비서
 | `lms_sync_budget` | Remote Config | 조회 간격, 하루 최대 횟수, 조회하지 않는 시간 |
 | `min_app_version` | Remote Config | 최소 지원 앱 버전 `X.Y.Z` (첫 테스터 빌드부터) |
 | `ai_open` | Remote Config | AI 경로를 사용자에게 여는 스위치(기본 false). 평가 기준을 통과한 뒤 켭니다. false면 앱은 `/v1/parse`를 부르지 않고 06 AI 비서를 직접 추가 폼으로 엽니다 |
+| `agent_open` | Remote Config | 06 AI 비서를 도구를 쓰는 에이전트(`/v1/agent`)로 여는 스위치(기본 false). 서버 설정값 `AI_AGENT_ENABLED`와 함께 켭니다. false거나 `ai_open`이 false면 06은 `/v1/parse`를 쓰고, 서버가 404를 주면 앱은 그 실행 동안 닫힌 것으로 봅니다(`data/api/agent_client.dart`) |
 | `push_signal_enabled` | Remote Config | 서버 신호 푸시(FCM 토픽 구독)를 쓰는 스위치(기본 false). 켜는 때는 관리자가 정합니다(2026-11-18에 켬). false면 앱은 FCM 토큰을 만들지 않고 토픽을 구독하지 않습니다(구독했으면 풂). 앱을 켤 때 Remote Config를 받은 뒤의 값을 쓰고(그 전에는 구독을 바꾸지 않고 시트 줄도 보이지 않음), 실행 중에 바꾼 값은 다음 실행부터 따릅니다 |
 | `feedback_open` | Remote Config | 10 나의 '의견 보내기'를 여는 스위치(기본 false). 공개 처리방침에 의견 보내기를 더한 판이 시행된 뒤 관리자가 켭니다. false면 그 줄과 개인정보 처리 안내 시트의 의견 보내기 줄을 보이지 않습니다(`feedbackOpenProvider`, 가져오기가 끝난 뒤의 값) |
 
