@@ -8,7 +8,11 @@ import type { RequestLogLine } from "../../src/http/request-log.js";
 import type { MetricsDeps } from "../../src/metrics/metrics.js";
 import type { MetricsReport } from "../../src/metrics/report.js";
 import { apiRoutes } from "../../src/routes.js";
-import { unusedFeedbackDeps, unusedParseDeps } from "../support/deps.js";
+import {
+  unusedAgentDeps,
+  unusedFeedbackDeps,
+  unusedParseDeps,
+} from "../support/deps.js";
 import { sampleReport } from "../support/metrics.js";
 import { withServer } from "../support/server.js";
 
@@ -64,6 +68,7 @@ async function post(
   const app = createApp({
     log: (line) => h.lines.push(line),
     routes: apiRoutes({
+      agent: unusedAgentDeps,
       parse: unusedParseDeps,
       metrics: h.deps,
       feedback: unusedFeedbackDeps,

@@ -6,7 +6,11 @@ import { createApp } from "../../src/app.js";
 import { FirestoreFeedbackStore } from "../../src/feedback/store.js";
 import type { RequestLogLine } from "../../src/http/request-log.js";
 import { apiRoutes } from "../../src/routes.js";
-import { unusedMetricsDeps, unusedParseDeps } from "../support/deps.js";
+import {
+  unusedAgentDeps,
+  unusedMetricsDeps,
+  unusedParseDeps,
+} from "../support/deps.js";
 import { withServer } from "../support/server.js";
 
 type Ref = { path: string };
@@ -66,6 +70,7 @@ async function post(
   const app = createApp({
     log: (line) => lines.push(line),
     routes: apiRoutes({
+      agent: unusedAgentDeps,
       parse: unusedParseDeps,
       metrics: unusedMetricsDeps,
       feedback: {

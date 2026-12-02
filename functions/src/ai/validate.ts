@@ -6,6 +6,7 @@ import addFormatsModule from "ajv-formats";
 import parseResultSchema from "../schema/parse_result.schema.json" with { type: "json" };
 import parseOutputSchema from "./parse_output.schema.json" with { type: "json" };
 import parseRequestSchema from "./parse_request.schema.json" with { type: "json" };
+import agentRequestSchema from "./agent_request.schema.json" with { type: "json" };
 import type { ProviderOutput } from "./convert.js";
 import type { ParseResult } from "./types.js";
 
@@ -20,8 +21,19 @@ addFormats(ajv, ["date"]);
 export const providerOutputSchema: Record<string, unknown> = parseOutputSchema;
 
 const validateRequest = ajv.compile(parseRequestSchema);
+const validateAgentRequest = ajv.compile(agentRequestSchema);
 const validateProviderOutput = ajv.compile(parseOutputSchema);
 const validateResult: ValidateFunction = ajv.compile(parseResultSchema);
+
+/**
+ * /v1/agent 요청 본문이 요청 스키마를 따르는지. 모르는 필드는 따지지 않는다. text와 context는 함께 오거나 함께 빠져야
+ * 한다(스키마에 넣으면 제공사용 스키마의 규칙과 섞여 여기서 본다).
+ */
+export function isAgentRequest(body: unknown): boolean {
+  if (!validateAgentRequest(body)) return false;
+  const { text, context } = body as { text?: unknown; context?: unknown };
+  return (text === undefined) === (context === undefined);
+}
 
 /** 요청 본문이 요청 스키마를 따르는지. 모르는 필드는 따지지 않는다. */
 export function isParseRequest(body: unknown): boolean {
