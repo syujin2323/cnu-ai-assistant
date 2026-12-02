@@ -23,9 +23,11 @@ import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
-import 'package:cnu_ai_assistant/domain/ai_consent.dart';
+import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
+import 'package:cnu_ai_assistant/domain/ai_consent.dart';
+import 'package:cnu_ai_assistant/domain/assistant/agent_reply.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_message.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_reply.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_rules.dart';
@@ -48,6 +50,7 @@ import 'package:cnu_ai_assistant/domain/rule_text.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
+import 'package:cnu_ai_assistant/features/assistant/agent_lookup_runner.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 문장을 지금 보낼 수 있는지.
@@ -164,6 +167,13 @@ class AssistantController extends Notifier<AssistantState> {
 
   /// 지금 열려 있는 카드를 만든 문장들(오래된 순서). 이어 쓴 말과 함께 보낸다(고쳐 말하기).
   List<String> _thread = const [];
+
+  /// AI 비서 에이전트의 대화(서버가 서명한 state). '새 대화'를 누르거나 화면을 닫으면(컨트롤러가 사라짐) 버린다
+  /// (답변 C-11).
+  String? _agentState;
+
+  /// 앞 차례의 도구 호출 id → 그 호출이 만든 카드 id. 다음 말과 함께 카드에서 학생이 한 일을 보낸다.
+  Map<String, List<int>> _agentCards = const {};
 
   int _nextId() => ++_lastId;
 
@@ -294,6 +304,36 @@ class AssistantController extends Notifier<AssistantState> {
     if (!ref.mounted) return null;
     _snapshot = await _readSnapshot(courses, now);
     if (!ref.mounted) return null;
+    if (ref.read(agentClientProvider).isOpen) {
+      final turn = await _agentTurn(
+        text,
+        now: now,
+        courses: courses,
+        ruleMode: ruleMode,
+        watch: watch,
+        followUp: followUp,
+      );
+      if (!ref.mounted) return null;
+      // 서버 스위치가 꺼져 있으면(404) 이 문장부터 /v1/parse로 보낸다.
+      if (turn != null) {
+        _thread = [text];
+        state = state.copyWith(
+          sending: false,
+          messages: [
+            for (final message in state.messages)
+              if (message.id != waiting.id &&
+                  !turn.replaced.contains(message.id))
+                message,
+            ...turn.messages,
+          ],
+        );
+        return switch (turn.error) {
+          ApiError(status: 429) => DirectAddNotice.limit,
+          ApiError(status: null, code: null) => DirectAddNotice.offline,
+          _ => null,
+        };
+      }
+    }
     final result = await ref
         .read(parseClientProvider)
         .parse(
@@ -365,6 +405,139 @@ class AssistantController extends Notifier<AssistantState> {
       Err(error: ApiError(status: null, code: null)) => DirectAddNotice.offline,
       _ => null,
     };
+  }
+
+  /// AI 비서 에이전트로 말 한 번을 처리한다: 앞 차례 카드의 결과와 함께 보내고, 조회 도구는 폰 데이터로 답해
+  /// 다음 걸음을 부르며, 제안은 모아 카드로 바꾼다(답변 C-1·C-9). 에이전트가 닫혀 있으면(서버 404) null이다.
+  Future<
+    ({List<AssistantMessage> messages, Set<int> replaced, AppError? error})?
+  >
+  _agentTurn(
+    String text, {
+    required DateTime now,
+    required List<Course> courses,
+    required bool ruleMode,
+    required Stopwatch watch,
+    required FollowUp? followUp,
+  }) async {
+    final client = ref.read(agentClientProvider);
+    final names = [for (final course in courses) course.name];
+    AgentRequest fresh() =>
+        AgentRequest.say(text, now: now, courseNames: names);
+    var request = _agentState == null
+        ? fresh()
+        : AgentRequest.say(
+            text,
+            state: _agentState,
+            now: now,
+            courseNames: names,
+            results: [
+              for (final MapEntry(key: id, value: ids) in _agentCards.entries)
+                AgentToolResult(
+                  id,
+                  agentOutcomeOf(
+                    state.messages.where((message) => ids.contains(message.id)),
+                  ),
+                ),
+            ],
+          );
+    final texts = <String>[];
+    final shown = <AgentToolCall>[];
+    AppError? failure;
+    var steps = 0;
+    var retried = false;
+    while (true) {
+      if (watch.elapsedMilliseconds > agentTurnTimeoutMs) {
+        failure = const ApiError(null, 'timeout');
+        break;
+      }
+      final step = await client.step(request);
+      if (!ref.mounted) return null;
+      steps++;
+      if (step case Err(:final error)) {
+        if (error case ApiError(code: 'agent_closed') when steps == 1) {
+          return null;
+        }
+        // 대화가 오래되었거나(30분) 서명이 맞지 않으면 새 대화로 한 번 다시 보낸다.
+        if (error case ApiError(code: 'state_expired' || 'invalid_state')
+            when !retried) {
+          retried = true;
+          _agentState = null;
+          request = fresh();
+          continue;
+        }
+        failure = error;
+        break;
+      }
+      final response = (step as Ok<AgentResponse>).value;
+      _agentState = response.state;
+      if (response.text.isNotEmpty) texts.add(response.text);
+      if (response.isFinal) {
+        shown.addAll(response.toolCalls);
+        break;
+      }
+      final outputs = <AgentToolResult>[];
+      for (final call in response.toolCalls) {
+        if (agentLookupTools.contains(call.name)) {
+          outputs.add(
+            AgentToolResult(call.id, await runAgentLookup(ref, call)),
+          );
+          if (!ref.mounted) return null;
+        } else {
+          // 조회와 함께 부른 제안은 들고 있다가 이 차례 끝에 함께 보인다.
+          shown.add(call);
+          outputs.add(AgentToolResult(call.id, AgentToolResult.pending));
+        }
+      }
+      request = AgentRequest.continueWith(response.state, outputs);
+    }
+    final messages = <AssistantMessage>[];
+    final cardsOf = <String, List<int>>{};
+    if (failure != null && texts.isEmpty && shown.isEmpty) {
+      messages.addAll(await _failed(failure, text, now));
+      if (!ref.mounted) return null;
+    } else {
+      for (final said in texts) {
+        messages.add(AssistantText(_nextId(), said));
+      }
+      for (final call in shown) {
+        final parse = call.parse;
+        final cards = parse != null
+            ? _replyTo(parse, now: now, ruleMode: ruleMode)
+            : agentFallbackCards(nextId: _nextId);
+        cardsOf[call.id] = [for (final card in cards) card.id];
+        messages.addAll(cards);
+      }
+      if (messages.isEmpty) {
+        messages.add(InfoCard(_nextId(), InfoKind.notUnderstood));
+      }
+    }
+    _agentCards = cardsOf;
+    // 고쳐 말해 같은 종류의 제안이 다시 왔으면 앞의 열린 카드를 고친 카드로 바꾼다.
+    final intent = shown
+        .map((call) => call.parse?.intent)
+        .whereType<ParseIntent>()
+        .firstOrNull;
+    final replaced = followUp != null && intent != null
+        ? replacedByFollowUp(
+            state.messages,
+            openIds: followUp.openIds,
+            intent: intent,
+          )
+        : const <int>{};
+    appLog(
+      'assistant_reply',
+      area: 'assistant',
+      data: {
+        'intent': 'agent',
+        'steps': steps,
+        'calls': shown.length,
+        'cards': messages.length,
+        'ms': watch.elapsedMilliseconds,
+        if (failure != null) ...errorLogData(failure),
+      },
+    );
+    return (messages: messages, replaced: replaced, error: failure);
   }
 
   List<AssistantMessage> _replyTo(
@@ -1460,6 +1633,8 @@ class AssistantController extends Notifier<AssistantState> {
   void reset() {
     if (state.sending) return;
     _thread = const [];
+    _agentState = null;
+    _agentCards = const {};
     state = state.copyWith(messages: const []);
   }
 

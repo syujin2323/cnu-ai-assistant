@@ -40,6 +40,17 @@ final class WaitingMessage extends AssistantMessage {
   const WaitingMessage(super.id);
 }
 
+/// AI 비서 에이전트가 글로 한 말(답, 되묻기, 못 하는 요청의 안내). 카드 앞의 한 줄(`SayLine`)과 같은 모양으로 보인다.
+final class AssistantText extends AssistantMessage {
+  const AssistantText(super.id, this.text);
+
+  final String text;
+
+  /// 내용은 적지 않는다(사용자 데이터가 들어 있을 수 있음).
+  @override
+  String toString() => 'AssistantText($id, ${text.length}자)';
+}
+
 /// 저장하는 카드의 상태.
 enum CardStatus {
   /// 저장 전. 확인 버튼을 누를 수 있다.
