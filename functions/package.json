@@ -16,6 +16,8 @@
     "test": "vitest run",
     "preeval": "npm run copy-schema",
     "eval": "tsx eval/run.ts",
+    "preeval:agent": "npm run copy-schema",
+    "eval:agent": "tsx eval/agent_cases.ts",
     "serve": "npm run build && firebase emulators:start --only functions,firestore"
   },
   "dependencies": {
