@@ -352,6 +352,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   }) => switch (message) {
     UserMessage(:final text) => UserBubble(text),
     WaitingMessage() => const WaitingBubble(),
+    AssistantText(:final text) => SayLine(text),
     EventCard(:final say) => _withSay(
       say,
       EventCardView(
