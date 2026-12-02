@@ -27,6 +27,7 @@ const Set<String> undoableTables = {
   'class_exceptions',
   'rules',
   'task_level_defaults',
+  'week_pins',
 };
 
 /// 되돌리기 기록 하나를 가리킨다: 그 동작의 요약 표([table])와 그 동작에 넘긴 시각([at], 밀리초까지 견줌).

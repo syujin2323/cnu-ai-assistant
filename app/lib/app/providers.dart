@@ -39,6 +39,7 @@ import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/sync_run_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/data/secure_storage.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
@@ -318,8 +319,14 @@ final planRecalculatorProvider = Provider<PlanRecalculator>(
     rules: ref.watch(rulesRepositoryProvider),
     settings: ref.watch(settingsRepositoryProvider),
     apply: ref.watch(planApplyRepositoryProvider),
+    weekPins: ref.watch(weekPinRepositoryProvider),
     clock: ref.watch(clockProvider),
   ),
+);
+
+/// 주간 리스트에 넣거나 뺀 할 일(`week_pins` 표). 지금 모드의 폰 DB를 본다.
+final weekPinRepositoryProvider = Provider<WeekPinRepository>(
+  (ref) => WeekPinRepository(ref.watch(databaseProvider)),
 );
 
 /// 재계산 계기와 마지막 결과(시간 부족, 급한 순서). `RootApp`이 앱을 켠 동안 늘 듣는다.

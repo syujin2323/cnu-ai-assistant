@@ -50,6 +50,7 @@ import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/placement.dart';
 import 'package:cnu_ai_assistant/domain/planner/priority.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
@@ -91,11 +92,15 @@ final class PlanResult {
     required List<BlockDraft> blocks,
     required List<Shortage> shortages,
     required List<int> ranked,
+    this.week,
   }) : blocks = List.unmodifiable(blocks),
        shortages = List.unmodifiable(shortages),
        ranked = List.unmodifiable(ranked);
 
   static final empty = PlanResult(blocks: [], shortages: [], ranked: []);
+
+  /// 이번 주 주간 리스트(docs/decisions.md 2026-12-03 '주간 리스트는 …'). 수업 칸이 없어 계산하지 않았으면 null이다.
+  final WeekPlan? week;
 
   /// 새 제안 블록(시작 순서, 같으면 할 일 id 순서). 모두 `source` auto이고 근거가 있다.
   final List<BlockDraft> blocks;
@@ -119,17 +124,28 @@ int? remainingWorkMin(TaskEntry entry, PlannerConfig config) =>
 PlanResult planRange({
   required DateTime now,
   required DateTime from,
-  int days = Defaults.planHorizonDays,
+  int? days,
   required Schedule schedule,
   required List<TaskEntry> tasks,
   required PlannerConfig config,
   required int dayBoundaryMin,
+  Map<int, bool> weekPins = const {},
 }) {
-  if (days < 1) throw ArgumentError.value(days, 'days');
+  final monday = weekMonday(now, dayBoundaryMin: dayBoundaryMin);
+  final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
+  final afterNext = DateTime(monday.year, monday.month, monday.day + 14);
+  final horizonDays =
+      days ??
+      DateTime.utc(
+        afterNext.year,
+        afterNext.month,
+        afterNext.day,
+      ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+  if (horizonDays < 1) throw ArgumentError.value(days, 'days');
   if (schedule.classSlots.isEmpty) return PlanResult.empty;
   final start = roundUpToFive(now);
   final planDays = <_Day>[
-    for (var i = 0; i < days; i++)
+    for (var i = 0; i < horizonDays; i++)
       _Day(
         DateTime(from.year, from.month, from.day + i),
         schedule: schedule,
@@ -139,7 +155,7 @@ PlanResult planRange({
       ),
   ].where((day) => day.logical.end.isAfter(start)).toList();
   if (planDays.isEmpty) return PlanResult.empty;
-  final horizonEnd = planDays.last.logical.end;
+  final weekEnd = logicalDayStart(nextMonday, dayBoundaryMin: dayBoundaryMin);
 
   final jobs = <_Job>[
     for (final entry in tasks)
@@ -149,11 +165,15 @@ PlanResult planRange({
         config: config,
         dayBoundaryMin: dayBoundaryMin,
         start: start,
-        horizonEnd: horizonEnd,
+        // 마감이 없는 할 일을 이번 주에 넣었으면 이번 주 안에 다 놓는다.
+        pinnedDue: weekPins[entry.task.id] == true
+            ? weekEnd.add(const Duration(minutes: Defaults.deadlineSlackMin))
+            : null,
       ),
   ];
   final ledger = _Ledger(jobs, planDays);
   for (final job in jobs) {
+    job.beyondAvail = _beyondAvail(job, planDays, dayBoundaryMin);
     job.slack = ledger.prioritySlack(job);
     job.priority = priorityOf(slackMin: job.slack, levels: job.levels);
   }
@@ -173,55 +193,318 @@ PlanResult planRange({
     }
     return 0;
   });
-  for (var i = 0; i < jobs.length; i++) {
-    jobs[i].rank = i + 1;
-  }
 
-  // 하루 목표: 할 일마다 놓을 시간을 놓일 수 있는 날들의 빈 시간에 비례해 나눈다.
-  for (final job in jobs) {
-    final shares = [
-      for (final day in planDays) day.freeMinutesFor(job, until: job.softEnd),
-    ];
-    final total = shares.fold<int>(0, (sum, minutes) => sum + minutes);
-    if (total == 0) continue;
-    for (var i = 0; i < planDays.length; i++) {
-      planDays[i].target += job.toPlace * shares[i] / total;
+  final week = _planWeeks(
+    jobs,
+    planDays,
+    ledger,
+    schedule: schedule,
+    tasks: tasks,
+    config: config,
+    weekPins: weekPins,
+    monday: monday,
+    nextMonday: nextMonday,
+    afterNext: afterNext,
+    start: start,
+    dayBoundaryMin: dayBoundaryMin,
+  );
+
+  final blocks = [for (final day in planDays) ...day.drafts]
+    ..sort((a, b) {
+      final byStart = a.startAt.compareTo(b.startAt);
+      return byStart != 0 ? byStart : a.taskId.compareTo(b.taskId);
+    });
+  final horizonEnd = planDays.last.logical.end;
+  return PlanResult(
+    blocks: blocks,
+    shortages: [
+      for (final job in week.order)
+        if (_missing(job, horizonEnd) case final missing when missing > 0)
+          Shortage(taskId: job.taskId, missingMin: missing, dueAt: job.dueAt),
+    ],
+    ranked: [for (final job in week.order) job.taskId],
+    week: week.plan,
+  );
+}
+
+/// [job]이 마감 전에 다 놓지 못한 시간(분). 마감이 배치 지평 안이면 남은 시간 전부를, 그 밖에는 이번 주 필수 분량을
+/// 본다. 이번 주에서 뺀 할 일은 모자라다고 하지 않는다.
+int _missing(_Job job, DateTime horizonEnd) {
+  if (job.pin == false) return 0;
+  final placed = job.placedThisWeek + job.placedNextWeek;
+  if (!job.dueAt.isAfter(horizonEnd)) return job.toPlace - placed;
+  if (job.quota.required) return job.requested - job.placedThisWeek;
+  return 0;
+}
+
+/// 배치 지평 뒤 [job]의 마감 12시간 전까지 가용 시간 추정(분): 지평의 마지막 주 같은 요일의 하루 한도(하루 최대 공부량
+/// 포함)를 되풀이해 [weekFutureMaxWeeks]주까지 센다. 마감 12시간 전이 든 날은 세지 않는다.
+int _beyondAvail(_Job job, List<_Day> days, int dayBoundaryMin) {
+  final last = days.last.date;
+  final pattern = <int, int>{
+    for (final day in days.reversed.take(7)) day.date.weekday: day.dayCapacity,
+  };
+  final endDate = logicalDate(job.softEnd, dayBoundaryMin: dayBoundaryMin);
+  var total = 0;
+  for (var i = 1; i <= weekFutureMaxWeeks * 7; i++) {
+    final date = DateTime(last.year, last.month, last.day + i);
+    if (!date.isBefore(endDate)) break;
+    if (!job.allowedOn(date)) continue;
+    total += pattern[date.weekday] ?? 0;
+  }
+  return total;
+}
+
+/// 주간 선정과 배치(docs/decisions.md 2026-12-03 '주간 리스트는 …', `weekly.dart`). 이번 주를 고정 → 필수 → 우선도
+/// 순서로 이번 주 분량만큼 놓고, 다음 주를 그 결과를 뺀 다음 주 분량만큼 놓는다.
+({List<_Job> order, WeekPlan plan}) _planWeeks(
+  List<_Job> jobs,
+  List<_Day> days,
+  _Ledger ledger, {
+  required Schedule schedule,
+  required List<TaskEntry> tasks,
+  required PlannerConfig config,
+  required Map<int, bool> weekPins,
+  required DateTime monday,
+  required DateTime nextMonday,
+  required DateTime afterNext,
+  required DateTime start,
+  required int dayBoundaryMin,
+}) {
+  final weekStart = logicalDayStart(monday, dayBoundaryMin: dayBoundaryMin);
+  final weekEnd = logicalDayStart(nextMonday, dayBoundaryMin: dayBoundaryMin);
+  final nextWeekEnd = logicalDayStart(
+    afterNext,
+    dayBoundaryMin: dayBoundaryMin,
+  );
+  final thisWeek = [
+    for (final day in days)
+      if (day.date.isBefore(nextMonday)) day,
+  ];
+
+  // 이번 주에 이미 한 시간·놓인 확정 블록.
+  final done = <int, int>{};
+  final confirmedWeek = <int, int>{};
+  final confirmedNext = <int, int>{};
+  for (final block in schedule.planBlocks) {
+    final minutes = block.endAt.difference(block.startAt).inMinutes;
+    if (block.status == PlanBlockStatus.done &&
+        !block.startAt.isBefore(weekStart) &&
+        block.startAt.isBefore(weekEnd)) {
+      done.update(block.taskId, (m) => m + minutes, ifAbsent: () => minutes);
+    } else if (block.status == PlanBlockStatus.confirmed &&
+        block.endAt.isAfter(start)) {
+      final left = block.endAt
+          .difference(block.startAt.isAfter(start) ? block.startAt : start)
+          .inMinutes;
+      final target = block.startAt.isBefore(weekEnd)
+          ? confirmedWeek
+          : block.startAt.isBefore(nextWeekEnd)
+          ? confirmedNext
+          : null;
+      target?.update(block.taskId, (m) => m + left, ifAbsent: () => left);
     }
   }
 
-  final blocks = <BlockDraft>[];
+  int futureFrom(_Job job, DateTime from) {
+    var total = 0;
+    for (final day in days) {
+      if (day.logical.start.isBefore(from)) continue;
+      total += day.availFor(job, own: false);
+    }
+    return total + job.beyondAvail;
+  }
+
   for (final job in jobs) {
+    job.doneWeek = done[job.taskId] ?? 0;
+    job.confirmedWeek = confirmedWeek[job.taskId] ?? 0;
+    job.confirmedNextWeek = confirmedNext[job.taskId] ?? 0;
+    job.pin = weekPins[job.taskId];
+    job.quota = job.pin == false
+        ? const WeekQuota(quotaMin: 0, required: false)
+        : weekQuota(
+            remainingMin: job.work + job.doneWeek,
+            dueInWeek: job.dueAt.isBefore(weekEnd),
+            weeksLeft: weeksLeftUntil(job.dueDate, monday: monday),
+            futureAvailableMin: futureFrom(job, weekEnd),
+          );
+    job.requested = math.min(
+      job.toPlace,
+      math.max(0, job.quota.quotaMin - job.doneWeek - job.confirmedWeek),
+    );
+  }
+
+  // 이번 주: 고정 → 필수 → 우선도(빼기로 고정한 할 일은 놓지 않음).
+  final order = [
+    for (final job in jobs)
+      if (job.pin == true) job,
+    for (final job in jobs)
+      if (job.pin == null && job.quota.required) job,
+    for (final job in jobs)
+      if (job.pin == null && !job.quota.required) job,
+    for (final job in jobs)
+      if (job.pin == false) job,
+  ];
+  for (var i = 0; i < order.length; i++) {
+    order[i].rank = i + 1;
+  }
+
+  // 과부하: 필수 할 일마다 (창 끝이 같거나 이른 필수 분량의 합 − 그 창 끝까지의 이번 주 가용 시간)의 가장 큰 값.
+  final required = [
+    for (final job in order)
+      if (job.pin != false && (job.quota.required || job.pin == true)) job,
+  ];
+  var overload = 0;
+  for (final job in required) {
+    final end = job.softEnd.isBefore(weekEnd) ? job.softEnd : weekEnd;
+    final need = required
+        .where((other) {
+          final otherEnd = other.softEnd.isBefore(weekEnd)
+              ? other.softEnd
+              : weekEnd;
+          return !otherEnd.isAfter(end);
+        })
+        .fold<int>(0, (sum, other) => sum + other.requested);
+    final avail = thisWeek.fold<int>(
+      0,
+      (sum, day) => sum + day.availUntil(job, end),
+    );
+    overload = math.max(overload, need - avail);
+  }
+  final available = thisWeek.fold<int>(
+    0,
+    (sum, day) => sum + day.allowance(relaxedRules: false),
+  );
+
+  for (final job in jobs) {
+    job.remaining = job.requested;
+  }
+  ledger.committed();
+  _runPass(order, days, ledger, config: config, from: null, until: nextMonday);
+  for (final job in jobs) {
+    job.placedThisWeek = job.requested - job.remaining;
+  }
+
+  // 다음 주: 이번 주에 놓은 만큼을 뺀 나머지로 다음 주 분량을 정한다.
+  for (final job in jobs) {
+    final left = job.toPlace - job.placedThisWeek;
+    final next = weekQuota(
+      remainingMin: left + job.confirmedNextWeek,
+      dueInWeek: job.dueAt.isBefore(nextWeekEnd),
+      weeksLeft: weeksLeftUntil(job.dueDate, monday: nextMonday),
+      futureAvailableMin: futureFrom(job, nextWeekEnd),
+    );
+    job.remaining = math.min(
+      left,
+      math.max(0, next.quotaMin - job.confirmedNextWeek),
+    );
+    job.requested2 = job.remaining;
+  }
+  ledger.committed();
+  final nextOrder = [
+    for (final job in order)
+      if (job.requested2 > 0) job,
+  ];
+  _runPass(
+    nextOrder,
+    days,
+    ledger,
+    config: config,
+    from: nextMonday,
+    until: null,
+  );
+  for (final job in jobs) {
+    job.placedNextWeek = job.requested2 - job.remaining;
+  }
+
+  final listed = [
+    for (final job in order)
+      if (job.pin != false &&
+          (job.quota.required ||
+              job.pin == true ||
+              job.placedThisWeek + job.confirmedWeek + job.doneWeek > 0))
+        WeekEntry(
+          taskId: job.taskId,
+          quotaMin: job.quota.quotaMin,
+          doneMin: job.doneWeek,
+          plannedMin: job.placedThisWeek + job.confirmedWeek,
+          required: job.quota.required,
+          pinned: job.pin == true,
+        ),
+  ];
+  // 남은 작업이 모두 확정 블록으로 놓인 할 일도 이번 주에 놓였으면 리스트에 든다.
+  final listedIds = {for (final job in jobs) job.taskId};
+  for (final entry in tasks) {
+    final id = entry.task.id;
+    if (listedIds.contains(id) || !entry.isRemaining) continue;
+    if (weekPins[id] == false) continue;
+    final planned = (confirmedWeek[id] ?? 0) + (done[id] ?? 0);
+    if (planned == 0) continue;
+    final dueAt = entry.task.dueAt;
+    listed.add(
+      WeekEntry(
+        taskId: id,
+        quotaMin: planned,
+        doneMin: done[id] ?? 0,
+        plannedMin: confirmedWeek[id] ?? 0,
+        required: dueAt != null && dueAt.isBefore(weekEnd),
+        pinned: weekPins[id] == true,
+      ),
+    );
+  }
+  return (
+    order: order,
+    plan: WeekPlan(
+      monday: monday,
+      entries: listed,
+      availableMin: available,
+      overloadMin: math.max(0, overload),
+    ),
+  );
+}
+
+/// [order] 순서로 남은 분량([_Job.remaining])을 [from]–[until] 주의 날에 놓는다(null이면 막지 않음).
+void _runPass(
+  List<_Job> order,
+  List<_Day> days,
+  _Ledger ledger, {
+  required PlannerConfig config,
+  required DateTime? from,
+  required DateTime? until,
+}) {
+  for (final job in order) {
+    job
+      ..passFrom = from
+      ..passUntil = until;
+  }
+  // 하루 목표: 할 일마다 놓을 시간을 그 주에서 놓일 수 있는 날들의 빈 시간에 비례해 나눈다.
+  for (final day in days) {
+    day.target = 0;
+  }
+  for (final job in order) {
+    final shares = [
+      for (final day in days) day.freeMinutesFor(job, until: job.softEnd),
+    ];
+    final total = shares.fold<int>(0, (sum, minutes) => sum + minutes);
+    if (total == 0) continue;
+    for (var i = 0; i < days.length; i++) {
+      days[i].target += job.remaining * shares[i] / total;
+    }
+  }
+  for (final job in order) {
     for (final tier in _Tier.values) {
       if (tier == _Tier.slack && !job.relaxed) continue;
       while (job.remaining > 0) {
         BlockDraft? placed;
-        for (final day in _dayOrder(planDays, tier)) {
+        for (final day in _dayOrder(days, tier)) {
           placed = day.placeOne(job, tier, config: config, ledger: ledger);
           if (placed != null) break;
         }
         if (placed == null) break;
-        blocks.add(placed);
       }
       if (job.remaining <= 0) break;
     }
   }
-  blocks.sort((a, b) {
-    final byStart = a.startAt.compareTo(b.startAt);
-    return byStart != 0 ? byStart : a.taskId.compareTo(b.taskId);
-  });
-  return PlanResult(
-    blocks: blocks,
-    shortages: [
-      for (final job in jobs)
-        if (job.remaining > 0)
-          Shortage(
-            taskId: job.taskId,
-            missingMin: job.remaining,
-            dueAt: job.dueAt,
-          ),
-    ],
-    ranked: [for (final job in jobs) job.taskId],
-  );
 }
 
 /// [tier] 단계에서 날을 보는 순서. 1단계는 이른 날부터, 2·3단계는 빈 시간에 견줘 새로 놓은 양이 적은 날부터(같으면
@@ -251,6 +534,7 @@ enum _Tier {
 final class _Job {
   _Job._({
     required this.entry,
+    required this.work,
     required this.dueAt,
     required this.dueDate,
     required this.earliest,
@@ -277,12 +561,12 @@ final class _Job {
     required PlannerConfig config,
     required int dayBoundaryMin,
     required DateTime start,
-    required DateTime horizonEnd,
+    DateTime? pinnedDue,
   }) {
     final task = entry.task;
-    final dueAt = task.dueAt;
+    final dueAt = task.dueAt ?? pinnedDue;
     if (!entry.isRemaining || dueAt == null) return null;
-    if (!dueAt.isAfter(start) || dueAt.isAfter(horizonEnd)) return null;
+    if (!dueAt.isAfter(start)) return null;
     final work = remainingWorkMin(entry, config);
     if (work == null) return null;
     final confirmed = schedule.planBlocks
@@ -311,6 +595,7 @@ final class _Job {
     if (!earliest.isBefore(dueAt)) return null;
     return _Job._(
       entry: entry,
+      work: work,
       dueAt: dueAt,
       dueDate: logicalDate(dueAt, dayBoundaryMin: dayBoundaryMin),
       earliest: earliest,
@@ -335,6 +620,9 @@ final class _Job {
   }
 
   final TaskEntry entry;
+
+  /// 남은 작업 시간([remainingWorkMin], 아직 끝나지 않은 확정 블록을 빼기 전).
+  final int work;
   final DateTime dueAt;
 
   /// 마감이 든 논리적 하루의 날짜.
@@ -377,9 +665,29 @@ final class _Job {
 
   int get taskId => entry.task.id;
 
-  /// [date]에 놓아도 되는지(미룬 할 일은 미룬 날부터).
+  /// 지금 도는 주의 날 범위([passFrom] 이상 [passUntil] 미만, 논리적 하루의 날짜). null이면 막지 않는다.
+  DateTime? passFrom;
+  DateTime? passUntil;
+
+  /// 주간 리스트에서 쓰는 값(이 파일의 `_planWeeks`).
+  int doneWeek = 0;
+  int confirmedWeek = 0;
+  int confirmedNextWeek = 0;
+  WeekQuota quota = const WeekQuota(quotaMin: 0, required: false);
+  bool? pin;
+  int requested = 0;
+  int requested2 = 0;
+  int placedThisWeek = 0;
+  int placedNextWeek = 0;
+
+  /// 배치 지평 뒤(마감 12시간 전까지)의 가용 시간 추정(분). 우선도의 여유 시간에 더한다.
+  int beyondAvail = 0;
+
+  /// [date]에 놓아도 되는지(미룬 할 일은 미룬 날부터, 지금 도는 주 안).
   bool allowedOn(DateTime date) =>
-      deferredUntil == null || isoDate(date).compareTo(deferredUntil!) >= 0;
+      (deferredUntil == null || isoDate(date).compareTo(deferredUntil!) >= 0) &&
+      (passFrom == null || !date.isBefore(passFrom!)) &&
+      (passUntil == null || date.isBefore(passUntil!));
 
   /// [date]에 하루 창 끝을 늘린 빈 시간을 쓰는지('밤 시간 쓰기'를 고른 날부터 마감일까지).
   bool usesNightOn(DateTime date) =>
@@ -486,6 +794,27 @@ final class _Day {
 
   /// 그날 새로 놓은 블록.
   final List<TimeSpan> placed = [];
+
+  /// 그날 새로 놓은 제안 블록.
+  final List<BlockDraft> drafts = [];
+
+  /// 블록이 없는 날로 본 보통 할 일의 하루 한도(분, 하루 최대 공부량 포함). 지평 뒤 가용 시간을 셀 때 쓴다.
+  int get dayCapacity {
+    final cap = rules.dailyCapMin;
+    final limit = limitMin;
+    return cap == null ? limit : math.min(cap, limit);
+  }
+
+  /// 아무것도 새로 놓기 전, 이날 [job]의 [end]까지의 보통 규칙 가용 시간(분). 과부하 계산에 쓴다.
+  int availUntil(_Job job, DateTime end) {
+    if (!job.allowedOn(date)) return 0;
+    final window = TimeSpan(_later(job.earliest, logical.start), end);
+    if (!window.end.isAfter(window.start)) return 0;
+    final free = _sum(
+      _clip(job.usesNightOn(date) ? night.free : normal.free, window),
+    );
+    return math.max(0, math.min(free, allowance(relaxedRules: false)));
+  }
 
   int get newLoad => _sum(placed);
 
@@ -644,7 +973,7 @@ final class _Day {
     chunks.update(job.taskId, (n) => n + 1, ifAbsent: () => 1);
     job.remaining -= best.minutes;
     ledger.committed();
-    return BlockDraft(
+    final draft = BlockDraft(
       taskId: job.taskId,
       startAt: span.start,
       endAt: span.end,
@@ -656,6 +985,8 @@ final class _Day {
         factor: best.factor,
       ),
     );
+    drafts.add(draft);
+    return draft;
   }
 
   _Candidate _score(_Job job, TimeSpan segment, DateTime at, int chunk) {
@@ -702,7 +1033,8 @@ final class _Ledger {
 
   /// 보통 규칙(마감 12시간 전, 하루 한도)으로 잰 여유 시간(분). 우선도에 쓴다.
   int prioritySlack(_Job job) =>
-      days.fold<int>(0, (sum, day) => sum + day.availFor(job, own: false)) -
+      days.fold<int>(0, (sum, day) => sum + day.availFor(job, own: false)) +
+      job.beyondAvail -
       _demand(job);
 
   /// [x]의 조각을 [day]의 [slot]에 놓아도 마감이 더 이른 할 일의 여유 시간이 0 아래로 내려가지 않는지.

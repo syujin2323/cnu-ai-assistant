@@ -36,6 +36,7 @@ part 'database.g.dart';
     Settings,
     UndoLog,
     TaskLevelDefaults,
+    WeekPins,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -95,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> close() => _closing ??= super.close();
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -138,6 +139,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(schema.tasks, column);
       }
       await m.createTable(schema.taskLevelDefaults);
+    },
+    // 3판(docs/decisions.md 2026-12-03 '주간 리스트는 …'): 주간 리스트에 넣거나 뺀 할 일.
+    from2To3: (m, schema) async {
+      await m.createTable(schema.weekPins);
     },
   );
 

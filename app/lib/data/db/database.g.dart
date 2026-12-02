@@ -6322,6 +6322,252 @@ class TaskLevelDefaultsCompanion extends UpdateCompanion<TaskLevelDefault> {
   }
 }
 
+class $WeekPinsTable extends WeekPins with TableInfo<$WeekPinsTable, WeekPin> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WeekPinsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _weekStartMeta = const VerificationMeta(
+    'weekStart',
+  );
+  @override
+  late final GeneratedColumn<String> weekStart = GeneratedColumn<String>(
+    'week_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<int> taskId = GeneratedColumn<int>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _includeMeta = const VerificationMeta(
+    'include',
+  );
+  @override
+  late final GeneratedColumn<bool> include = GeneratedColumn<bool>(
+    'include',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("include" IN (0, 1))',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($WeekPinsTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    weekStart,
+    taskId,
+    include,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'week_pins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeekPin> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('week_start')) {
+      context.handle(
+        _weekStartMeta,
+        weekStart.isAcceptableOrUnknown(data['week_start']!, _weekStartMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekStartMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('include')) {
+      context.handle(
+        _includeMeta,
+        include.isAcceptableOrUnknown(data['include']!, _includeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_includeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {weekStart, taskId},
+  ];
+  @override
+  WeekPin map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeekPin(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      weekStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}week_start'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}task_id'],
+      )!,
+      include: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}include'],
+      )!,
+      createdAt: $WeekPinsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $WeekPinsTable createAlias(String alias) {
+    return $WeekPinsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+}
+
+class WeekPinsCompanion extends UpdateCompanion<WeekPin> {
+  final Value<int> id;
+  final Value<String> weekStart;
+  final Value<int> taskId;
+  final Value<bool> include;
+  final Value<DateTime> createdAt;
+  const WeekPinsCompanion({
+    this.id = const Value.absent(),
+    this.weekStart = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.include = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  WeekPinsCompanion.insert({
+    this.id = const Value.absent(),
+    required String weekStart,
+    required int taskId,
+    required bool include,
+    required DateTime createdAt,
+  }) : weekStart = Value(weekStart),
+       taskId = Value(taskId),
+       include = Value(include),
+       createdAt = Value(createdAt);
+  static Insertable<WeekPin> custom({
+    Expression<int>? id,
+    Expression<String>? weekStart,
+    Expression<int>? taskId,
+    Expression<bool>? include,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (weekStart != null) 'week_start': weekStart,
+      if (taskId != null) 'task_id': taskId,
+      if (include != null) 'include': include,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  WeekPinsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? weekStart,
+    Value<int>? taskId,
+    Value<bool>? include,
+    Value<DateTime>? createdAt,
+  }) {
+    return WeekPinsCompanion(
+      id: id ?? this.id,
+      weekStart: weekStart ?? this.weekStart,
+      taskId: taskId ?? this.taskId,
+      include: include ?? this.include,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (weekStart.present) {
+      map['week_start'] = Variable<String>(weekStart.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<int>(taskId.value);
+    }
+    if (include.present) {
+      map['include'] = Variable<bool>(include.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $WeekPinsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeekPinsCompanion(')
+          ..write('id: $id, ')
+          ..write('weekStart: $weekStart, ')
+          ..write('taskId: $taskId, ')
+          ..write('include: $include, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6344,6 +6590,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $UndoLogTable undoLog = $UndoLogTable(this);
   late final $TaskLevelDefaultsTable taskLevelDefaults =
       $TaskLevelDefaultsTable(this);
+  late final $WeekPinsTable weekPins = $WeekPinsTable(this);
   late final Index classExceptionsSlotDate = Index(
     'class_exceptions_slot_date',
     'CREATE INDEX IF NOT EXISTS class_exceptions_slot_date ON class_exceptions (class_slot_id, date)',
@@ -6373,6 +6620,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     settings,
     undoLog,
     taskLevelDefaults,
+    weekPins,
     classExceptionsSlotDate,
     planBlocksTaskId,
   ];
@@ -12454,6 +12702,202 @@ typedef $$TaskLevelDefaultsTableProcessedTableManager =
       TaskLevelDefault,
       PrefetchHooks Function({bool courseId})
     >;
+typedef $$WeekPinsTableCreateCompanionBuilder = WeekPinsCompanion Function({
+  Value<int> id,
+  required String weekStart,
+  required int taskId,
+  required bool include,
+  required DateTime createdAt,
+});
+typedef $$WeekPinsTableUpdateCompanionBuilder = WeekPinsCompanion Function({
+  Value<int> id,
+  Value<String> weekStart,
+  Value<int> taskId,
+  Value<bool> include,
+  Value<DateTime> createdAt,
+});
+
+class $$WeekPinsTableFilterComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get include => $composableBuilder(
+    column: $table.include,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$WeekPinsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get include => $composableBuilder(
+    column: $table.include,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WeekPinsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get weekStart =>
+      $composableBuilder(column: $table.weekStart, builder: (column) => column);
+
+  GeneratedColumn<int> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<bool> get include =>
+      $composableBuilder(column: $table.include, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$WeekPinsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WeekPinsTable,
+          WeekPin,
+          $$WeekPinsTableFilterComposer,
+          $$WeekPinsTableOrderingComposer,
+          $$WeekPinsTableAnnotationComposer,
+          $$WeekPinsTableCreateCompanionBuilder,
+          $$WeekPinsTableUpdateCompanionBuilder,
+          (WeekPin, BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>),
+          WeekPin,
+          PrefetchHooks Function()
+        > {
+  $$WeekPinsTableTableManager(_$AppDatabase db, $WeekPinsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WeekPinsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WeekPinsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WeekPinsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> weekStart = const Value.absent(),
+                Value<int> taskId = const Value.absent(),
+                Value<bool> include = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => WeekPinsCompanion(
+                id: id,
+                weekStart: weekStart,
+                taskId: taskId,
+                include: include,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String weekStart,
+                required int taskId,
+                required bool include,
+                required DateTime createdAt,
+              }) => WeekPinsCompanion.insert(
+                id: id,
+                weekStart: weekStart,
+                taskId: taskId,
+                include: include,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WeekPinsTable, WeekPin>(table),
+                  BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WeekPinsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WeekPinsTable,
+      WeekPin,
+      $$WeekPinsTableFilterComposer,
+      $$WeekPinsTableOrderingComposer,
+      $$WeekPinsTableAnnotationComposer,
+      $$WeekPinsTableCreateCompanionBuilder,
+      $$WeekPinsTableUpdateCompanionBuilder,
+      (WeekPin, BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>),
+      WeekPin,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12490,4 +12934,6 @@ class $AppDatabaseManager {
       $$UndoLogTableTableManager(_db, _db.undoLog);
   $$TaskLevelDefaultsTableTableManager get taskLevelDefaults =>
       $$TaskLevelDefaultsTableTableManager(_db, _db.taskLevelDefaults);
+  $$WeekPinsTableTableManager get weekPins =>
+      $$WeekPinsTableTableManager(_db, _db.weekPins);
 }

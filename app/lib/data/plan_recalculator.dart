@@ -1,6 +1,6 @@
 // 재계산 서비스. docs/architecture.md '도메인 기본값과 배치 엔진' 4–5단계.
 //
-// 폰 DB에서 오늘부터 배치 지평([Defaults.planHorizonDays]일)의 일정·할 일·규칙과 하루 경계를 읽어 배치 엔진
+// 폰 DB에서 이번 주 월요일부터 다음 주 일요일까지의 일정, 할 일·규칙·이번 주 고정과 하루 경계를 읽어 배치 엔진
 // ([planRange])을 돌리고, 결과를 [PlanApplyRepository]로 쓴다(제안 바꿔 끼우기, 놓침 판정, 지운 블록 정리).
 // 언제 돌릴지는 앱의 `PlanController`(`app/plan_controller.dart`)가 정한다. 같은 상태면 같은 계획이므로 다시
 // 돌려도 바뀌는 것이 없다. 폰 DB를 읽거나 쓰지 못하면 [StorageError]를 담은 [Err]다.
@@ -10,6 +10,7 @@ import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
@@ -18,6 +19,7 @@ import 'package:cnu_ai_assistant/domain/models/rule.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 
 /// 재계산 한 번의 결과.
@@ -48,6 +50,7 @@ class PlanRecalculator {
     required this._settings,
     required this._apply,
     required this._clock,
+    this._weekPins,
   });
 
   /// 다른 까닭이 없어도 다시 계산하는 간격(지난 제안을 지금 뒤로 옮기려고, 임시).
@@ -60,6 +63,9 @@ class PlanRecalculator {
   final PlanApplyRepository _apply;
   final Clock _clock;
 
+  /// 이번 주에 넣거나 뺀 할 일. 없으면(테스트) 고정이 없다고 본다.
+  final WeekPinRepository? _weekPins;
+
   /// 지금 상태로 다시 계산해 쓴다.
   Future<Result<PlanRun>> recalculate() async {
     final now = _clock.now();
@@ -71,15 +77,13 @@ class PlanRecalculator {
         return Err(error);
     }
     final today = logicalDate(now, dayBoundaryMin: boundary);
-    final last = DateTime(
-      today.year,
-      today.month,
-      today.day + Defaults.planHorizonDays - 1,
-    );
+    // 이번 주 월요일부터(이번 주에 한 블록) 다음 주 일요일까지(배치 지평) 읽는다.
+    final monday = weekMonday(now, dayBoundaryMin: boundary);
+    final afterNext = DateTime(monday.year, monday.month, monday.day + 14);
     final Schedule schedule;
     switch (await _schedule.read(
-      start: logicalDayStart(today, dayBoundaryMin: boundary),
-      end: logicalDayEnd(last, dayBoundaryMin: boundary),
+      start: logicalDayStart(monday, dayBoundaryMin: boundary),
+      end: logicalDayStart(afterNext, dayBoundaryMin: boundary),
     )) {
       case Ok(:final value):
         schedule = value;
@@ -100,6 +104,15 @@ class PlanRecalculator {
       case Err(:final error):
         return Err(error);
     }
+    var pins = const <int, bool>{};
+    if (_weekPins case final weekPins?) {
+      switch (await weekPins.read(isoDate(monday))) {
+        case Ok(:final value):
+          pins = value;
+        case Err(:final error):
+          return Err(error);
+      }
+    }
     final result = planRange(
       now: now,
       from: today,
@@ -107,6 +120,7 @@ class PlanRecalculator {
       tasks: tasks,
       config: PlannerConfig.from(rules),
       dayBoundaryMin: boundary,
+      weekPins: pins,
     );
     final bool changed;
     switch (await _apply.apply(
