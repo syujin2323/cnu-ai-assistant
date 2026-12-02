@@ -5,6 +5,7 @@
 // 언제 돌릴지는 앱의 `PlanController`(`app/plan_controller.dart`)가 정한다. 같은 상태면 같은 계획이므로 다시
 // 돌려도 바뀌는 것이 없다. 폰 DB를 읽거나 쓰지 못하면 [StorageError]를 담은 [Err]다.
 
+import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
@@ -14,6 +15,7 @@ import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/home_notices.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/rule.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
@@ -51,6 +53,7 @@ class PlanRecalculator {
     required this._apply,
     required this._clock,
     this._weekPins,
+    this._notices,
   });
 
   /// 다른 까닭이 없어도 다시 계산하는 간격(지난 제안을 지금 뒤로 옮기려고, 임시).
@@ -65,6 +68,9 @@ class PlanRecalculator {
 
   /// 이번 주에 넣거나 뺀 할 일. 없으면(테스트) 고정이 없다고 본다.
   final WeekPinRepository? _weekPins;
+
+  /// 02 홈 알림 카드. 없으면(테스트) 카드를 만들지 않는다.
+  final HomeNoticeRepository? _notices;
 
   /// 지금 상태로 다시 계산해 쓴다.
   Future<Result<PlanRun>> recalculate() async {
@@ -122,6 +128,22 @@ class PlanRecalculator {
       dayBoundaryMin: boundary,
       weekPins: pins,
     );
+    var scan = NoticeScan.empty;
+    if (_notices case final notices?) {
+      switch (await notices.readOpen()) {
+        case Ok(:final value):
+          scan = scanNotices(
+            tasks: tasks,
+            schedule: schedule,
+            open: value,
+            config: PlannerConfig.from(rules),
+            now: now,
+            dayBoundaryMin: boundary,
+          );
+        case Err(:final error):
+          return Err(error);
+      }
+    }
     final bool changed;
     switch (await _apply.apply(
       suggestions: result.blocks,
@@ -131,6 +153,7 @@ class PlanRecalculator {
       },
       now: now,
       dayBoundaryMin: boundary,
+      notices: scan,
     )) {
       case Ok(:final value):
         changed = value;

@@ -37,7 +37,15 @@ class RetentionRepository {
         final pins = await (_db.delete(
           _db.weekPins,
         )..where((t) => t.createdAt.isSmallerThanValue(cutoff))).go();
-        return runs + changes + briefings + pins;
+        // 02 홈 알림 카드는 30일 둔다.
+        final notices =
+            await (_db.delete(_db.homeNotices)..where(
+                  (t) => t.createdAt.isSmallerThanValue(
+                    kstToUtc(now.subtract(const Duration(days: 30))),
+                  ),
+                ))
+                .go();
+        return runs + changes + briefings + pins + notices;
       }),
     );
   }
