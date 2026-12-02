@@ -75,6 +75,11 @@ describe("decideQuota", () => {
     expect(decideQuota(3, 5, LIMITS)).toBe("install_limit");
     expect(decideQuota(0, 5, LIMITS)).toBe("service_limit");
   });
+
+  it("skips the install limit for an agent step that continues a sentence", () => {
+    expect(decideQuota(3, 0, LIMITS, false)).toBe("ok");
+    expect(decideQuota(3, 5, LIMITS, false)).toBe("service_limit");
+  });
 });
 
 describe("FirestoreQuotaStore", () => {
@@ -106,6 +111,20 @@ describe("FirestoreQuotaStore", () => {
     expect(countOf(db, "2026-10-12")).toBe(3);
     // 다른 설치는 아직 쓸 수 있다.
     expect(await store.take(TOKEN_B, NOW, LIMITS)).toBe("ok");
+  });
+
+  it("counts only the day's total for a step that continues a sentence", async () => {
+    const db = new FakeFirestore();
+    const store = storeWith(db);
+    for (let i = 0; i < LIMITS.perInstall; i++) {
+      expect(await store.take(TOKEN_A, NOW, LIMITS)).toBe("ok");
+    }
+
+    // 설치 한도에 닿은 뒤에도 이어 가는 걸음은 받고, 전체만 늘린다.
+    expect(await store.take(TOKEN_A, NOW, LIMITS, false)).toBe("ok");
+    expect(countOf(db, `2026-10-12_${TOKEN_A}`)).toBe(3);
+    expect(countOf(db, "2026-10-12")).toBe(4);
+    expect(await store.take(TOKEN_A, NOW, LIMITS)).toBe("install_limit");
   });
 
   it("stops at the service limit across installs without counting", async () => {
