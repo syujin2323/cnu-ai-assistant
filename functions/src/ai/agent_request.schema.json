@@ -1,0 +1,68 @@
+{
+  "title": "AgentRequest",
+  "description": "POST /v1/agent 요청 본문. 서버만 쓴다(docs/architecture.md '앱과 서버 사이 약속 (API)'). 모르는 필드는 받되 무시한다. 학생이 새로 말한 걸음은 text와 context를, 조회를 이어 가는 걸음은 results만 보낸다.",
+  "type": "object",
+  "required": ["toolset", "results"],
+  "properties": {
+    "state": {
+      "description": "(선택) 앞 응답의 state 그대로. 대화의 첫 걸음에는 없다.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240000
+    },
+    "toolset": {
+      "description": "앱이 아는 도구 묶음 판.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "results": {
+      "description": "앞 응답의 도구 호출마다 폰의 결과. 20개까지.",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["id", "output"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "output": {
+            "description": "조회 결과나 카드에서 학생이 한 일. JSON 값이면 무엇이든 된다(크기는 본문 상한으로 막음)."
+          }
+        }
+      }
+    },
+    "text": {
+      "description": "(선택) 학생이 새로 쓴 말. 300자까지.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "context": {
+      "description": "(text와 함께) 오늘·지금·과목. /v1/parse 요청의 같은 이름 필드와 같다.",
+      "type": "object",
+      "required": ["today", "weekday", "now", "courses"],
+      "properties": {
+        "today": { "type": "string", "format": "date" },
+        "weekday": {
+          "type": "string",
+          "enum": ["월", "화", "수", "목", "금", "토", "일"]
+        },
+        "now": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "courses": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 40 }
+            }
+          }
+        }
+      }
+    }
+  }
+}
