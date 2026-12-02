@@ -1,8 +1,9 @@
 // 라우터. docs/architecture.md '화면 이동', '데모 모드'.
 //
 // 라우터는 이 파일 하나다. 경로 문자열은 [Routes] 상수로만 쓰고, 새 화면은 문서의 라우트 표에
-// 먼저 더한다. 하단 탭은 `StatefulShellRoute.indexedStack`이고 가지 순서는 오늘 · 캘린더 · 할 일 · 나다.
-// 탭바 옆 'AI 비서에게 말하기' 버튼은 06 AI 비서를 push로 열어, 닫으면 같은 탭으로 돌아온다.
+// 먼저 더한다. 하단 탭은 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나다.
+// 하단 탭바에는 앞의 셋만 두고, 나 가지는 상단 바의 설정 버튼이 연다([_TabShell]). 탭바 옆 'AI 비서에게
+// 말하기' 버튼은 06 AI 비서를 push로 열어, 닫으면 같은 탭으로 돌아온다.
 // 셸 밖 전체 화면은 루트 Navigator에 띄우고, 여는 곳에서 push로 열어 닫으면 연 화면으로 돌아오게
 // 한다(go로 열면 돌아갈 곳이 없다). 그 가운데 `/tasks/:id`, `/me/rules`, `/me/timetable`은 그 탭 경로
 // 아래에 두어, 바로 열어도(go) 뒤로 가면 그 탭으로 돌아간다.
@@ -27,10 +28,13 @@ import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_tab_bar.dart';
+import 'package:cnu_ai_assistant/design/widgets/app_top_bar.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
+import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_controller.dart';
@@ -96,7 +100,7 @@ abstract final class Routes {
   /// 04 할 일 상세(셸 밖 전체 화면, 재설계 예정).
   static String task(int id) => '$tasks/$id';
 
-  /// 10 나(나 탭).
+  /// 10 나(나 가지. 하단 탭바에는 없고 상단 바의 설정 버튼이 연다).
   static const String me = '/me';
 
   /// 12 내 규칙(셸 밖 전체 화면).
@@ -221,7 +225,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => _TabShell(shell: shell),
+        builder: (context, state, shell) =>
+            _TabShell(shell: shell, location: state.uri.path),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -244,20 +249,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                 ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              // 11 주간과 08 월간은 형제 경로다. 08을 11 위에 쌓지 않으므로 08에 뒤로 화살표가 없고,
-              // 가지의 첫 경로인 11 주간이 탭을 다시 누를 때 가는 곳이다.
-              GoRoute(
-                path: Routes.calendar,
-                builder: (context, state) => const WeekScreen(),
-              ),
-              GoRoute(
-                path: Routes.calendarMonth,
-                builder: (context, state) => const MonthScreen(),
               ),
             ],
           ),
@@ -286,6 +277,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              // 11 주간과 08 월간은 형제 경로다. 08을 11 위에 쌓지 않으므로 08에 뒤로 화살표가 없고,
+              // 가지의 첫 경로인 11 주간이 탭을 다시 누를 때 가는 곳이다.
+              GoRoute(
+                path: Routes.calendar,
+                builder: (context, state) => const WeekScreen(),
+              ),
+              GoRoute(
+                path: Routes.calendarMonth,
+                builder: (context, state) => const MonthScreen(),
               ),
             ],
           ),
@@ -583,30 +588,77 @@ DateTime? _dayParam(GoRouterState state) =>
     tryParseIsoDate(state.pathParameters[Routes._dateParam]!);
 
 /// 하단 탭 셸. 탭을 다시 누르면 그 탭의 첫 화면으로 돌아가고, 탭을 바꿔도 각 탭의 화면은 남는다.
+///
+/// 가지는 데일리 · 할 일 · 캘린더 · 나 순서이고, 하단 탭바에는 앞의 셋만 둔다. 나 가지(10 나)는 상단 바의 설정
+/// 버튼으로 열며, 그 화면에서는 어느 탭도 고른 것으로 보이지 않는다. 상단 바는 탭의 첫 화면(02 홈, 03 할 일,
+/// 11 주간, 08 월간)에서만 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 상단 바가 대신 맡는다.
 class _TabShell extends ConsumerWidget {
-  const _TabShell({required this.shell});
+  const _TabShell({required this.shell, required this.location});
 
   final StatefulNavigationShell shell;
 
+  /// 지금 위치의 경로. 상단 바를 그릴지 정한다.
+  final String location;
+
   static const List<AppTabItem> _tabs = [
-    AppTabItem(label: AppStrings.tabToday, icon: AppIconName.today),
-    AppTabItem(label: AppStrings.tabCalendar, icon: AppIconName.calendar),
+    AppTabItem(label: AppStrings.tabToday, icon: AppIconName.clock),
     AppTabItem(label: AppStrings.tabTasks, icon: AppIconName.tasks),
-    AppTabItem(label: AppStrings.tabMe, icon: AppIconName.me),
+    AppTabItem(label: AppStrings.tabCalendar, icon: AppIconName.calendar),
   ];
+
+  /// 상단 바를 그리는 경로(탭의 첫 화면).
+  static const Set<String> _topBarPaths = {
+    Routes.today,
+    Routes.tasks,
+    Routes.calendar,
+    Routes.calendarMonth,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final index = shell.currentIndex;
+    Widget body = shell;
+    if (_topBarPaths.contains(location)) {
+      final boundary =
+          ref.watch(settingsProvider).value?.dayBoundaryMin ??
+          Defaults.dayBoundaryMin;
+      final today = logicalDate(
+        ref.watch(minuteClockProvider),
+        dayBoundaryMin: boundary,
+      );
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: AppTopBar(
+              dateText: topBarDateText(today),
+              // push라야 닫을 때 지금 탭으로 돌아온다.
+              onBriefing: () => context.push(Routes.briefing),
+              onSettings: () => shell.goBranch(_tabs.length),
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: shell,
+            ),
+          ),
+        ],
+      );
+    }
     return Scaffold(
       extendBody: true,
-      body: shell,
+      body: body,
       bottomNavigationBar: AppTabBar(
         items: _tabs,
-        currentIndex: shell.currentIndex,
+        // 나 가지에서는 고른 탭이 없다.
+        currentIndex: index < _tabs.length ? index : -1,
         // 유리는 늘 쓴다. (R1) OS '투명도 줄이기'를 읽게 되면 여기서 끈다.
         glass: true,
-        onSelected: (index) =>
-            shell.goBranch(index, initialLocation: index == shell.currentIndex),
+        onSelected: (i) =>
+            shell.goBranch(i, initialLocation: i == shell.currentIndex),
         // push라야 06을 닫을 때 지금 탭으로 돌아온다(go는 뒤로 갈 곳이 없다).
         onAssistant: () => context.push(Routes.assistant),
       ),

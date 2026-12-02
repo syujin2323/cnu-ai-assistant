@@ -21,6 +21,7 @@ import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_tab_bar.dart';
+import 'package:cnu_ai_assistant/design/widgets/app_top_bar.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_toast.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -73,12 +74,12 @@ Future<void> exitDemo(WidgetTester tester, TestApp app) async {
 }
 
 /// 하단 탭 라벨(docs/screens.md '하단 탭과 AI 비서 버튼'의 순서).
-const _tabLabels = ['오늘', '캘린더', '할 일', '나'];
+const _tabLabels = ['데일리', '할 일', '캘린더'];
 
 void main() {
   for (final textScale in [1.0, 2.0]) {
     group('글자 배율 $textScale', () {
-      testWidgets('로그인했고 오늘 브리핑을 열었으면 /today에 네 탭이 보이고 '
+      testWidgets('로그인했고 오늘 브리핑을 열었으면 /today에 세 탭이 보이고 '
           '탭을 누르면 각 화면으로 간다', (tester) async {
         final app = await pumpTestApp(tester, textScale: textScale);
 
@@ -94,7 +95,7 @@ void main() {
               .scale(10),
           10 * textScale,
         );
-        _expectTabs(tester, selected: '오늘');
+        _expectTabs(tester, selected: '데일리');
 
         await tapTab(tester, '캘린더');
         expect(find.byType(WeekScreen), findsOneWidget);
@@ -105,15 +106,55 @@ void main() {
         expect(find.byType(TaskListScreen), findsOneWidget);
         _expectTabs(tester, selected: '할 일');
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         expect(find.byType(MeScreen), findsOneWidget);
         // 10 나에는 맨 위 앱 이름 옆에만 비공식 표시를 둔다(docs/screens.md ''충남대 비공식 앱' 표시').
         expect(find.text(AppStrings.unofficialShort), findsOneWidget);
         expect(find.textContaining('학교와 관계없는'), findsNothing);
 
-        await tapTab(tester, '오늘');
+        await tapTab(tester, '데일리');
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(find.byType(MeScreen), findsNothing);
+
+        await app.dispose(tester);
+      });
+
+      testWidgets('하단 탭은 데일리 · 할 일 · 캘린더 순서이고, 상단 바는 탭의 첫 화면에만 있으며 '
+          '설정 버튼은 고른 탭 없이 10 나를 연다', (tester) async {
+        // docs/screens.md '하단 탭과 AI 비서 버튼'·'상단 바'.
+        final app = await pumpTestApp(tester, textScale: textScale);
+
+        final xs = [
+          for (final label in _tabLabels) tester.getCenter(tabButton(label)).dx,
+        ];
+        expect(xs, orderedEquals([...xs]..sort()));
+        expect(tabButton('나'), findsNothing);
+
+        for (final (label, screen) in [
+          ('데일리', TodayScreen),
+          ('할 일', TaskListScreen),
+          ('캘린더', WeekScreen),
+        ]) {
+          await tapTab(tester, label);
+          expect(find.byType(screen), findsOneWidget, reason: label);
+          expect(find.byType(AppTopBar), findsOneWidget, reason: label);
+        }
+        await tapText(tester, '월');
+        expect(find.byType(MonthScreen), findsOneWidget);
+        expect(find.byType(AppTopBar), findsOneWidget);
+
+        app.router.go(Routes.day(DateTime(2026, 10, 29)));
+        await tester.pumpAndSettle();
+        expect(find.byType(DayScreen), findsOneWidget);
+        expect(find.byType(AppTopBar), findsNothing);
+
+        await tapTab(tester, '데일리');
+        await tester.tap(settingsButton());
+        await tester.pumpAndSettle();
+        expect(find.byType(MeScreen), findsOneWidget);
+        expect(app.router.state.uri.path, Routes.me);
+        expect(find.byType(AppTopBar), findsNothing);
+        _expectTabs(tester, selected: null);
 
         await app.dispose(tester);
       });
@@ -206,16 +247,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(DayScreen), findsOneWidget);
 
-        await tapTab(tester, '나');
-        expect(find.byType(MeScreen), findsOneWidget);
+        await tapTab(tester, '캘린더');
+        expect(find.byType(WeekScreen), findsOneWidget);
         expect(find.byType(DayScreen), findsNothing);
 
         // 다른 탭에서 돌아오면 그 탭에서 보던 화면이 그대로다.
-        await tapTab(tester, '오늘');
+        await tapTab(tester, '데일리');
         expect(find.byType(DayScreen), findsOneWidget);
 
         // 지금 탭을 다시 누르면 그 탭의 첫 화면으로 돌아간다.
-        await tapTab(tester, '오늘');
+        await tapTab(tester, '데일리');
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(find.byType(DayScreen), findsNothing);
 
@@ -372,7 +413,7 @@ void main() {
           '로그아웃하면(LMS 상태를 disconnected로 쓴 뒤) /onboarding으로 가는 이동은 돌리지 않는다',
           (tester) async {
             final app = await pumpTestApp(tester, textScale: textScale);
-            await tapTab(tester, '나');
+            await openMe(tester);
 
             // 10 나의 로그아웃이 하는 순서: LMS 상태를 먼저 쓰고(await) 그다음 /onboarding으로 간다.
             await writeLmsSessionState(app, LmsSessionState.disconnected);
@@ -509,7 +550,7 @@ void main() {
           // 브리핑으로 가며 탭 셸이 내려가므로, 닫으면 보던 캘린더 탭이 아니라 오늘부터 다시 연다.
           await tapText(tester, '오늘 시작하기');
           expect(find.byType(TodayScreen), findsOneWidget);
-          _expectTabs(tester, selected: '오늘');
+          _expectTabs(tester, selected: '데일리');
 
           await app.dispose(tester);
         });
@@ -665,7 +706,7 @@ void main() {
               realBriefingCheck: true,
             );
             await tapText(tester, '오늘 시작하기');
-            await tapTab(tester, '나');
+            await openMe(tester);
             await tapText(tester, '데모 모드 들어가기');
             expect(find.byType(BriefingScreen), findsOneWidget);
             await tapText(tester, '오늘 시작하기');
@@ -717,7 +758,7 @@ void main() {
             expect(find.byType(WeekScreen), findsOneWidget);
             expect(find.byType(BriefingScreen), findsNothing);
             // 버려진 결과는 그 뒤 다른 곳에 도착해도 그날 돌린 것으로 적지 않는다.
-            await tapTab(tester, '오늘');
+            await tapTab(tester, '데일리');
 
             // 그날은 브리핑으로 가지 못했으므로 같은 날 다음에 돌아올 때 다시 본다.
             await sendAppToBackgroundAndBack(tester);
@@ -763,7 +804,7 @@ void main() {
         tester,
       ) async {
         final app = await pumpTestApp(tester, textScale: textScale);
-        await tapTab(tester, '나');
+        await openMe(tester);
 
         // (10 나의 항목, 열리는 화면, 경로)
         final rows = <(String, Type, String)>[
@@ -781,7 +822,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(screen), findsNothing, reason: path);
           expect(find.byType(MeScreen), findsOneWidget, reason: path);
-          _expectTabs(tester, selected: '나');
+          _expectTabs(tester, selected: null);
         }
 
         await app.dispose(tester);
@@ -896,7 +937,7 @@ void main() {
           _expectTabs(tester, selected: '할 일');
 
           // 할 일 탭의 첫 화면은 남아 있으므로, 다른 탭에 갔다가 다른 인자로 다시 열면 그 화면이 새 값을 받는다.
-          await tapTab(tester, '오늘');
+          await tapTab(tester, '데일리');
           app.router.go(Routes.tasks);
           await tester.pumpAndSettle();
           expect(tab(), TaskListTab.weekly);
@@ -997,7 +1038,7 @@ void main() {
             app.router.go(Routes.day(day, from: from));
             await tester.pumpAndSettle();
             expect(find.byType(DayScreen), findsOneWidget, reason: from.name);
-            _expectTabs(tester, selected: '오늘');
+            _expectTabs(tester, selected: '데일리');
 
             await tester.tap(find.byType(BackButton));
             await tester.pumpAndSettle();
@@ -1058,11 +1099,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(AssistantScreen), findsNothing);
           expect(find.byType(DayScreen), findsOneWidget);
-          _expectTabs(tester, selected: '오늘');
+          _expectTabs(tester, selected: '데일리');
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(TodayScreen), findsOneWidget);
-          _expectTabs(tester, selected: '오늘');
+          _expectTabs(tester, selected: '데일리');
 
           await app.dispose(tester);
         });
@@ -1104,10 +1145,10 @@ void main() {
           await tester.pumpAndSettle();
 
           // 지금 탭(오늘)을 다시 누르면 그 탭의 첫 화면으로 간다. 뒤로 가기가 아니므로 캘린더로 가지 않는다.
-          await tapTab(tester, '오늘');
+          await tapTab(tester, '데일리');
           expect(find.byType(TodayScreen), findsOneWidget);
           expect(find.byType(DayScreen), findsNothing);
-          _expectTabs(tester, selected: '오늘');
+          _expectTabs(tester, selected: '데일리');
 
           await app.dispose(tester);
         });
@@ -1204,7 +1245,7 @@ void main() {
         expect(real.openedAt, now);
 
         await tapText(tester, '오늘 시작하기');
-        await tapTab(tester, '나');
+        await openMe(tester);
         await tapText(tester, '데모 모드 들어가기');
 
         // 데모 DB에는 기록이 없으므로 데모의 01이 뜨고, 그 기록은 데모 DB에만 적는다.
@@ -1230,18 +1271,28 @@ void main() {
       ) async {
         final app = await pumpTestApp(tester, textScale: textScale);
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         await tapText(tester, '데모 모드 들어가기');
 
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(app.preferences.getString('app_mode'), 'demo');
         expect(app.preferences.getString('demo_entry'), 'me');
         expect(app.container.read(databaseProvider), same(app.demoDb));
-        // 데모 띠가 없어 화면이 맨 위부터 그려지고 위 시스템 여백도 화면이 받는다.
+        // 데모 띠가 없어 상단 바가 맨 위부터 그려지고 위 시스템 여백도 상단 바가 받는다.
         expect(find.text('데모 · 샘플 학생의 하루'), findsNothing);
-        expect(tester.getTopLeft(find.byType(TodayScreen)).dy, 0);
+        expect(
+          tester
+              .getTopLeft(
+                find.ancestor(
+                  of: find.byType(AppTopBar),
+                  matching: find.byType(SafeArea),
+                ),
+              )
+              .dy,
+          0,
+        );
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         await tapText(tester, '데모 모드 끝내기');
 
         expect(inDemo(app), isFalse);
@@ -1342,10 +1393,10 @@ void main() {
 
       testWidgets('데모 모드의 10 나에는 데모 모드 끝내기가 있고 누르면 /me로 돌아온다', (tester) async {
         final app = await pumpTestApp(tester, textScale: textScale);
-        await tapTab(tester, '나');
+        await openMe(tester);
         await tapText(tester, '데모 모드 들어가기');
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         expect(find.text('데모 모드 들어가기'), findsNothing);
         await tapText(tester, '데모 모드 끝내기');
 
@@ -1368,7 +1419,7 @@ void main() {
         await tapText(tester, _browseDemo);
         expect(inDemo(app), isTrue);
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         await tapText(tester, '데모 모드 끝내기');
 
         expect(inDemo(app), isFalse);
@@ -1383,7 +1434,7 @@ void main() {
 
         // 끝내기 상태도 대기로 돌아와 있어, 두 번째 데모도 끝낼 수 있다.
         expect(app.container.read(demoExitProvider), DemoExitState.idle);
-        await tapTab(tester, '나');
+        await openMe(tester);
         final exitRow = find.widgetWithText(MeRow, '데모 모드 끝내기');
         await scrollTo(tester, exitRow);
         expect(tester.widget<MeRow>(exitRow).onTap, isNotNull);
@@ -1442,7 +1493,7 @@ void main() {
           overrides: [appModeProvider.overrideWith(() => controller)],
         );
 
-        await tapTab(tester, '나');
+        await openMe(tester);
         final exitRow = find.widgetWithText(MeRow, '데모 모드 끝내기');
         await scrollTo(tester, exitRow);
         await tester.tap(exitRow);
@@ -1476,9 +1527,12 @@ void main() {
           );
 
           expect(find.byType(TodayScreen), findsOneWidget);
-          for (final label in ['캘린더', '할 일', '나', '오늘']) {
+          for (final label in ['캘린더', '할 일', '데일리']) {
             await tapTab(tester, label);
           }
+          await openMe(tester);
+          expect(find.byType(MeScreen), findsOneWidget);
+          await tapTab(tester, '데일리');
           expect(find.byType(TodayScreen), findsOneWidget);
           expect(assistantButton(), findsOneWidget);
 
@@ -1627,8 +1681,9 @@ void main() {
   });
 }
 
-/// 하단 탭 넷이 있고, 탭마다 따로 읽히는 버튼이며, [selected] 탭만 선택됨으로 읽히고 글자를 그린다.
-void _expectTabs(WidgetTester tester, {required String selected}) {
+/// 하단 탭 셋이 있고, 탭마다 따로 읽히는 버튼이며, [selected] 탭만 선택됨으로 읽히고 글자를 그린다. 10 나처럼
+/// 고른 탭이 없으면 [selected]는 null이다.
+void _expectTabs(WidgetTester tester, {required String? selected}) {
   for (final label in _tabLabels) {
     final tab = tabButton(label);
     expect(tab, findsOneWidget, reason: '탭 $label');
