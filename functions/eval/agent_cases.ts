@@ -31,7 +31,7 @@ export interface AgentEvalCase {
   /** 기대: 도구(이름과 견줄 입력 칸) 또는 글 답(그 글에 들 말). */
   expect:
     | { tool: string; input: Record<string, unknown> }
-    | { text: true; contains?: string };
+    | { text: true; contains?: string; equals?: string };
 }
 
 export function loadAgentCases(
@@ -64,8 +64,17 @@ export function judge(item: AgentEvalCase, last: AgentStep): string | null {
   if (expect.contains !== undefined && !last.text.includes(expect.contains)) {
     return `글에 "${expect.contains}" 없음: "${last.text}"`;
   }
+  if (expect.equals !== undefined && last.text.trim() !== expect.equals) {
+    return `글이 "${expect.equals}"와 다름: "${last.text}"`;
+  }
+  if (INTERNAL_FIELDS.test(last.text)) {
+    return `글에 도구 결과의 id나 칸 이름이 보임: "${last.text}"`;
+  }
   return null;
 }
+
+/** 학생에게 보이면 안 되는 도구 결과의 칸(id 숫자, lms·in_week_list 같은 칸 이름). */
+export const INTERNAL_FIELDS = /\bid\b|\blms\b|in_week_list|next_block|task_id/;
 
 /** 사례 하나를 돌린다(조회는 적어 둔 결과로 답함). */
 export async function runAgentCase(
