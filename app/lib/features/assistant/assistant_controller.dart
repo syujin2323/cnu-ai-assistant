@@ -25,6 +25,7 @@ import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
+import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/domain/ai_consent.dart';
 import 'package:cnu_ai_assistant/domain/assistant/agent_reply.dart';
@@ -34,6 +35,7 @@ import 'package:cnu_ai_assistant/domain/assistant/assistant_rules.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_targets.dart';
 import 'package:cnu_ai_assistant/domain/assistant/assistant_text.dart';
 import 'package:cnu_ai_assistant/domain/assistant/direct_add.dart';
+import 'package:cnu_ai_assistant/domain/assistant/task_requests.dart';
 import 'package:cnu_ai_assistant/domain/assistant/follow_up.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -48,6 +50,7 @@ import 'package:cnu_ai_assistant/domain/planner/rule_conflicts.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/rule_text.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/assistant/agent_lookup_runner.dart';
@@ -420,27 +423,60 @@ class AssistantController extends Notifier<AssistantState> {
     required Stopwatch watch,
     required FollowUp? followUp,
   }) async {
-    final client = ref.read(agentClientProvider);
     final names = [for (final course in courses) course.name];
     AgentRequest fresh() =>
         AgentRequest.say(text, now: now, courseNames: names);
-    var request = _agentState == null
-        ? fresh()
-        : AgentRequest.say(
-            text,
-            state: _agentState,
-            now: now,
-            courseNames: names,
-            results: [
-              for (final MapEntry(key: id, value: ids) in _agentCards.entries)
-                AgentToolResult(
-                  id,
-                  agentOutcomeOf(
-                    state.messages.where((message) => ids.contains(message.id)),
-                  ),
-                ),
-            ],
-          );
+    return _agentRun(
+      _agentState == null
+          ? fresh()
+          : AgentRequest.say(
+              text,
+              state: _agentState,
+              now: now,
+              courseNames: names,
+              results: _agentOutcomes(),
+            ),
+      fresh: fresh,
+      failedText: text,
+      now: now,
+      courses: courses,
+      ruleMode: ruleMode,
+      watch: watch,
+      followUp: followUp,
+    );
+  }
+
+  /// 앞 차례의 도구 호출마다 카드에서 학생이 한 일. [picked]는 후보 고르기 카드에서 고른 결과다.
+  List<AgentToolResult> _agentOutcomes({
+    ({String callId, int taskId})? picked,
+  }) => [
+    for (final MapEntry(key: id, value: ids) in _agentCards.entries)
+      AgentToolResult(
+        id,
+        picked != null && picked.callId == id
+            ? {'task_id': picked.taskId}
+            : agentOutcomeOf(
+                state.messages.where((message) => ids.contains(message.id)),
+              ),
+      ),
+  ];
+
+  /// [first]부터 에이전트 걸음을 잇는다. [fresh]가 있으면 대화가 오래되었을 때 그것으로 한 번 다시 보낸다.
+  Future<
+    ({List<AssistantMessage> messages, Set<int> replaced, AppError? error})?
+  >
+  _agentRun(
+    AgentRequest first, {
+    required AgentRequest Function()? fresh,
+    required String failedText,
+    required DateTime now,
+    required List<Course> courses,
+    required bool ruleMode,
+    required Stopwatch watch,
+    required FollowUp? followUp,
+  }) async {
+    final client = ref.read(agentClientProvider);
+    var request = first;
     final texts = <String>[];
     final shown = <AgentToolCall>[];
     AppError? failure;
@@ -460,7 +496,7 @@ class AssistantController extends Notifier<AssistantState> {
         }
         // 대화가 오래되었거나(30분) 서명이 맞지 않으면 새 대화로 한 번 다시 보낸다.
         if (error case ApiError(code: 'state_expired' || 'invalid_state')
-            when !retried) {
+            when !retried && fresh != null) {
           retried = true;
           _agentState = null;
           request = fresh();
@@ -494,9 +530,26 @@ class AssistantController extends Notifier<AssistantState> {
     final messages = <AssistantMessage>[];
     final cardsOf = <String, List<int>>{};
     if (failure != null && texts.isEmpty && shown.isEmpty) {
-      messages.addAll(await _failed(failure, text, now));
+      messages.addAll(await _failed(failure, failedText, now));
       if (!ref.mounted) return null;
     } else {
+      final taskCalls = shown.any(
+        (call) => AgentTaskTools.all.contains(call.name),
+      );
+      // 화면에 가려진 provider는 멈춰 있어 값이 오래되었을 수 있으므로 저장소에서 새로 읽는다.
+      final tasks = taskCalls
+          ? switch (await ref.read(taskRepositoryProvider).read()) {
+              Ok(:final value) => value,
+              Err(:final error) => _logged(error, const <TaskEntry>[]),
+            }
+          : const <TaskEntry>[];
+      final boundary = taskCalls
+          ? switch (await ref.read(settingsRepositoryProvider).read()) {
+              Ok(:final value) => value.dayBoundaryMin,
+              Err(:final error) => _logged(error, Defaults.dayBoundaryMin),
+            }
+          : Defaults.dayBoundaryMin;
+      if (!ref.mounted) return null;
       for (final said in texts) {
         messages.add(AssistantText(_nextId(), said));
       }
@@ -504,6 +557,18 @@ class AssistantController extends Notifier<AssistantState> {
         final parse = call.parse;
         final cards = parse != null
             ? _replyTo(parse, now: now, ruleMode: ruleMode)
+            : AgentTaskTools.all.contains(call.name)
+            ? taskRequestMessages(
+                call.name,
+                call.input,
+                callId: call.id,
+                tasks: tasks,
+                courses: courses,
+                week: ref.read(planControllerProvider)?.week,
+                now: now,
+                dayBoundaryMin: boundary,
+                nextId: _nextId,
+              )
             : agentFallbackCards(nextId: _nextId);
         cardsOf[call.id] = [for (final card in cards) card.id];
         messages.addAll(cards);
@@ -1197,9 +1262,189 @@ class AssistantController extends Notifier<AssistantState> {
         _replace(card.copyWith(status: CardStatus.declined));
       case final RuleRemoveCard card when card.status == CardStatus.pending:
         _replace(card.copyWith(status: CardStatus.declined));
+      case final TaskRequestCard card when card.status == CardStatus.pending:
+        _replace(card.copyWith(status: CardStatus.declined));
       default:
         break;
     }
+  }
+
+  /// 끝내기 카드의 걸린 시간 칩. null이면 건너뛴다(답변 C-4).
+  void setTaskRequestActual(int cardId, int? minutes) {
+    if (_find<TaskRequestCard>(cardId) case final card?
+        when card.status == CardStatus.pending) {
+      _replace(card.copyWith(actualMin: () => minutes));
+    }
+  }
+
+  /// 할 일 요청 카드를 저장한다(고치기·끝내기·지우기·주간 리스트 넣기·빼기). 10초 안에 되돌릴 수 있다.
+  Future<void> applyTaskRequest(int cardId) async {
+    final card = _find<TaskRequestCard>(cardId);
+    if (card == null || card.status != CardStatus.pending) return;
+    _replace(card.copyWith(status: CardStatus.saving));
+    final now = ref.read(clockProvider).now();
+    final tasks = ref.read(taskRepositoryProvider);
+    Result<bool> saved;
+    try {
+      saved = switch (card.kind) {
+        TaskRequestKind.change => await _applyTaskChange(card, now),
+        TaskRequestKind.done => await _applyTaskDone(card, now),
+        TaskRequestKind.remove => await tasks.remove(card.taskId, now: now),
+        TaskRequestKind.weekAdd || TaskRequestKind.weekRemove =>
+          await ref
+              .read(weekPinRepositoryProvider)
+              .set(
+                card.weekStart!,
+                card.taskId,
+                card.kind == TaskRequestKind.weekAdd,
+                now: now,
+              ),
+      };
+    } on ArgumentError {
+      saved = const Err(
+        StorageError('assistant.applyTaskRequest', causeType: 'ArgumentError'),
+      );
+    }
+    if (!ref.mounted) return;
+    final toast = ref.read(toastControllerProvider.notifier);
+    switch (saved) {
+      case Err(:final error):
+        appLog(
+          'assistant_save_failed',
+          area: 'assistant',
+          data: errorLogData(error),
+        );
+        _replace(card.copyWith(status: CardStatus.pending));
+        toast.show(AppStrings.saveFailed);
+      case Ok(value: false):
+        _replace(card.copyWith(status: CardStatus.pending));
+        toast.show('그 할 일을 바꾸지 못했어요 · 이미 바뀌었을 수 있어요');
+      case Ok():
+        _replace(card.copyWith(status: CardStatus.saved));
+        final title = withJosa(card.title, Josa.eulReul);
+        toast.show(
+          switch (card.kind) {
+            TaskRequestKind.change => '$title 바꿨어요',
+            TaskRequestKind.done => '$title 끝냈어요',
+            TaskRequestKind.remove => card.lms ? '$title 숨겼어요' : '$title 지웠어요',
+            TaskRequestKind.weekAdd => '$title 이번 주 할 일에 넣었어요',
+            TaskRequestKind.weekRemove => '$title 이번 주 할 일에서 뺐어요',
+          },
+          undoable: true,
+          onUndone: () => _unsave(cardId),
+        );
+    }
+  }
+
+  /// 고치기: 제목·마감·과목·종류·예상 시간은 한 번에, 중요도·난이도는 따로 적는다(짝 수정값을 함께 적음).
+  Future<Result<bool>> _applyTaskChange(
+    TaskRequestCard card,
+    DateTime now,
+  ) async {
+    final change = card.change!;
+    final tasks = ref.read(taskRepositoryProvider);
+    var any = false;
+    final fields = change.touchesLmsFields || change.estimateMin != null;
+    if (fields) {
+      switch (await tasks.edit(
+        card.taskId,
+        title: change.title,
+        dueAt: change.dueAt,
+        dueTimeUnknown: change.dueTimeUnknown,
+        courseId: change.courseId,
+        kind: change.kind,
+        estimateMin: change.estimateMin,
+        now: now,
+      )) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          any = any || value;
+      }
+    }
+    for (final (axis, level) in [
+      (TaskLevelAxis.importance, change.importance),
+      (TaskLevelAxis.difficulty, change.difficulty),
+    ]) {
+      if (level == null) continue;
+      switch (await tasks.setLevel(card.taskId, axis, level, now: now)) {
+        case Err(:final error):
+          return Err(error);
+        case Ok(:final value):
+          any = any || value;
+      }
+    }
+    return Ok(any);
+  }
+
+  /// 끝내기: 끝낸 뒤 걸린 시간을 같은 되돌리기에 담는다.
+  Future<Result<bool>> _applyTaskDone(
+    TaskRequestCard card,
+    DateTime now,
+  ) async {
+    final tasks = ref.read(taskRepositoryProvider);
+    final done = await tasks.complete(card.taskId, now: now);
+    final minutes = card.actualMin;
+    if (done case Ok(value: true) when minutes != null) {
+      final took = await tasks.recordTook(
+        card.taskId,
+        minutes: minutes,
+        completed: UndoMark('tasks', now),
+        now: now,
+      );
+      if (took case Err(:final error)) return Err(error);
+    }
+    return done;
+  }
+
+  /// 후보 고르기 카드에서 [index]번째 할 일을 골랐다. 고른 id를 그 도구 호출의 결과로 보내 이어서 듣는다
+  /// (답변 C-8).
+  Future<void> pickTask(int cardId, int index, {required bool ruleMode}) async {
+    final card = _find<TaskPickCard>(cardId);
+    final agentState = _agentState;
+    if (card == null ||
+        card.picked != null ||
+        state.sending ||
+        agentState == null ||
+        index < 0 ||
+        index >= card.options.length) {
+      return;
+    }
+    _replace(card.copyWith(picked: index));
+    final waiting = WaitingMessage(_nextId());
+    state = state.copyWith(
+      sending: true,
+      messages: [...state.messages, waiting],
+    );
+    final watch = Stopwatch()..start();
+    final now = ref.read(clockProvider).now();
+    final courses = await _courses();
+    if (!ref.mounted) return;
+    final turn = await _agentRun(
+      AgentRequest.continueWith(
+        agentState,
+        _agentOutcomes(
+          picked: (callId: card.callId, taskId: card.options[index].taskId),
+        ),
+      ),
+      fresh: null,
+      failedText: card.options[index].title,
+      now: now,
+      courses: courses,
+      ruleMode: ruleMode,
+      watch: watch,
+      followUp: null,
+    );
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      sending: false,
+      messages: [
+        for (final message in state.messages)
+          if (message.id != waiting.id) message,
+        ...?turn?.messages,
+        if (turn == null) InfoCard(_nextId(), InfoKind.aiClosed),
+      ],
+    );
   }
 
   /// 내 규칙 카드를 저장한다(출처 `ai`, 사용자가 보낸 문장과 함께). 저장한 뒤 다시 계산하고, 새 규칙과
@@ -1659,6 +1904,8 @@ class AssistantController extends Notifier<AssistantState> {
           card.copyWith(status: CardStatus.pending, planNote: () => null),
         );
       case final ChangeCard card when card.status == CardStatus.saved:
+        _replace(card.copyWith(status: CardStatus.pending));
+      case final TaskRequestCard card when card.status == CardStatus.saved:
         _replace(card.copyWith(status: CardStatus.pending));
       case final RuleCard card when card.status == CardStatus.saved:
         _replace(
