@@ -16,6 +16,10 @@ enum TaskKind {
 /// 할 일의 상태. [hidden]은 사용자가 지운 LMS 할 일이다(행은 지우지 않는다).
 enum TaskStatus { todo, done, hidden }
 
+/// 할 일의 중요도·난이도 단계(docs/decisions.md 2026-12-03 '난이도·중요도는 종류와 제목 낱말 표로 정한다').
+/// 계산에 넣는 값은 낮음 0.25, 보통 0.5, 높음 1.0이다.
+enum TaskLevel { low, normal, high }
+
 /// 할 일. `tasks` 표의 한 행.
 ///
 /// LMS 항목에서 만든 할 일은 [lmsKey]로 `lms_items`를 가리키고, 동기화는
@@ -40,6 +44,12 @@ class Task {
     this.partialGoalMin,
     this.nightWindowFrom,
     this.deferredUntil,
+    this.importance,
+    this.difficulty,
+    this.estimateExact = false,
+    this.extraMin,
+    this.urgent = false,
+    this.actualAt,
   });
 
   final int id;
@@ -86,6 +96,24 @@ class Task {
 
   /// 시간 부족에서 '다른 일 미루기'로 이번 계획에서 뺀 할 일이 다시 배치되는 날(`YYYY-MM-DD`).
   final String? deferredUntil;
+
+  /// 사용자가 정한 중요도. null이면 종류·제목 낱말·과목 중요도로 그때그때 정한다(자동값은 저장하지 않음).
+  final TaskLevel? importance;
+
+  /// 사용자가 정한 난이도. null이면 [importance]처럼 그때그때 정한다.
+  final TaskLevel? difficulty;
+
+  /// '말한 값으로 두기'를 골랐는지. true면 [estimateMin]에 보정 계수를 곱하지 않는다.
+  final bool estimateExact;
+
+  /// 블록이 끝났는데 할 일이 안 끝났을 때 '남은 시간'으로 더하거나 뺀 분(음수도 됨). 예상 시간에 더한다.
+  final int? extraMin;
+
+  /// 사용자가 급하다고 말한 할 일. 긴급 과업의 완화 규칙을 마감 48시간과 관계없이 쓴다.
+  final bool urgent;
+
+  /// [actualMin]을 적은 시각. 보정 계수와 걸린 시간 기록의 '최근 N건'을 이 순서로 고른다.
+  final DateTime? actualAt;
 
   /// 이 할 일의 과목 id. LMS 할 일은 [lmsKey]로 찾은 [lmsItem]의 과목이고(못 찾았으면 null), 그 밖에는
   /// [courseId]다. 예상 시간 규칙(`PlannerConfig.estimateMin`)과 03 할 일 줄의 과목이 이것을 쓴다.

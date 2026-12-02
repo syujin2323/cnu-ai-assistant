@@ -83,6 +83,7 @@ void main() {
         'sync_lease': 0,
         'settings': 0,
         'undo_log': 0,
+        'task_level_defaults': 0,
       },
     );
   });
