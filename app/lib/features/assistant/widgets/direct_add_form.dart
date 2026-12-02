@@ -30,6 +30,8 @@ import 'package:cnu_ai_assistant/features/assistant/assistant_context.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_controller.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/card_parts.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_screen.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
+import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -585,6 +587,36 @@ class _DirectAddFormState extends ConsumerState<DirectAddForm> {
             ),
         ],
       ),
+      // 중요도·난이도(선택. 다시 누르면 자동으로 돌림). 영상은 난이도가 없다.
+      for (final (label, value, update) in [
+        (
+          '중요도',
+          draft.importance,
+          (TaskLevel? level) => draft.copyWith(importance: () => level),
+        ),
+        if (hasDifficulty(draft.taskKind ?? TaskKind.personal))
+          (
+            '난이도',
+            draft.difficulty,
+            (TaskLevel? level) => draft.copyWith(difficulty: () => level),
+          ),
+      ]) ...[
+        FormLabel(label, trailing: '선택'),
+        Wrap(
+          spacing: AppSpace.s8,
+          runSpacing: AppSpace.s8,
+          children: [
+            for (final level in TaskLevel.values)
+              ChoiceChipButton(
+                label: taskLevelText(level),
+                selected: level == value,
+                onTap: _busy
+                    ? null
+                    : () => _set(update(level == value ? null : level)),
+              ),
+          ],
+        ),
+      ],
       if (preview != null)
         CardNote(
           icon: AppIconName.calendar,

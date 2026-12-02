@@ -1045,6 +1045,16 @@ class AssistantController extends Notifier<AssistantState> {
               dueTimeUnknown: draft.dueTimeUnknown,
               estimateMin: draft.estimateToStore,
               courseId: courseId,
+              // 폼에서 고른 값, 없으면 고친 카드가 들은 값.
+              importance:
+                  form.importance ??
+                  (cardId == null ? null : _heardLevels[cardId]?.importance),
+              difficulty: hasDifficulty(draft.kind)
+                  ? form.difficulty ??
+                        (cardId == null
+                            ? null
+                            : _heardLevels[cardId]?.difficulty)
+                  : null,
               source: source,
               now: now,
             );
