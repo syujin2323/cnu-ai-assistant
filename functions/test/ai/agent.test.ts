@@ -7,7 +7,13 @@ import type {
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { describe, expect, it } from "vitest";
 
-import { AGENT_TOOLS, roleOf, toolsFor } from "../../src/ai/agent/tools.js";
+import {
+  AGENT_TOOLS,
+  lenientSchema,
+  normalizeToolInput,
+  roleOf,
+  toolsFor,
+} from "../../src/ai/agent/tools.js";
 import {
   AGENT_STEPS_PER_TURN,
   AGENT_TURNS_SENT,
@@ -31,6 +37,7 @@ import {
 import { toProviderOutput } from "../../src/ai/convert.js";
 import {
   AGENT_SYSTEM_PROMPT,
+  ALL_KEYS_LINE,
   parsePromptSection,
 } from "../../src/ai/prompts/agent.js";
 import { ProviderError } from "../../src/ai/provider.js";
@@ -68,6 +75,9 @@ function message(content: unknown[], stopReason = "end_turn"): BetaMessage {
 }
 
 const text = (value: string) => ({ type: "text", text: value });
+const TASKS_IN = { from: "", to: "", course: "", include_done: false };
+const TASKS_LINEAR = { ...TASKS_IN, course: "선형대수" };
+
 const toolUse = (id: string, name: string, input: unknown) => ({
   type: "tool_use",
   id,
@@ -132,7 +142,7 @@ describe("도구", () => {
     }
   });
 
-  it("엄격 스키마가 받지 않는 키(maxItems, 1보다 큰 minItems)를 쓰지 않는다", () => {
+  it("엄격 스키마로 바꿀 때를 생각해 받지 않는 키(maxItems, 1보다 큰 minItems)를 쓰지 않는다", () => {
     const json = JSON.stringify(AGENT_TOOLS.map((tool) => tool.input_schema));
     expect(json).not.toContain('"maxItems"');
     expect(json).not.toMatch(/"minItems":\s*([2-9]|\d{2,})/);
@@ -158,6 +168,55 @@ describe("도구", () => {
     ).toBe(false);
   });
 
+  it("빠진 키를 빈 값으로 채우고 완전한 스키마로 검증한다", () => {
+    expect(normalizeToolInput("get_tasks", { course: "선형대수" })).toEqual({
+      from: "",
+      to: "",
+      course: "선형대수",
+      include_done: false,
+    });
+    // 정수 칸은 채우지 않는다.
+    expect(normalizeToolInput("propose_task_done", {})).toBeNull();
+    expect(normalizeToolInput("propose_task_done", { task_id: 7 })).toEqual({
+      task_id: 7,
+      actual_minutes: "",
+    });
+    // 모르는 키, 꼴이 다른 값, 모르는 도구는 거른다.
+    expect(normalizeToolInput("get_tasks", { title: "과제" })).toBeNull();
+    expect(normalizeToolInput("get_tasks", { from: 3 })).toBeNull();
+    expect(normalizeToolInput("plan_week", {})).toBeNull();
+  });
+
+  it("propose는 intent만 쓴 result도 parse 출력의 빈 값으로 채운다", () => {
+    const sample = samples.get("other")!;
+    const filled = normalizeToolInput("propose", {
+      result: { intent: "other" },
+    });
+    expect(filled).toEqual({
+      result: toProviderOutput(sample),
+      importance: "",
+      difficulty: "",
+      urgent: false,
+    });
+    const item = normalizeToolInput("propose", {
+      result: {
+        intent: "create_event",
+        items: [{ kind: "event", title: "스터디", date: "2026-10-13" }],
+      },
+    })!;
+    const items = (item.result as { items: Record<string, unknown>[] }).items;
+    expect(items[0]!.start).toBe("");
+    expect(items[0]!.repeat).toEqual({ freq: "", byDay: [] });
+  });
+
+  it("제공사에 보내는 꼴에는 required가 없다", () => {
+    for (const tool of AGENT_TOOLS) {
+      expect(JSON.stringify(lenientSchema(tool.input_schema))).not.toContain(
+        '"required"',
+      );
+    }
+  });
+
   it("판보다 새 도구는 내려 주지 않는다", () => {
     expect(toolsFor(0)).toEqual([]);
     expect(toolsFor(1).length).toBe(AGENT_TOOLS.length);
@@ -178,9 +237,17 @@ describe("프롬프트", () => {
     expect(rules).toContain("# 규칙(set_rule)");
     expect(rules).not.toContain("# 되묻기");
     expect(AGENT_SYSTEM_PROMPT).toContain(
-      rules.replace(/^# /gm, "## ").split("\n")[1]!,
+      rules.replace(/^# /gm, "## ").split("\n")[2]!,
     );
     expect(AGENT_SYSTEM_PROMPT).toContain("## 날짜");
+  });
+
+  it("모든 키를 쓰라는 parse의 줄을 빈 키를 빼라는 줄로 바꾼다", () => {
+    expect(parsePromptSection("# 출력의 공통 규칙", "# 되묻기")).toContain(
+      ALL_KEYS_LINE,
+    );
+    expect(AGENT_SYSTEM_PROMPT).not.toContain(ALL_KEYS_LINE);
+    expect(AGENT_SYSTEM_PROMPT).toContain("키를 쓰지 않습니다");
   });
 
   it("답변 C-14·C-15의 말투와 못 하는 일의 답을 담는다", () => {
@@ -220,7 +287,9 @@ describe("buildAgentRequest", () => {
     expect(tools.map((tool) => tool.name)).toEqual(
       AGENT_TOOLS.map((tool) => tool.name),
     );
-    expect(tools.every((tool) => tool.strict)).toBe(true);
+    // 엄격 도구는 쓰지 않고, 제공사에는 required를 뺀 꼴을 보낸다.
+    expect(JSON.stringify(params.tools)).not.toContain('"required"');
+    expect(JSON.stringify(params.tools)).not.toContain('"strict"');
   });
 
   it("첫 user 메시지는 문장·오늘·과목·요일 표를 담은 JSON 글 블록이다", () => {
@@ -261,9 +330,7 @@ describe("nextMessages", () => {
     ...nextMessages([], say("선대 과제 다 했어")),
     {
       role: "assistant",
-      content: [
-        toolUse("toolu_a", "get_tasks", { course: "선형대수" }),
-      ] as never,
+      content: [toolUse("toolu_a", "get_tasks", TASKS_LINEAR)] as never,
     },
   ];
 
@@ -422,10 +489,7 @@ describe("ClaudeProvider.step", () => {
 
   it("조회 도구를 부르면 final이 아니고, 결과를 받아 다음 걸음에서 제안한다", async () => {
     const { provider, requests } = scripted(
-      message(
-        [toolUse("toolu_a", "get_tasks", { course: "선형대수" })],
-        "tool_use",
-      ),
+      message([toolUse("toolu_a", "get_tasks", TASKS_LINEAR)], "tool_use"),
       message(
         [
           toolUse("toolu_b", "propose_task_done", {
@@ -443,7 +507,7 @@ describe("ClaudeProvider.step", () => {
     });
     expect(first.final).toBe(false);
     expect(first.toolCalls).toEqual([
-      { id: "toolu_a", name: "get_tasks", input: { course: "선형대수" } },
+      { id: "toolu_a", name: "get_tasks", input: TASKS_LINEAR },
     ]);
     const second = await provider.step({
       history: first.history,
@@ -484,6 +548,18 @@ describe("ClaudeProvider.step", () => {
     const cases: [BetaMessage, string][] = [
       [message([], "refusal"), "refusal"],
       [message([toolUse("t", "plan_week", {})], "tool_use"), "invalid_output"],
+      // 엄격 도구가 아닌 도구의 입력은 서버가 검증한다.
+      [
+        message([toolUse("t", "get_tasks", { from: 3 })], "tool_use"),
+        "invalid_output",
+      ],
+      [
+        message(
+          [toolUse("t", "propose_task_done", { task_id: "7" })],
+          "tool_use",
+        ),
+        "invalid_output",
+      ],
       [
         message(
           [
@@ -521,7 +597,7 @@ describe("ClaudeProvider.step", () => {
 
   it(`학생의 말 한 번에 ${AGENT_STEPS_PER_TURN}걸음을 넘기면 제공사를 부르지 않고 던진다`, async () => {
     const lookups = Array.from({ length: AGENT_STEPS_PER_TURN }, (_, i) =>
-      message([toolUse(`toolu_${i}`, "get_tasks", {})], "tool_use"),
+      message([toolUse(`toolu_${i}`, "get_tasks", TASKS_IN)], "tool_use"),
     );
     const { provider, requests } = scripted(...lookups);
     let step = await provider.step({

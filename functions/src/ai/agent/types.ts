@@ -57,7 +57,7 @@ export interface AgentStepInput {
 export interface AgentStep {
   /** 이번 응답까지 더한 대화. */
   history: AgentHistory;
-  /** 모델이 학생에게 한 말. 없으면 빈 문자열. */
+  /** 모델이 학생에게 한 말. 도구를 부른 응답이면 늘 빈 문자열이다(서버가 버림). */
   text: string;
   toolCalls: AgentToolCall[];
   /**

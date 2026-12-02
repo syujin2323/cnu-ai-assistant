@@ -13,7 +13,12 @@ import type {
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 
 import type { TokenUsage } from "../http/request-log.js";
-import { roleOf, toolsFor } from "./agent/tools.js";
+import {
+  lenientSchema,
+  normalizeToolInput,
+  roleOf,
+  toolsFor,
+} from "./agent/tools.js";
 import {
   AGENT_STEPS_PER_TURN,
   AGENT_TURNS_SENT,
@@ -56,6 +61,9 @@ export type CreateMessage = (
   params: MessageCreateParamsNonStreaming,
   options?: { timeout?: number },
 ) => Promise<BetaMessage>;
+
+/** 응답을 받을 때마다 부르는 함수. 평가 스크립트가 비용을 셀 때 쓴다. */
+export type MessageObserver = (message: BetaMessage) => void;
 
 /**
  * 에이전트 걸음 한 번의 시간 상한(밀리초). 조회 뒤의 걸음은 생각하기가 켜져 parse보다 길다. 앱은 학생의 말 한 번에
@@ -296,11 +304,10 @@ export function buildAgentRequest(
     tools: toolsFor(toolset).map((tool) => ({
       name: tool.name,
       description: tool.description,
-      input_schema: tool.input_schema as {
+      input_schema: lenientSchema(tool.input_schema) as {
         type: "object";
         [key: string]: unknown;
       },
-      strict: true,
     })),
     tool_choice: lastStep ? { type: "none" } : { type: "auto" },
     messages,
@@ -321,29 +328,33 @@ export class ClaudeProvider implements AiProvider, AgentProvider {
   constructor(private readonly create: CreateMessage) {}
 
   /** 실제 SDK 클라이언트로 만든다. 시간 상한 4초, SDK의 다시 시도는 하지 않는다. */
-  static withApiKey(apiKey: string): ClaudeProvider {
+  static withApiKey(apiKey: string, observe?: MessageObserver): ClaudeProvider {
     const client = new Anthropic({
       apiKey,
       timeout: PROVIDER_TIMEOUT_MS,
       maxRetries: 0,
     });
-    return new ClaudeProvider((params, options) =>
-      client.beta.messages.create(params, options),
-    );
+    return new ClaudeProvider(async (params, options) => {
+      const message = await client.beta.messages.create(params, options);
+      observe?.(message);
+      return message;
+    });
   }
 
   /**
    * SDK의 기본 자격 증명(ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ant auth login 프로필 순)으로 만든다. 평가
    * 스크립트가 쓰고, 배포된 함수는 [withApiKey]로 Secret Manager의 키를 쓴다.
    */
-  static fromEnvironment(): ClaudeProvider {
+  static fromEnvironment(observe?: MessageObserver): ClaudeProvider {
     const client = new Anthropic({
       timeout: PROVIDER_TIMEOUT_MS,
       maxRetries: 0,
     });
-    return new ClaudeProvider((params, options) =>
-      client.beta.messages.create(params, options),
-    );
+    return new ClaudeProvider(async (params, options) => {
+      const message = await client.beta.messages.create(params, options);
+      observe?.(message);
+      return message;
+    });
   }
 
   async parse(input: ParseInput): Promise<ParseOutcome> {
@@ -424,7 +435,8 @@ export class ClaudeProvider implements AiProvider, AgentProvider {
         toolCalls.push(call);
       }
     }
-    const text = texts.join("").trim();
+    // 도구를 부른 응답의 글은 버린다. 모델이 해석 과정을 글로 쓰는 일이 있고(평가), 제안은 카드가 말한다.
+    const text = toolCalls.length > 0 ? "" : texts.join("").trim();
     if (text.length === 0 && toolCalls.length === 0) {
       throw new ProviderError("invalid_output", { usage });
     }
@@ -445,8 +457,8 @@ export class ClaudeProvider implements AiProvider, AgentProvider {
 }
 
 /**
- * 응답의 도구 호출 하나. propose면 result를 /v1/parse 응답 꼴로 바꿔 [AgentToolCall.parse]에 담는다. 입력이 객체가
- * 아니거나 result가 스키마에 맞지 않으면 null이다(엄격 도구라 보통 일어나지 않음).
+ * 응답의 도구 호출 하나. 빠진 키를 빈 값으로 채운 입력을 담고, propose면 result를 /v1/parse 응답 꼴로 바꿔
+ * [AgentToolCall.parse]에 담는다. 입력이 그 도구의 스키마에 맞지 않으면 null이다.
  */
 export function toolCallOf(
   id: string,
@@ -454,10 +466,8 @@ export function toolCallOf(
   input: unknown,
   courses: ReadonlySet<string>,
 ): AgentToolCall | null {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
-    return null;
-  }
-  const record = input as Record<string, unknown>;
+  const record = normalizeToolInput(name, input);
+  if (record === null) return null;
   if (name !== "propose") return { id, name, input: record };
   if (!isProviderOutput(record.result)) return null;
   const parse = fromProviderOutput(record.result, courses);

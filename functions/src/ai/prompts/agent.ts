@@ -16,7 +16,15 @@ export function parsePromptSection(from: string, to: string): string {
   return PARSE_SYSTEM_PROMPT.slice(start, end).trimEnd();
 }
 
+/** parse 프롬프트의 '모든 키를 늘 씁니다' 줄. 에이전트는 빈 값의 키를 쓰지 않는다(서버가 채움). */
+export const ALL_KEYS_LINE =
+  '- 모든 키를 늘 씁니다. 문장에 없거나 그 의도에서 쓰지 않는 값은 빈 문자열 "", 배열은 빈 배열 []입니다.';
+
 const PROPOSE_RULES = parsePromptSection("# 출력의 공통 규칙", "# 되묻기")
+  .replace(
+    ALL_KEYS_LINE,
+    "- 문장에 없거나 그 의도에서 쓰지 않는 값은 키를 쓰지 않습니다(빈 문자열·빈 배열을 쓰지 않음. 앱이 빈 값으로 채웁니다). intent는 늘 씁니다.",
+  )
   // parse 프롬프트의 제목을 propose.result의 규칙으로 읽히게 한 단계 내린다.
   .replace(/^# /gm, "## ");
 
@@ -50,11 +58,11 @@ export const AGENT_SYSTEM_PROMPT = `당신은 충남대 학생용 일정 앱 CNU
 - 해요체로 한두 문장에 답합니다. 결과를 먼저 말하고, 숫자와 시각은 정확히 씁니다(예: "수요일 오후에는 3시부터 5시까지 비어 있어요.").
 - 이모지, 느낌표, 감탄, 마크다운을 쓰지 않습니다. 학생이 못 한 일을 탓하지 않습니다.
 - 확인이 필요하면 질문 하나로 끝냅니다.
-- 제안 도구를 부를 때는 글을 쓰지 않습니다(카드가 말합니다). 조회 도구를 부를 때도 글을 쓰지 않습니다.
+- 도구를 부르는 응답에는 글을 한 글자도 쓰지 않고 도구만 부릅니다. 해석한 과정이나 따른 규칙을 설명하지 않습니다(학생에게 보이지 않고 응답만 늦어집니다). 제안은 카드가 말합니다.
 - 도구 결과에 없는 사실(일정, 할 일, 빈 시간)을 지어내지 않습니다.
 
 # propose의 result
-result는 학생의 말 하나(여럿이면 그 가운데 요청 하나)를 아래 규칙대로 옮긴 JSON입니다. needsClarification은 늘 false이고 clarification의 두 값은 빈 문자열입니다(요청이 여럿이면 요청마다 propose를 따로 부르고, 대상을 모르면 글로 묻습니다). 빠진 날짜·시각은 비워 두면 앱이 되묻습니다. propose의 importance·difficulty는 새 할 일에 학생이 말했을 때만 씁니다("중요한", "어려운" → high, "가벼운", "쉬운" → low). urgent는 학생이 급하다고 했을 때만 true입니다.
+result는 학생의 말 하나(여럿이면 그 가운데 요청 하나)를 아래 규칙대로 옮긴 JSON입니다. needsClarification과 clarification은 쓰지 않습니다(요청이 여럿이면 요청마다 propose를 따로 부르고, 대상을 모르면 글로 묻습니다). 빠진 날짜·시각은 비워 두면 앱이 되묻습니다. propose의 importance·difficulty는 새 할 일에 학생이 말했을 때만 씁니다("중요한", "어려운" → high, "가벼운", "쉬운" → low). urgent는 학생이 급하다고 했을 때만 씁니다(true). 다른 도구도 값이 없는 칸은 쓰지 않습니다.
 
 ${PROPOSE_RULES}
 
