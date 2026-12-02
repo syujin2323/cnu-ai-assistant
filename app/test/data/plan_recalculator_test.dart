@@ -13,7 +13,7 @@ import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,6 +88,27 @@ void main() {
     expect(
       _ok(await recalculator.recalculate()).nextWake,
       DateTime(2026, 11, 14, 4),
+    );
+  });
+
+  test('남은 할 일이 마감 48시간 안에 드는 때에도 깬다', () async {
+    final (db, recalculator, clock) = await open();
+    final due = DateTime(2026, 11, 16, 12);
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: '보고서',
+            kind: TaskKind.assignment,
+            dueAt: Value(due),
+            dueTimeUnknown: false,
+            status: TaskStatus.todo,
+          ),
+        );
+    clock.current = DateTime(2026, 11, 14, 11, 50);
+    expect(
+      _ok(await recalculator.recalculate()).nextWake,
+      DateTime(2026, 11, 14, 12),
     );
   });
 

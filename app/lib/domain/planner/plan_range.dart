@@ -1,5 +1,6 @@
 // 배치 엔진: 앞으로 며칠의 제안 블록(`planRange`). docs/architecture.md '도메인 기본값과 배치 엔진' 2–4·6단계,
-// docs/decisions.md 2026-11-15 '배치 기본값과 간격(E1–E7)'.
+// docs/decisions.md 2026-11-15 '배치 기본값과 간격(E1–E7)', 2026-12-03 '우선도와 실행 가능 검사를 두고 여유분과 마감
+// 12시간 전은 자동 배치가 넘지 않는다'.
 //
 // 같은 입력이면 늘 같은 계획을 낸다(순수 함수이고 순서를 모두 정해 둠). 빈 시간은 `free_slots.dart`의
 // [dayAvailability]로 구하므로 확정·완료 블록은 이미 바쁜 시간이다. 입력의 제안 블록은 보지 않는다(다시 계산해
@@ -7,26 +8,30 @@
 //
 // 1. 놓을 할 일과 시간([remainingWorkMin]): 끝냈거나 LMS가 제출·출석 인정을 알려 준 일, LMS에서 사라진 일,
 //    마감이 없거나 지났거나 지평 밖인 일, 예상 시간을 모르는 토론·시험은 놓지 않는다. 여기서 아직 끝나지 않은
-//    확정 블록의 남은 길이를 뺀 것이 놓을 시간이다.
-// 2. 여유도 = 지금(영상은 공개)부터 마감 전까지의 빈 시간 합 − 놓을 시간. 작은 것부터 놓고, 같으면 마감이 이른
-//    것, 놓을 시간이 큰 것, 할 일 id 순서다. 이 순번이 근거의 `rank`다.
+//    확정 블록의 남은 길이를 뺀 것이 놓을 시간이다. 마감이 48시간 안이거나 사용자가 급하다고 한 할 일은 긴급 완화
+//    대상이다.
+// 2. 순서: 오늘 마감인 할 일은 마감 시각 순서로 맨 앞이고, 그다음은 우선도([priorityOf]) 순서다. 같으면 마감이
+//    이른 것, 놓을 시간이 짧은 것, 할 일 id 순서다. 우선도의 여유 시간은 보통 규칙(마감 12시간 전, 하루 한도)으로
+//    잰 가용 시간에서 마감이 같거나 이른 할 일들의 놓을 시간을 뺀 것이다([_Ledger]). 이 순번이 근거의 `rank`다.
 // 3. 하루 목표(고르게 펼치기): 할 일마다 놓을 시간을 그 할 일이 놓일 수 있는 날들(마감 12시간 전까지)의 빈 시간에
 //    비례해 나눠 날마다 더한다.
-// 4. 놓기: 급한 할 일부터 조각을 하나씩 놓는다. 다 놓지 못하면 단계를 풀어 다시 본다.
+// 4. 놓기: 순서대로 조각을 하나씩 놓는다. 다 놓지 못하면 단계를 풀어 다시 본다.
 //    - 1단계: 마감 12시간 전까지, 이른 날부터. 아직 아무것도 놓지 않은 날이거나, 조각을 더해도 그날 새로 놓은
-//      양이 하루 목표 × (1 + [Defaults.planTargetOverRatio])에 가까워지는(조각의 절반까지만 넘는) 날이다. 앞으로
-//      들어올 일정을 위해 빈 시간의 [Defaults.planReserveRatio]만큼은 남긴다. 조각을 줄여 맞추지 않는다(잘게
-//      쪼개지 않게).
-//    - 2단계: 목표와 남길 몫을 넘겨도 된다(마감 12시간 전까지). 빈 시간에 견줘 덜 찬 날부터 놓는다.
-//    - 3단계: 마감 12시간 여유에도 놓는다(2단계처럼 덜 찬 날부터).
+//      양이 하루 목표 × (1 + [Defaults.planTargetOverRatio])에 가까워지는(조각의 절반까지만 넘는) 날이다. 하루
+//      한도([_Day.limitMin], 빈 시간의 80%)를 넘는 조각은 줄이지 않고 다른 날을 본다(잘게 쪼개지 않게).
+//    - 2단계: 하루 목표를 넘겨도 된다(마감 12시간 전까지). 빈 시간에 견줘 덜 찬 날부터 놓는다. 보통 할 일은 하루
+//      한도까지만 조각을 줄여 놓고, 긴급 완화 대상은 남길 몫(20%)에도 놓는다.
+//    - 3단계: 긴급 완화 대상만, 마감 직전 15분 전까지(마감 12시간 여유에도) 놓는다(2단계처럼 덜 찬 날부터).
 //    늘 지키는 것: 빈 시간 안, 지금 뒤(5분 단위로 올림), 영상 공개 뒤, 마감 전, 하루 최대 공부량(`daily_cap`,
 //    그날의 확정·완료 블록 포함), 조각 길이(최소 [Defaults.minChunkMin], 영상·퀴즈 [Defaults.minLightChunkMin],
-//    최대 `max_block`), 블록 사이 [Defaults.blockGapMin](새로 놓는 블록끼리와 확정·완료 블록과도), 그날 지운
-//    자리(그 할 일만), 미룬 할 일은 미룬 날부터, '밤 시간 쓰기'를 고른 할 일은 그날부터 마감일까지 하루 창
-//    끝을 늘린 빈 시간.
-//    그날 안에서는 자리마다 점수([scoreSlot]: 쪼개지 않음·길이 맞음·관련 수업과 가까움·선호 시간대, 짧게
-//    남는 빈 조각은 깎음)를 매겨 가장 높은 자리, 같으면 이른 자리에 놓는다. 근거의 `factor`는 그 자리의 가장
-//    구체적인 이유다(관련 수업과 가까움 → 선호 시간대(조각의 절반 이상) → 쪼개지 않음 → 길이 맞음 순서).
+//    최대 `max_block`), 블록 사이 [Defaults.blockGapMin](새로 놓는 블록끼리와 확정·완료 블록과도), 같은 날 같은
+//    할 일은 [Defaults.maxChunksPerTaskDay]조각까지(긴급 완화 대상은 제외), 그날 지운 자리(그 할 일만), 미룬 할
+//    일은 미룬 날부터, '밤 시간 쓰기'를 고른 할 일은 그날부터 마감일까지 하루 창 끝을 늘린 빈 시간, 그리고
+//    실행 가능 검사(그 자리에 놓아도 마감이 더 이른 할 일의 여유 시간이 0 아래로 내려가지 않음, [_Ledger.allows]).
+//    그날 안에서는 자리마다 점수([scoreSlot]: 쪼개지 않음·길이 맞음·관련 수업과 가까움·선호 시간대(난이도가 높으면
+//    두 배), 짧게 남는 빈 조각은 깎음)를 매겨 실행 가능 검사를 통과하는 가장 높은 자리, 같으면 이른 자리에 놓는다.
+//    근거의 `factor`는 그 자리의 가장 구체적인 이유다(관련 수업과 가까움 → 선호 시간대(조각의 절반 이상) → 쪼개지
+//    않음 → 길이 맞음 순서).
 // 5. 다 놓지 못한 할 일은 모자란 시간과 함께 [PlanResult.shortages]에 담는다(6단계 시간 부족).
 // 수업 칸이 하나도 없으면(시간표를 아직 받지 못함) 아무것도 놓지 않는다.
 //
@@ -40,12 +45,15 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
+import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/placement.dart';
+import 'package:cnu_ai_assistant/domain/planner/priority.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 
 /// 시간이 모자란 할 일.
 final class Shortage {
@@ -144,18 +152,21 @@ PlanResult planRange({
         horizonEnd: horizonEnd,
       ),
   ];
+  final ledger = _Ledger(jobs, planDays);
   for (final job in jobs) {
-    final free = planDays.fold<int>(
-      0,
-      (sum, day) => sum + day.freeMinutesFor(job, until: job.dueAt),
-    );
-    job.slack = free - job.toPlace;
+    job.slack = ledger.prioritySlack(job);
+    job.priority = priorityOf(slackMin: job.slack, levels: job.levels);
   }
+  final today = logicalDate(now, dayBoundaryMin: dayBoundaryMin);
   jobs.sort((a, b) {
+    final aToday = a.dueDate == today;
+    final bToday = b.dueDate == today;
+    if (aToday != bToday) return aToday ? -1 : 1;
     for (final order in [
-      a.slack.compareTo(b.slack),
+      if (aToday) a.dueAt.compareTo(b.dueAt),
+      b.priority.compareTo(a.priority),
       a.dueAt.compareTo(b.dueAt),
-      b.toPlace.compareTo(a.toPlace),
+      a.toPlace.compareTo(b.toPlace),
       a.taskId.compareTo(b.taskId),
     ]) {
       if (order != 0) return order;
@@ -181,10 +192,11 @@ PlanResult planRange({
   final blocks = <BlockDraft>[];
   for (final job in jobs) {
     for (final tier in _Tier.values) {
+      if (tier == _Tier.slack && !job.relaxed) continue;
       while (job.remaining > 0) {
         BlockDraft? placed;
         for (final day in _dayOrder(planDays, tier)) {
-          placed = day.placeOne(job, tier, config: config);
+          placed = day.placeOne(job, tier, config: config, ledger: ledger);
           if (placed != null) break;
         }
         if (placed == null) break;
@@ -225,13 +237,13 @@ List<_Day> _dayOrder(List<_Day> days, _Tier tier) {
 
 /// 놓기 단계. 앞 단계에서 다 놓지 못한 할 일만 다음 단계로 간다.
 enum _Tier {
-  /// 마감 12시간 전까지, 하루 목표와 남길 몫 안.
+  /// 마감 12시간 전까지, 하루 목표와 하루 한도(남길 몫) 안.
   spread,
 
-  /// 마감 12시간 전까지, 목표·남길 몫을 넘겨도 됨.
+  /// 마감 12시간 전까지, 하루 목표를 넘겨도 됨. 보통 할 일은 하루 한도 안이고, 긴급 완화 대상은 남길 몫에도 놓는다.
   crowd,
 
-  /// 마감 12시간 여유에도.
+  /// 마감 직전 15분 전까지(마감 12시간 여유에도). 긴급 완화 대상만 돈다.
   slack,
 }
 
@@ -248,9 +260,14 @@ final class _Job {
     required this.nightFrom,
     required this.deferredUntil,
     required this.dismissed,
+    required this.relaxed,
+    required this.levels,
   }) : remaining = toPlace,
        softEnd = dueAt.subtract(
          const Duration(minutes: Defaults.deadlineSlackMin),
+       ),
+       hardEnd = dueAt.subtract(
+         const Duration(minutes: Defaults.urgentDueGapMin),
        );
 
   /// 놓을 할 일이면 만들고, 아니면 null이다(이 파일 머리말 1번).
@@ -308,6 +325,12 @@ final class _Job {
               block.status == PlanBlockStatus.dismissed)
             TimeSpan(block.startAt, block.endAt),
       ],
+      relaxed:
+          task.urgent ||
+          !dueAt.isAfter(
+            start.add(const Duration(hours: Defaults.urgentWindowHours)),
+          ),
+      levels: taskLevelsOf(entry),
     );
   }
 
@@ -323,6 +346,15 @@ final class _Job {
   /// 마감 12시간 여유를 뺀 때. 1·2단계는 블록이 이때까지 끝나게 놓는다.
   final DateTime softEnd;
 
+  /// 마감 직전 15분을 뺀 때. 긴급 완화 대상의 3단계는 이때까지 놓는다.
+  final DateTime hardEnd;
+
+  /// 마감이 48시간 안이거나 사용자가 급하다고 한 할 일. 보통 규칙으로 다 놓지 못하면 남길 몫과 마감 12시간 여유에도
+  /// 놓고, 하루 2조각 한도를 받지 않는다.
+  final bool relaxed;
+
+  final TaskLevels levels;
+
   final int toPlace;
   final int minChunk;
   final int? courseId;
@@ -337,7 +369,10 @@ final class _Job {
   final List<TimeSpan> dismissed;
 
   int remaining;
+
+  /// 우선도의 여유 시간(분, [_Ledger.prioritySlack]).
   int slack = 0;
+  double priority = 0;
   int rank = 0;
 
   int get taskId => entry.task.id;
@@ -383,9 +418,18 @@ final class _Day {
       final span = TimeSpan(block.startAt, block.endAt);
       if (span.intersection(logical) == null) continue;
       study.add(span);
-      if (logical.contains(block.startAt)) existingLoad += span.minutes;
+      if (logical.contains(block.startAt)) {
+        existingLoad += span.minutes;
+        chunks.update(block.taskId, (n) => n + 1, ifAbsent: () => 1);
+      }
     }
-    freeMin = _sum(_after(normal.free, start));
+    final after = _after(normal.free, start);
+    freeMin = _sum(after);
+    limitMin =
+        ((_sum(after.where((span) => span.minutes >= Defaults.minChunkMin)) +
+                    existingLoad) *
+                (1 - Defaults.planReserveRatio))
+            .floor();
     classes = classesByCourse(normal, schedule.classSlots);
   }
 
@@ -428,6 +472,15 @@ final class _Day {
   /// 지금 뒤의 보통 빈 시간(분).
   late final int freeMin;
 
+  /// 보통 할 일의 하루 한도(분): (지금 뒤의 빈 시간(최소 조각보다 짧은 조각 뺌) + 그날의 확정·완료 블록) × 0.8.
+  /// 남긴 20%는 긴급 과업·예상 초과·추천·직접 놓는 블록이 쓴다. 하루 최대 공부량은 따로 지킨다.
+  late final int limitMin;
+
+  /// 할 일 id → 그날 시작하는 그 할 일의 조각 수(확정·완료 블록과 새로 놓은 것).
+  final Map<int, int> chunks = {};
+
+  int get load => existingLoad + newLoad;
+
   /// 하루 목표(분). 새로 놓는 양을 고르게 펼치는 기준이다.
   double target = 0;
 
@@ -446,12 +499,80 @@ final class _Day {
     );
   }
 
-  /// [job]의 조각 하나를 [tier] 단계의 조건으로 이날 가장 좋은 자리에 놓고 돌려준다. 놓을 자리가 없으면 null이다.
-  BlockDraft? placeOne(_Job job, _Tier tier, {required PlannerConfig config}) {
-    if (!job.allowedOn(date)) return null;
-    var maxLen = config.maxBlockMin;
+  /// 이날 [job]에 더 놓아도 되는 분. [relaxedRules]면 하루 최대 공부량만 보고(남길 몫에도 놓음), 아니면 하루
+  /// 한도([limitMin])도 본다.
+  int allowance({required bool relaxedRules}) {
     final cap = rules.dailyCapMin;
-    if (cap != null) maxLen = math.min(maxLen, cap - existingLoad - newLoad);
+    final capLeft = cap == null ? _unbounded : cap - load;
+    if (relaxedRules) return math.max(0, capLeft);
+    return math.max(0, math.min(capLeft, limitMin - load));
+  }
+
+  /// [job]의 창(긴급 완화 대상이고 [own]이면 마감 15분 전까지, 그 밖에는 마감 12시간 전까지) 안에서 이날 남은 빈
+  /// 시간(새로 놓은 블록 뺌).
+  TimeSpan? _window(_Job job, {required bool own}) {
+    final end = own && job.relaxed ? job.hardEnd : job.softEnd;
+    final window = TimeSpan(_later(job.earliest, logical.start), end);
+    return window.end.isAfter(window.start) ? window : null;
+  }
+
+  int _windowFree(_Job job, {required bool own}) {
+    if (!job.allowedOn(date)) return 0;
+    final window = _window(job, own: own);
+    if (window == null) return 0;
+    var total = 0;
+    for (final free in _clip(
+      job.usesNightOn(date) ? night.free : normal.free,
+      window,
+    )) {
+      total += _sum(subtractSpans(free, placed));
+    }
+    return total;
+  }
+
+  /// 이날 [job]의 가용 시간(분): 창 안의 남은 빈 시간과 더 놓아도 되는 분 가운데 작은 것. [own]이면 그 할 일이 실제로
+  /// 놓을 수 있는 규칙(긴급 완화)으로, 아니면 보통 규칙으로 잰다(우선도의 여유 시간).
+  int availFor(_Job job, {required bool own}) => math.max(
+    0,
+    math.min(
+      _windowFree(job, own: own),
+      allowance(relaxedRules: own && job.relaxed),
+    ),
+  );
+
+  /// [slot]에 다른 할 일의 조각을 놓았다면 이날 [job]의 가용 시간([availFor], [own] 규칙).
+  int availAfter(_Job job, TimeSpan slot) {
+    final window = _window(job, own: true);
+    if (window == null || !job.allowedOn(date)) return 0;
+    final overlap = slot.intersection(window)?.minutes ?? 0;
+    return math.max(
+      0,
+      math.min(
+        _windowFree(job, own: true) - overlap,
+        allowance(relaxedRules: job.relaxed) - slot.minutes,
+      ),
+    );
+  }
+
+  /// [job]의 조각 하나를 [tier] 단계의 조건으로 이날 가장 좋은 자리에 놓고 돌려준다. 마감이 더 이른 할 일의 마감을
+  /// 놓치게 하는 자리([_Ledger.allows])는 건너뛴다. 놓을 자리가 없으면 null이다.
+  BlockDraft? placeOne(
+    _Job job,
+    _Tier tier, {
+    required PlannerConfig config,
+    required _Ledger ledger,
+  }) {
+    if (!job.allowedOn(date)) return null;
+    if (!job.relaxed &&
+        (chunks[job.taskId] ?? 0) >= Defaults.maxChunksPerTaskDay) {
+      return null;
+    }
+    // 1단계는 조각을 하루 한도에 맞춰 줄이지 않고(넘으면 다른 날을 봄), 2·3단계는 남은 한도만큼 줄여 놓는다.
+    final room = allowance(relaxedRules: job.relaxed && tier != _Tier.spread);
+    final maxLen = math.min(
+      config.maxBlockMin,
+      tier == _Tier.spread ? allowance(relaxedRules: true) : room,
+    );
     if (maxLen < math.min(job.minChunk, job.remaining)) return null;
 
     final latest = tier == _Tier.slack ? job.dueAt : job.softEnd;
@@ -461,7 +582,7 @@ final class _Day {
       ...withBlockGap([...placed, ...study]),
       ...job.dismissed,
     ];
-    _Candidate? best;
+    final candidates = <_Candidate>[];
     for (final free in _clip(
       job.usesNightOn(date) ? night.free : normal.free,
       window,
@@ -487,24 +608,31 @@ final class _Day {
           if (at.isBefore(from) || at.add(duration).isAfter(segment.end)) {
             continue;
           }
-          final candidate = _score(job, segment, at, chunk);
-          if (best == null ||
-              candidate.score > best.score ||
-              (candidate.score == best.score && at.isBefore(best.start))) {
-            best = candidate;
-          }
+          candidates.add(_score(job, segment, at, chunk));
         }
       }
     }
+    candidates.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.start.compareTo(b.start);
+    });
+    final best = candidates
+        .where(
+          (c) => ledger.allows(
+            job,
+            this,
+            TimeSpan(c.start, c.start.add(Duration(minutes: c.minutes))),
+          ),
+        )
+        .firstOrNull;
     if (best == null) return null;
     if (tier == _Tier.spread) {
       // 아직 아무것도 놓지 않은 날은 첫 조각을 받는다(혼자인 일은 가장 이른 날에). 그 밖에는 하루 목표에
-      // 가까워지는 조각만 받는다(조각의 절반까지만 넘음). 앞으로 들어올 일정의 몫은 늘 남긴다. 조각을 줄여
-      // 맞추지 않고 다른 날을 본다.
+      // 가까워지는 조각만 받는다(조각의 절반까지만 넘음). 하루 한도(남길 몫)를 넘는 조각도 받지 않는다. 조각을
+      // 줄여 맞추지 않고 다른 날을 본다.
       final goal = target * (1 + Defaults.planTargetOverRatio);
-      final keep = freeMin * (1 - Defaults.planReserveRatio);
       if ((newLoad > 0 && newLoad + best.minutes / 2 > goal) ||
-          newLoad + best.minutes > keep) {
+          best.minutes > room) {
         return null;
       }
     }
@@ -513,7 +641,9 @@ final class _Day {
       best.start.add(Duration(minutes: best.minutes)),
     );
     placed.add(span);
+    chunks.update(job.taskId, (n) => n + 1, ifAbsent: () => 1);
     job.remaining -= best.minutes;
+    ledger.committed();
     return BlockDraft(
       taskId: job.taskId,
       startAt: span.start,
@@ -536,6 +666,9 @@ final class _Day {
       whole: chunk == job.remaining,
       lessons: courseId == null ? const [] : classes[courseId] ?? const [],
       preferred: preferred,
+      preferredWeight: job.levels.difficulty == TaskLevel.high
+          ? PlanWeights.preferred * 2
+          : PlanWeights.preferred,
     );
     return _Candidate(
       start: at,
@@ -546,6 +679,52 @@ final class _Day {
     );
   }
 }
+
+/// 실행 가능 검사(docs/decisions.md 2026-12-03 '우선도와 실행 가능 검사를 두고 …'). 할 일마다 여유 시간 =
+/// (창 안의 가용 시간 합) − (마감이 같거나 이른 할 일들의 아직 놓지 않은 양)이고, 조각을 놓을 때마다 마감이 더 이른
+/// 할 일의 여유 시간이 0 아래로 내려가지 않는지 본다. 이미 0보다 작은 할 일은 가용 시간을 줄이는 자리만 막는다.
+final class _Ledger {
+  _Ledger(this.jobs, this.days);
+
+  final List<_Job> jobs;
+  final List<_Day> days;
+  final Map<_Job, int> _slack = {};
+
+  /// 마감이 [job]과 같거나 이른 할 일들의 아직 놓지 않은 양(자기 포함).
+  int _demand(_Job job) => jobs
+      .where((other) => !other.dueAt.isAfter(job.dueAt))
+      .fold(0, (sum, other) => sum + math.max(0, other.remaining));
+
+  /// 그 할 일이 실제로 놓는 규칙으로 잰 여유 시간(분). 놓을 때마다 다시 센다.
+  int slackOf(_Job job) => _slack[job] ??=
+      days.fold<int>(0, (sum, day) => sum + day.availFor(job, own: true)) -
+      _demand(job);
+
+  /// 보통 규칙(마감 12시간 전, 하루 한도)으로 잰 여유 시간(분). 우선도에 쓴다.
+  int prioritySlack(_Job job) =>
+      days.fold<int>(0, (sum, day) => sum + day.availFor(job, own: false)) -
+      _demand(job);
+
+  /// [x]의 조각을 [day]의 [slot]에 놓아도 마감이 더 이른 할 일의 여유 시간이 0 아래로 내려가지 않는지.
+  bool allows(_Job x, _Day day, TimeSpan slot) {
+    for (final y in jobs) {
+      if (identical(y, x) || y.remaining <= 0 || !y.dueAt.isBefore(x.dueAt)) {
+        continue;
+      }
+      final before = day.availFor(y, own: true);
+      if (before == 0) continue;
+      final delta = before - day.availAfter(y, slot);
+      if (delta > 0 && slackOf(y) - delta < 0) return false;
+    }
+    return true;
+  }
+
+  /// 조각을 놓았다. 여유 시간을 다시 센다.
+  void committed() => _slack.clear();
+}
+
+/// 한도가 없음을 나타내는 큰 분.
+const int _unbounded = 1 << 30;
 
 /// 한 자리 후보.
 final class _Candidate {
