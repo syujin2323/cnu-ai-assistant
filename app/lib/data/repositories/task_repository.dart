@@ -11,6 +11,7 @@ import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/guard_storage.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/course.dart';
 import 'package:cnu_ai_assistant/domain/models/entry_source.dart';
@@ -25,9 +26,12 @@ import 'package:drift/drift.dart';
 
 /// 할 일 저장소.
 class TaskRepository {
-  TaskRepository(this._db);
+  TaskRepository(this._db, {this._clock = const Clock()});
 
   final AppDatabase _db;
+
+  /// 걸린 시간 기록의 120일·1년을 셀 지금([buildTaskSignals]).
+  final Clock _clock;
 
   static const _table = 'tasks';
 
@@ -234,13 +238,36 @@ class TaskRepository {
       () => _db.transaction(() async {
         if (await _byId(id) == null) return false;
         final undo = UndoRecorder(_db);
-        await undo.beforeColumns(_table, id, const {'actual_min'});
-        await _write(id, TasksCompanion(actualMin: Value(minutes)));
+        await undo.beforeColumns(_table, id, const {'actual_min', 'actual_at'});
+        await _write(
+          id,
+          TasksCompanion(actualMin: Value(minutes), actualAt: Value(now)),
+        );
         await undo.write(table: _table, action: UndoAction.update, now: now);
         return true;
       }),
     );
   }
+
+  /// '말한 값으로 두기'([exact] true)를 정하거나 푼다. true면 그 할 일의 예상 시간에 보정 계수를 곱하지 않는다
+  /// (docs/decisions.md 2026-12-03 '예상 시간은 말한 값, …'). 할 일이 없거나 값이 같으면 false이고 기록을 남기지
+  /// 않는다.
+  Future<Result<bool>> setEstimateExact(
+    int id,
+    bool exact, {
+    required DateTime now,
+  }) => guardStorage(
+    'tasks.setEstimateExact',
+    () => _db.transaction(() async {
+      final task = await _byId(id);
+      if (task == null || task.estimateExact == exact) return false;
+      final undo = UndoRecorder(_db);
+      await undo.beforeColumns(_table, id, const {'estimate_exact'});
+      await _write(id, TasksCompanion(estimateExact: Value(exact)));
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
 
   /// 03 할 일의 '얼마나 걸렸어요?'를 마친다. [completed]는 그 할 일을 끝낸 동작([complete]에 넘긴 시각)의
   /// 되돌리기 기록이다. 그 기록이 아직 마지막 기록이면 걸린 시간([minutes], 건너뛰었으면 null)도 그 기록에 담아
@@ -264,13 +291,21 @@ class TaskRepository {
           completed,
           table: _table,
           id: id,
-          columns: {if (minutes != null) 'actual_min'},
+          columns: {
+            if (minutes != null) ...const {'actual_min', 'actual_at'},
+          },
           now: now,
         );
         if (minutes == null || await _byId(id) == null) return merged;
         final undo = merged ? null : UndoRecorder(_db);
-        await undo?.beforeColumns(_table, id, const {'actual_min'});
-        await _write(id, TasksCompanion(actualMin: Value(minutes)));
+        await undo?.beforeColumns(_table, id, const {
+          'actual_min',
+          'actual_at',
+        });
+        await _write(
+          id,
+          TasksCompanion(actualMin: Value(minutes), actualAt: Value(now)),
+        );
         await undo?.write(table: _table, action: UndoAction.update, now: now);
         return merged;
       }),
@@ -331,10 +366,12 @@ class TaskRepository {
       for (final course in await _db.select(_db.courses).get())
         course.id: course,
     };
-    final signals = TaskSignals(
+    final signals = buildTaskSignals(
       levelDefaults: List.unmodifiable(
         await _db.select(_db.taskLevelDefaults).get(),
       ),
+      records: [for (final row in rows) ?_tookRecord(row)],
+      now: _clock.now(),
     );
     return [
       for (final row in rows)
@@ -345,6 +382,14 @@ class TaskRepository {
           signals,
         ),
     ];
+  }
+
+  TookRecord? _tookRecord(TypedResult row) {
+    final task = row.readTable(_db.tasks);
+    return tookRecordOf(
+      task,
+      courseId: task.courseIdWith(row.readTableOrNull(_db.lmsItems)),
+    );
   }
 
   static TaskEntry _entry(

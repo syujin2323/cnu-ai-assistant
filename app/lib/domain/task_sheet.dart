@@ -6,14 +6,13 @@
 // [숨기기](LMS 할 일)를 보인다. 화면(`features/tasks/widgets/task_sheet.dart`)은 [taskSheetContent]의 결과를
 // 그리기만 한다. 문구는 디자인 전 임시 문구다.
 
-import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/task_list.dart';
-import 'package:cnu_ai_assistant/domain/text/task_kind_text.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 
 /// 예상 시간 칩(분, 임시). 06 AI 비서의 할 일 카드와 같은 값이고, 지금 값이 칩에 없으면 더한다.
@@ -60,6 +59,7 @@ final class TaskSheetContent {
     this.estimate,
     this.estimateChoices = const [],
     this.estimateNote,
+    this.keepSaidMin,
     required this.blocks,
     required this.lms,
     required this.remaining,
@@ -85,8 +85,14 @@ final class TaskSheetContent {
   /// 예상 시간 칩. 영상이면 빈 목록이다(출석 인정 시간을 씀).
   final List<int> estimateChoices;
 
-  /// 칩 아래 안내. 사용자가 고른 값이면 null이다.
+  /// 칩 아래 안내: 예상 시간이 어디서 왔는지 한 줄('말한 2시간 × 평소 1.3배', '내 규칙: 자료구조 과제 1시간 30분',
+  /// '지난 자료구조 과제 3번의 가운데 값 1시간 20분', '과제 · 난이도 보통 기본값 1시간'). 사용자가 고른 값을 그대로
+  /// 쓰면 null이고, 예상 시간이 없으면 '예상 시간을 고르면 빈 시간에 놓아요'다.
   final String? estimateNote;
+
+  /// 보정 계수를 곱한 예상 시간이면 사용자가 말한 값(분). 화면은 '[{말한 값}으로 두기]' 버튼을 두고 누르면
+  /// `TaskRepository.setEstimateExact`를 부른다(화면은 아직 없음). 곱하지 않았으면 null이다.
+  final int? keepSaidMin;
 
   /// 이 할 일의 앞으로의 확정·제안 블록(시작 순서).
   final List<TaskSheetBlock> blocks;
@@ -115,22 +121,17 @@ TaskSheetContent taskSheetContent(
   final task = entry.task;
   final dueAt = task.dueAt;
   final video = task.kind == TaskKind.video;
-  final rule = config.estimateMin(
-    courseId: task.courseIdWith(entry.lmsItem),
-    kind: task.kind,
-  );
-  final byKind = Defaults.estimateMinByKind[task.kind];
-  final estimate = video ? null : task.estimateMin ?? rule ?? byKind;
+  final resolved = video ? null : estimateOf(entry, config);
+  final estimate = resolved?.minutes;
   final String? note;
-  if (video || task.estimateMin != null) {
+  if (video) {
     note = null;
-  } else if (rule != null) {
-    note = '내 규칙의 예상 시간이에요';
-  } else if (byKind != null) {
-    note = '${taskKindText(task.kind)} 기본 예상 시간이에요. 맞게 골라 주세요';
-  } else {
+  } else if (resolved == null) {
     note = '예상 시간을 고르면 빈 시간에 놓아요';
+  } else {
+    note = estimateBasisText(entry, resolved);
   }
+  final basis = resolved?.basis;
   final mine =
       [
         for (final block in blocks)
@@ -163,6 +164,7 @@ TaskSheetContent taskSheetContent(
     estimate: estimate,
     estimateChoices: video ? const [] : taskSheetEstimateChoices(estimate),
     estimateNote: note,
+    keepSaidMin: basis is SaidBasis && basis.scaled ? basis.saidMin : null,
     blocks: [
       for (final block in mine)
         _blockLine(block, now: now, dayBoundaryMin: dayBoundaryMin),

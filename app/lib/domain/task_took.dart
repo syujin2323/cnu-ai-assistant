@@ -5,7 +5,7 @@
 // 최종 프로토타입(03 할 일의 '걸린 시간 기록' 시트)을 따른다. 화면은 [tookSheetContent]와 [estimateAsk]의 결과를
 // 그리기만 한다.
 
-import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/models/rule.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
@@ -97,17 +97,11 @@ final class EstimateAsk {
 /// 걸린 시간을 묻는 할 일인지. 영상은 출석 인정 시간을 쓰므로 묻지 않는다.
 bool asksTook(Task task) => task.kind != TaskKind.video;
 
-/// [entry]의 예상 시간(분): 할 일의 값 → 그 과목·종류의 예상 시간 규칙 → 종류별 기본값. 없으면(토론·시험의
-/// 기본값 없음, 영상) null이다. 배치 엔진의 남은 작업 시간과 같은 순서다(`remainingWorkMin`).
+/// [entry]의 예상 시간(분, `domain/estimate.dart`의 [estimateOf]). 없으면(예상 시간을 정하지 않은 토론·시험, 영상)
+/// null이다. 배치 엔진의 남은 작업 시간과 같은 값에서 나온다.
 int? tookEstimate(TaskEntry entry, PlannerConfig config) {
-  final task = entry.task;
-  if (task.kind == TaskKind.video) return null;
-  return task.estimateMin ??
-      config.estimateMin(
-        courseId: task.courseIdWith(entry.lmsItem),
-        kind: task.kind,
-      ) ??
-      Defaults.estimateMinByKind[task.kind];
+  if (entry.task.kind == TaskKind.video) return null;
+  return estimateOf(entry, config)?.minutes;
 }
 
 /// '얼마나 걸렸어요?' 시트의 첫 화면. 과목 할 일은 30분·1시간·2시간·3시간 이상, 개인 할 일은 10분·30분·1시간·

@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
+import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/task_levels.dart';
@@ -566,14 +567,59 @@ void main() {
       final id = await addTask(status: TaskStatus.done);
       expect(_ok(await repository.setActualMin(id, 75, now: now)), isTrue);
       expect((await taskById(id))!.actualMin, 75);
+      expect((await taskById(id))!.actualAt, now);
       expect(_ok(await repository.setActualMin(999, 30, now: now)), isFalse);
 
       expect(_ok(await undo.undoLast(now: now)), isTrue);
       expect((await taskById(id))!.actualMin, isNull);
+      expect((await taskById(id))!.actualAt, isNull);
       expect(
         () => repository.setActualMin(id, 0, now: now),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('예상 시간 신호', () {
+    test('끝낸 할 일의 걸린 시간으로 보정 계수와 과목·종류 가운데 값을 실어 준다', () async {
+      final courseId = await addCourse('자료구조');
+      Future<void> done(int said, int actual) async {
+        final id = await addTask(courseId: courseId, status: TaskStatus.done);
+        await repository.setEstimate(id, said, now: now);
+        await repository.setActualMin(id, actual, now: now);
+      }
+
+      await done(60, 90);
+      await done(60, 78);
+      await done(100, 130);
+      final open = await addTask(courseId: courseId);
+      final entry = _ok(await TaskRepository(db, clock: FixedClock(now)).read())
+          .firstWhere((e) => e.task.id == open);
+      expect(entry.signals.factorTenths, 13);
+      expect(entry.signals.factorRecords, 3);
+      expect(
+        entry.signals.history[(courseId, TaskKind.assignment)],
+        const PairHistory(minutes: 90, count: 3),
+      );
+    });
+
+    test("'말한 값으로 두기'를 정하고 되돌리며, 같은 값·없는 할 일은 false다", () async {
+      final id = await addTask();
+      expect(
+        _ok(await repository.setEstimateExact(id, true, now: now)),
+        isTrue,
+      );
+      expect((await taskById(id))!.estimateExact, isTrue);
+      expect(
+        _ok(await repository.setEstimateExact(id, true, now: now)),
+        isFalse,
+      );
+      expect(
+        _ok(await repository.setEstimateExact(999, true, now: now)),
+        isFalse,
+      );
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.estimateExact, isFalse);
     });
   });
 

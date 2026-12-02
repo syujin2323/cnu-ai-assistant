@@ -37,9 +37,9 @@ import 'dart:math' as math;
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/estimate.dart';
 import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
-import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/placement.dart';
@@ -100,31 +100,10 @@ final class PlanResult {
 }
 
 /// [entry]의 남은 작업 시간(분, 아직 끝나지 않은 확정 블록은 빼지 않음). 자동으로 놓지 않는 할 일(예상 시간을
-/// 모르는 토론·시험, LMS 자료)이면 null이다.
-///
-/// 영상은 출석 인정 시간 전체이고, 없으면 영상 길이, 둘 다 없으면 [Defaults.unknownVideoMin]이다. 그 밖에는 예상
-/// 시간(할 일의 값 → 그 과목·종류의 `estimate` 규칙 → [Defaults.estimateMinByKind])에서 한 만큼(`spentMin`)을
-/// 뺀다. '부분 목표'를 골랐으면 그만큼까지만이다.
-int? remainingWorkMin(TaskEntry entry, PlannerConfig config) {
-  final task = entry.task;
-  final int remaining;
-  if (task.kind == TaskKind.video) {
-    final item = entry.lmsItem;
-    remaining = item?.requiredMin ?? item?.videoMin ?? Defaults.unknownVideoMin;
-  } else {
-    final estimate =
-        task.estimateMin ??
-        config.estimateMin(
-          courseId: task.courseIdWith(entry.lmsItem),
-          kind: task.kind,
-        ) ??
-        Defaults.estimateMinByKind[task.kind];
-    if (estimate == null) return null;
-    remaining = estimate - (task.spentMin ?? 0);
-  }
-  final goal = task.partialGoalMin;
-  return goal == null ? remaining : math.min(remaining, goal);
-}
+/// 모르는 토론·시험, LMS 자료)이면 null이다. 예상 시간의 순서는 `domain/estimate.dart`([estimateOf])이고, 거기에
+/// '남은 시간' 조정분을 더하고 한 만큼(`spentMin`)을 뺀다. '부분 목표'를 골랐으면 그만큼까지만이다.
+int? remainingWorkMin(TaskEntry entry, PlannerConfig config) =>
+    remainingFromEstimate(entry, config);
 
 /// 논리적 하루 [from]부터 [days]일 동안의 제안 블록을 계산한다. [now]는 지금(한국 시각)이고 지난 시간에는
 /// 놓지 않는다. [schedule]은 그 기간의 일정이다(`ScheduleRepository.read`). [tasks]는 할 일 목록이다
