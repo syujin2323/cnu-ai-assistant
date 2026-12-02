@@ -130,6 +130,7 @@ PlanResult planRange({
   required PlannerConfig config,
   required int dayBoundaryMin,
   Map<int, bool> weekPins = const {},
+  List<TimeSpan> rests = const [],
 }) {
   final monday = weekMonday(now, dayBoundaryMin: dayBoundaryMin);
   final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
@@ -152,6 +153,7 @@ PlanResult planRange({
         config: config,
         dayBoundaryMin: dayBoundaryMin,
         start: start,
+        rests: rests,
       ),
   ].where((day) => day.logical.end.isAfter(start)).toList();
   if (planDays.isEmpty) return PlanResult.empty;
@@ -702,6 +704,7 @@ final class _Day {
     required this.config,
     required this.dayBoundaryMin,
     required this.start,
+    List<TimeSpan> rests = const [],
   }) : logical = TimeSpan(
          logicalDayStart(date, dayBoundaryMin: dayBoundaryMin),
          logicalDayEnd(date, dayBoundaryMin: dayBoundaryMin),
@@ -713,6 +716,7 @@ final class _Day {
          dayBoundaryMin: dayBoundaryMin,
        ) {
     rules = config.forWeekday(date.weekday);
+    this.rests = [for (final rest in rests) ?rest.intersection(logical)];
     preferred = preferredSpans(
       date,
       config: config,
@@ -770,6 +774,9 @@ final class _Day {
 
   /// 그날의 확정·완료 블록. 새 블록은 이것과도 [Defaults.blockGapMin]을 띄운다.
   final List<TimeSpan> study = [];
+
+  /// 조기 완료 추천으로 비운 쉬는 시간(`rest_marks`). 자동으로는 놓지 않는다(간격은 두지 않음).
+  late final List<TimeSpan> rests;
 
   /// 과목 id → 그날 그 과목 수업.
   late final Map<int, List<TimeSpan>> classes;
@@ -854,7 +861,7 @@ final class _Day {
       job.usesNightOn(date) ? night.free : normal.free,
       window,
     )) {
-      total += _sum(subtractSpans(free, placed));
+      total += _sum(subtractSpans(free, [...placed, ...rests]));
     }
     return total;
   }
@@ -910,6 +917,7 @@ final class _Day {
     final blocked = [
       ...withBlockGap([...placed, ...study]),
       ...job.dismissed,
+      ...rests,
     ];
     final candidates = <_Candidate>[];
     for (final free in _clip(
