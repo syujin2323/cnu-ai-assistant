@@ -586,6 +586,7 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
 | `lms_sync_budget` | Remote Config | 조회 간격, 하루 최대 횟수, 조회하지 않는 시간 |
 | `min_app_version` | Remote Config | 최소 지원 앱 버전 `X.Y.Z` (첫 테스터 빌드부터) |
 | `ai_open` | Remote Config | AI 경로를 사용자에게 여는 스위치(기본 false). 평가 기준을 통과한 뒤 켭니다. false면 앱은 `/v1/parse`를 부르지 않고 06 AI 비서를 직접 추가 폼으로 엽니다 |
+| `agent_open` | Remote Config | 06 AI 비서를 도구를 쓰는 에이전트(`/v1/agent`)로 여는 스위치(기본 false). 서버 설정값 `AI_AGENT_ENABLED`와 함께 켭니다. false거나 `ai_open`이 false면 06은 `/v1/parse`를 쓰고, 서버가 404를 주면 앱은 그 실행 동안 닫힌 것으로 봅니다(`data/api/agent_client.dart`) |
 | `push_signal_enabled` | Remote Config | 서버 신호 푸시(FCM 토픽 구독)를 쓰는 스위치(기본 false). 켜는 때는 관리자가 정합니다(2026-11-18에 켬). false면 앱은 FCM 토큰을 만들지 않고 토픽을 구독하지 않습니다(구독했으면 풂). 앱을 켤 때 Remote Config를 받은 뒤의 값을 쓰고(그 전에는 구독을 바꾸지 않고 시트 줄도 보이지 않음), 실행 중에 바꾼 값은 다음 실행부터 따릅니다 |
 | `feedback_open` | Remote Config | 10 나의 '의견 보내기'를 여는 스위치(기본 false). 공개 처리방침에 의견 보내기를 더한 판이 시행된 뒤 관리자가 켭니다. false면 그 줄과 개인정보 처리 안내 시트의 의견 보내기 줄을 보이지 않습니다(`feedbackOpenProvider`, 가져오기가 끝난 뒤의 값) |
 

@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/plan_controller.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
+import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/data/api/feedback_client.dart';
 import 'package:cnu_ai_assistant/data/api/install_token.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
@@ -398,6 +399,15 @@ final apiProvider = Provider<ServerApi>((ref) {
 /// /v1/parse 클라이언트. Remote Config `ai_open`이 꺼져 있으면 문장을 보내지 않는다.
 final parseClientProvider = Provider<ParseClient>(
   (ref) => ParseClient(ref.watch(apiProvider), aiOpen: readAiOpen),
+);
+
+/// AI 비서 에이전트(`/v1/agent`) 클라이언트. 서버가 404를 준 뒤로는 그 실행 동안 닫힌 것으로 기억한다.
+final agentClientProvider = Provider<AgentClient>(
+  (ref) => AgentClient(
+    ref.watch(apiProvider),
+    agentOpen: readAgentOpen,
+    aiOpen: readAiOpen,
+  ),
 );
 
 final feedbackClientProvider = Provider<FeedbackClient>(
