@@ -6,7 +6,8 @@
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
-// 놓기 시트를 연다. 시간 부족·빈 시간 없음 카드와 끌어 옮기기는 그 카드 PR(W8, S3)에서 붙인다.
+// 놓기 시트를 연다. 안 끝난 확정 블록은 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음
+// 카드는 그 카드 PR(W8, S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -235,6 +236,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 onBlockTap: (item) => openBlockSheet(context, ref, item.block),
                 onBlockCheck: answers.toggleBlock,
                 onFreeTap: (gap) => openFreeSlotSheet(context, ref, gap),
+                onBlockDrop: (item, start) =>
+                    dropDraggedBlock(ref, item, day: home.date, start: start),
               ),
             ],
           ),

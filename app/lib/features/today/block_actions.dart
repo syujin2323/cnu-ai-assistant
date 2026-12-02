@@ -4,6 +4,7 @@
 // `domain/block_sheet.dart`·`domain/move_sheet.dart`가 정하고, 동작은 `PlanBlockRepository`가 한 트랜잭션에서
 // 하며 되돌리기를 남긴다(10초 되돌리기 토스트). 근거 시트의 [옮기기]는 옮기기 시트를 연다. 후보는 시트를 열 때
 // 오늘부터 배치 지평의 일정으로 계산하고(`suggestSlots`), 고르면 그 자리의 직접 정한 확정 블록으로 옮긴다.
+// 02 홈 시간표에서 끌어 놓은 블록은 [dropDraggedBlock]이 판정하고 옮긴다(`domain/drag_move.dart`).
 // 토스트 문구는 디자인 전 임시 문구다.
 
 import 'dart:async';
@@ -17,6 +18,10 @@ import 'package:cnu_ai_assistant/design/widgets/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/block_sheet.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/drag_move.dart';
+import 'package:cnu_ai_assistant/domain/free_slots.dart';
+import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
+import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/move_sheet.dart';
@@ -181,6 +186,65 @@ Future<void> openMoveSheet(
       _changed(toast);
     case Err(:final error):
       appLog('move_failed', area: 'today', data: errorLogData(error));
+      _failed(toast);
+  }
+}
+
+/// 02 홈에서 끌어 놓은 블록 [item]을 [start](5분 단위로 맞춤)부터 같은 길이로 옮긴다. 놓을 수 없으면 이유를
+/// 토스트로 보이고 옮기지 않는다(블록은 제자리로 돌아감). 옮기면 직접 정한 확정 블록이 되고 10초 되돌리기
+/// 토스트를 띄운다. [day]는 그 시간표의 논리적 하루다. 그날의 일정·규칙을 아직 읽지 못했으면 아무것도 하지
+/// 않는다. docs/screens.md '02 홈'.
+Future<void> dropDraggedBlock(
+  WidgetRef ref,
+  BlockItem item, {
+  required DateTime day,
+  required DateTime start,
+}) async {
+  final block = item.block;
+  final toast = ref.read(toastControllerProvider.notifier);
+  final schedule = ref.read(dayScheduleProvider(day)).value;
+  final config = ref.read(plannerConfigProvider);
+  if (!canDragBlock(block) || schedule == null || config == null) return;
+  final boundary = _boundary(ref);
+  final now = ref.read(clockProvider).now();
+  final snapped = snapDragStart(start);
+  if (snapped == block.startAt) return;
+  final target = TimeSpan(
+    snapped,
+    snapped.add(block.endAt.difference(block.startAt)),
+  );
+  final rejection = checkDragMove(
+    target: target,
+    now: now,
+    dueAt: item.entry?.task.dueAt,
+    availability: dayAvailability(
+      day,
+      schedule: withoutBlock(schedule, block.id),
+      config: config,
+      dayBoundaryMin: boundary,
+    ),
+  );
+  if (rejection != null) {
+    toast.show(dragMoveRejectionText(rejection));
+    return;
+  }
+  switch (await ref
+      .read(planBlockRepositoryProvider)
+      .move(block.id, start: target.start, end: target.end, now: now)) {
+    case Ok(value: _?):
+      toast.show(
+        movedToast(
+          item.entry?.task.title ?? '할 일',
+          target.start,
+          now: now,
+          dayBoundaryMin: boundary,
+        ),
+        undoable: true,
+      );
+    case Ok(value: null):
+      _changed(toast);
+    case Err(:final error):
+      appLog('drag_move_failed', area: 'today', data: errorLogData(error));
       _failed(toast);
   }
 }

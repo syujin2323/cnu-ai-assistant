@@ -6,6 +6,7 @@
 
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
+import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
 import 'package:cnu_ai_assistant/design/widgets/free_slot_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
@@ -15,6 +16,7 @@ import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -130,6 +132,21 @@ Future<(TestApp, ({int past, int later}))> pumpHome(
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
   return (app, ids);
+}
+
+/// [start]에 시작하는 '과제 1' 블록을 길게 눌러 [minutes]분만큼 위아래로 끌어 놓는다. 한 시간은 60pt다. 끄는
+/// 동안 화면 끝에서 목록이 저절로 스크롤되지 않게 블록을 화면 가운데에 둔다.
+Future<void> dragBlock(WidgetTester tester, String start, int minutes) async {
+  final block = find.bySemanticsLabel(RegExp('^과제 1, $start부터'));
+  await scrollTo(tester, block);
+  await Scrollable.ensureVisible(tester.element(block), alignment: 0.5);
+  await tester.pumpAndSettle();
+  final gesture = await tester.startGesture(tester.getCenter(block));
+  await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+  await gesture.moveBy(Offset(0, minutes * TimelineMetrics.hourHeight / 60));
+  await tester.pump();
+  await gesture.up();
+  await tester.pumpAndSettle();
 }
 
 /// 맨 위로 올린다. 버튼을 누르려고 스크롤하면(`tapText`) 시간표가 길어 위 카드가 화면 밖으로 나간다.
@@ -403,6 +420,40 @@ void main() {
         expect(find.byType(BriefingScreen), findsNothing);
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(app.router.state.uri.path, Routes.today);
+
+        await app.dispose(tester);
+      });
+
+      testWidgets('확정 블록을 길게 눌러 끌어 빈 시간에 놓으면 그 시각으로 옮긴다', (tester) async {
+        // docs/screens.md '02 홈' 오늘 시간표의 끌어 옮기기.
+        final (app, ids) = await pumpHome(tester, textScale: textScale);
+
+        await dragBlock(tester, '16:00', 30);
+
+        final moved = await blockOf(app.db, ids.later);
+        expect(moved.startAt, at(16, 30));
+        expect(moved.endAt, at(17, 30));
+        expect(moved.source, BlockSource.manual);
+        expect(moved.status, PlanBlockStatus.confirmed);
+        expect(find.textContaining('16:30으로 옮겼어요'), findsOneWidget);
+
+        await app.dispose(tester);
+      });
+
+      testWidgets('일정과 겹치거나 하루 창 밖이면 이유를 보이고 옮기지 않는다', (tester) async {
+        final (app, ids) = await pumpHome(tester, textScale: textScale);
+
+        // 15:00–16:00은 상담(15:00–15:30)과 겹친다.
+        await dragBlock(tester, '16:00', -60);
+        expect(find.text('일정과 겹쳐요'), findsOneWidget);
+        expect((await blockOf(app.db, ids.later)).startAt, at(16));
+
+        // 17:30–18:30은 하루 창(09:00–18:00) 밖이다.
+        await tester.pump(const Duration(seconds: 11));
+        await tester.pumpAndSettle();
+        await dragBlock(tester, '16:00', 90);
+        expect(find.text('할 일을 놓는 시간 밖이에요'), findsOneWidget);
+        expect((await blockOf(app.db, ids.later)).startAt, at(16));
 
         await app.dispose(tester);
       });
