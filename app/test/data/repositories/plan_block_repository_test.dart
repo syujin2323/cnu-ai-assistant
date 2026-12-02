@@ -520,4 +520,69 @@ void main() {
     expect(after[later]!.endAt, DateTime(2026, 12, 10, 10, 30));
     expect(await db.select(db.restMarks).get(), isEmpty);
   });
+
+  test('재배치안을 반영하면 긴급 블록을 놓고 확정 블록을 옮기거나 지우며, 한 번에 되돌린다', () async {
+    Future<int> addTask(String title) => db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: title,
+            kind: TaskKind.personal,
+            dueTimeUnknown: false,
+            status: TaskStatus.todo,
+          ),
+        );
+    Future<int> addBlock(int taskId, DateTime start) => db
+        .into(db.planBlocks)
+        .insert(
+          PlanBlocksCompanion.insert(
+            taskId: taskId,
+            startAt: start,
+            endAt: start.add(const Duration(minutes: 30)),
+            status: PlanBlockStatus.confirmed,
+            source: BlockSource.auto,
+          ),
+        );
+    final urgent = await addTask('보고서');
+    final other = await addTask('퀴즈');
+    final moved = await addBlock(other, DateTime(2026, 12, 9, 18, 30));
+    final dropped = await addBlock(other, DateTime(2026, 12, 9, 22));
+    final now = DateTime(2026, 12, 9, 10);
+    final ok = switch (await PlanBlockRepository(db).applyRearrangement(
+      taskId: urgent,
+      urgent: [(DateTime(2026, 12, 9, 18, 30), DateTime(2026, 12, 9, 20, 30))],
+      moves: {
+        moved: (DateTime(2026, 12, 10, 9), DateTime(2026, 12, 10, 9, 30)),
+        dropped: null,
+      },
+      now: now,
+    )) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('$error'),
+    };
+    expect(ok, isTrue);
+    final blocks = await db.select(db.planBlocks).get();
+    expect(
+      blocks.where((b) => b.taskId == urgent).single.status,
+      PlanBlockStatus.confirmed,
+    );
+    expect(
+      blocks.singleWhere((b) => b.id == moved).startAt,
+      DateTime(2026, 12, 10, 9),
+    );
+    expect(blocks.any((b) => b.id == dropped), isFalse);
+
+    switch (await UndoRepository(db).undoLast(now: now)) {
+      case Ok(:final value):
+        expect(value, isTrue);
+      case Err(:final error):
+        fail('$error');
+    }
+    final after = await db.select(db.planBlocks).get();
+    expect({for (final b in after) b.id}, {moved, dropped});
+    expect(
+      after.singleWhere((b) => b.id == moved).startAt,
+      DateTime(2026, 12, 9, 18, 30),
+    );
+  });
 }

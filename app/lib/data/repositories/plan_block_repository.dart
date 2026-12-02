@@ -156,6 +156,59 @@ class PlanBlockRepository {
     );
   }
 
+  /// 긴급 과업 재배치안의 [반영](docs/decisions.md 2026-12-03 '조기 완료 추천 카드와 긴급 과업 재배치안을 둔다'):
+  /// 할 일 [taskId]를 [urgent] 자리마다 확정 블록으로 놓고, [moves](블록 id → 새 자리, null이면 마감 넘김이라 지움)대로
+  /// 확정 블록을 옮긴다. 한 번에 되돌린다. 할 일이 없으면 false다.
+  Future<Result<bool>> applyRearrangement({
+    required int taskId,
+    required List<(DateTime, DateTime)> urgent,
+    required Map<int, (DateTime, DateTime)?> moves,
+    required DateTime now,
+  }) => guardStorage(
+    'plan_blocks.applyRearrangement',
+    () => _db.transaction(() async {
+      if (!await _taskExists(taskId)) return false;
+      final undo = UndoRecorder(_db);
+      for (final MapEntry(key: id, value: to) in moves.entries) {
+        final block =
+            await (_db.select(_db.planBlocks)..where(
+                  (b) =>
+                      b.id.equals(id) &
+                      b.status.equalsValue(PlanBlockStatus.confirmed),
+                ))
+                .getSingleOrNull();
+        if (block == null) continue;
+        await undo.before(_table, id);
+        if (to == null) {
+          await (_db.delete(
+            _db.planBlocks,
+          )..where((b) => b.id.equals(id))).go();
+        } else {
+          await (_db.update(
+            _db.planBlocks,
+          )..where((b) => b.id.equals(id))).write(
+            PlanBlocksCompanion(startAt: Value(to.$1), endAt: Value(to.$2)),
+          );
+        }
+      }
+      for (final (start, end) in urgent) {
+        _checkSpan(start, end);
+        final id = await _insert(
+          BlockDraft(
+            taskId: taskId,
+            startAt: start,
+            endAt: end,
+            source: BlockSource.manual,
+          ),
+          status: PlanBlockStatus.confirmed,
+        );
+        undo.inserted(_table, id);
+      }
+      await undo.write(table: _table, action: UndoAction.update, now: now);
+      return true;
+    }),
+  );
+
   /// 블록을 [start]–[end]로 옮겨 직접 정한 확정 블록으로 두고 그 id를 돌려준다(옮기기 시트, 02 홈 끌어
   /// 옮기기). 제안 블록이면 그 자리를 지운 자리로 남기고 새 확정 블록을 만들고, 확정 블록이면 그 블록의
   /// 시각을 바꾼다. 다른 상태이거나 블록이 없으면 null이다. [end]가 [start]보다 늦지 않으면

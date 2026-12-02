@@ -136,6 +136,21 @@ class TaskRepository {
         }),
       );
 
+  /// 사용자가 급하다고 말한 할 일로 둔다([urgent]). 급한 할 일은 마감이 48시간보다 멀어도 긴급 완화 규칙으로 놓는다.
+  /// 할 일이 없거나 값이 같으면 false다(10초 되돌리기).
+  Future<Result<bool>> setUrgent(
+    int id,
+    bool urgent, {
+    required DateTime now,
+  }) => _setShortageColumn(
+    'tasks.setUrgent',
+    id,
+    column: 'urgent',
+    unchanged: (task) => task.urgent == urgent,
+    values: TasksCompanion(urgent: Value(urgent)),
+    now: now,
+  );
+
   /// '얼마나 더 걸릴까요?'에 답한 남은 시간([minutes], 분)을 이 할 일의 예상에 더한다(`extraMin`, 기획 답변 T-14).
   /// 다음 재계산이 그만큼 다시 놓는다. [minutes]가 0 이하면 [ArgumentError]다. 할 일이 없으면 false다(10초 되돌리기).
   Future<Result<bool>> addExtraMin(
