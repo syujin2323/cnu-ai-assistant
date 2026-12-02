@@ -1,4 +1,5 @@
 // 테스트용: 그 테스트가 보지 않는 경로의 의존성. 불리면 테스트가 실패하도록 던진다.
+import type { AgentDeps } from "../../src/ai/agent/endpoint.js";
 import type { ParseDeps } from "../../src/ai/parse.js";
 import type { FeedbackDeps } from "../../src/feedback/feedback.js";
 import type { MetricsDeps } from "../../src/metrics/metrics.js";
@@ -22,6 +23,14 @@ export const unusedMetricsDeps: MetricsDeps = {
 
 export const unusedFeedbackDeps: FeedbackDeps = {
   store: { submit: async () => unused("store") },
+  verifyAppCheck: async () => unused("verifyAppCheck"),
+  config: () => unused("config"),
+};
+
+export const unusedAgentDeps: AgentDeps = {
+  provider: () => unused("provider"),
+  stateKey: () => unused("stateKey"),
+  quota: { take: async () => unused("quota") },
   verifyAppCheck: async () => unused("verifyAppCheck"),
   config: () => unused("config"),
 };

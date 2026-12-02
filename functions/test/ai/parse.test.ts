@@ -10,7 +10,11 @@ import type { ParseInput } from "../../src/ai/types.js";
 import { createApp } from "../../src/app.js";
 import type { RequestLogLine } from "../../src/http/request-log.js";
 import { apiRoutes } from "../../src/routes.js";
-import { unusedFeedbackDeps, unusedMetricsDeps } from "../support/deps.js";
+import {
+  unusedAgentDeps,
+  unusedFeedbackDeps,
+  unusedMetricsDeps,
+} from "../support/deps.js";
 import { loadSamples, sampleInput } from "../support/samples.js";
 import { withServer } from "../support/server.js";
 
@@ -85,6 +89,7 @@ async function post(
   const app = createApp({
     log: (line) => h.lines.push(line),
     routes: apiRoutes({
+      agent: unusedAgentDeps,
       parse: h.deps,
       metrics: unusedMetricsDeps,
       feedback: unusedFeedbackDeps,
