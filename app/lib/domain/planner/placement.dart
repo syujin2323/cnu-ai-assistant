@@ -126,7 +126,7 @@ final class SlotScore {
 
 /// 빈 구간 [segment] 안의 자리 [slot] 점수. [whole]이면 그 자리에 다 놓아 쪼개지 않는다(배치는 할 일의 남은
 /// 시간, 옮기기는 그 블록 길이). [lessons]는 그날 그 할 일 과목의 수업(과목이 없으면 비움), [preferred]는 그날
-/// 선호 시간대다.
+/// 선호 시간대다. [preferredWeight]는 선호 시간대의 가중치이고 난이도가 높은 할 일은 두 배를 넘긴다.
 ///
 /// 점수는 [PlanWeights]의 가중합이다: 쪼개지 않음, 길이 맞음(자리 ÷ 빈 구간), 관련 수업과 가까움, 선호 시간대에
 /// 드는 비율, 자리 앞뒤로 최소 조각([Defaults.minChunkMin])보다 짧게 남는 빈 조각마다 깎는 점수.
@@ -136,6 +136,7 @@ SlotScore scoreSlot({
   required bool whole,
   required Iterable<TimeSpan> lessons,
   required Iterable<TimeSpan> preferred,
+  double preferredWeight = PlanWeights.preferred,
 }) {
   final minutes = slot.minutes;
   final unsplit = whole ? PlanWeights.unsplit : 0.0;
@@ -144,7 +145,7 @@ SlotScore scoreSlot({
   final inPreferred = [
     for (final window in preferred) ?window.intersection(slot),
   ].fold<int>(0, (sum, span) => sum + span.minutes);
-  final preferredScore = PlanWeights.preferred * inPreferred / minutes;
+  final preferredScore = preferredWeight * inPreferred / minutes;
   final leftovers = [
     slot.start.difference(segment.start).inMinutes,
     segment.end.difference(slot.end).inMinutes,

@@ -34,8 +34,8 @@ final class PlanRun {
   /// 폰 DB의 블록을 바꿨는지.
   final bool changed;
 
-  /// 시간이 흘러 결과가 달라질 수 있는 가장 이른 때(확정 블록의 놓침 판정, 논리적 하루의 끝, 그 밖에는
-  /// [PlanRecalculator.recheckEvery] 뒤). 그때 다시 돌린다.
+  /// 시간이 흘러 결과가 달라질 수 있는 가장 이른 때(확정 블록의 놓침 판정, 논리적 하루의 끝, 할 일이 마감 48시간
+  /// 안에 드는 때, 그 밖에는 [PlanRecalculator.recheckEvery] 뒤). 그때 다시 돌린다.
   final DateTime nextWake;
 }
 
@@ -133,6 +133,15 @@ class PlanRecalculator {
         const Duration(minutes: Defaults.missedAfterMin),
       );
       if (due.isAfter(now) && due.isBefore(nextWake)) nextWake = due;
+    }
+    // 마감 48시간 안에 들면 긴급 완화 규칙으로 놓을 수 있게 되므로 그때 다시 계산한다.
+    for (final entry in tasks) {
+      final dueAt = entry.task.dueAt;
+      if (dueAt == null || !entry.isRemaining) continue;
+      final relax = dueAt.subtract(
+        const Duration(hours: Defaults.urgentWindowHours),
+      );
+      if (relax.isAfter(now) && relax.isBefore(nextWake)) nextWake = relax;
     }
     return Ok(PlanRun(result: result, changed: changed, nextWake: nextWake));
   }

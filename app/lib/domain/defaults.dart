@@ -91,6 +91,28 @@ abstract final class Defaults {
   /// 받는다(모의 실험으로 정함).
   static const double planTargetOverRatio = 0.25;
 
+  /// 같은 날 같은 할 일에 자동으로 놓는 조각의 최대 수(그날의 확정·완료 블록 포함). 긴급 완화 규칙으로 놓는
+  /// 할 일은 세지 않는다(docs/decisions.md 2026-12-03 '우선도와 실행 가능 검사를 두고 …').
+  static const int maxChunksPerTaskDay = 2;
+
+  // 우선도(docs/decisions.md 2026-12-03 '우선도와 실행 가능 검사를 두고 …'). 근거 없이 정한 초기값이다.
+
+  /// 우선도 = [priorityDeadlineWeight] × 데드라인 + [priorityImportanceWeight] × 중요도 +
+  /// [priorityDifficultyWeight] × 난이도.
+  static const double priorityDeadlineWeight = 0.55;
+  static const double priorityImportanceWeight = 0.3;
+  static const double priorityDifficultyWeight = 0.15;
+
+  /// 데드라인 점수 = 1 ÷ (1 + 여유 시간 ÷ 이 시간). 여유가 12시간이면 0.5다.
+  static const int deadlineScaleHours = 12;
+
+  /// 마감이 이 시간 안인 할 일(과 사용자가 급하다고 한 할 일)은 보통 규칙(여유분 20%, 마감 12시간 전)으로 다
+  /// 놓지 못하면 긴급 완화 규칙으로 놓는다.
+  static const int urgentWindowHours = 48;
+
+  /// 긴급 완화 규칙에서 마감 직전에 비우는 분.
+  static const int urgentDueGapMin = 15;
+
   /// 블록이 그 과목 수업의 끝(또는 시작)에서 이 분 안이면 '관련 수업과 가까움'으로 본다.
   static const int nearClassMin = 30;
 
