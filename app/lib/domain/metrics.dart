@@ -33,6 +33,10 @@ final class MetricsReport {
     required this.syncSuccesses,
     required this.installAgeDays,
     required this.daysSinceLmsLogin,
+    this.suggestionsAnswered = 0,
+    this.suggestionsConfirmed = 0,
+    this.estimatesChecked = 0,
+    this.estimatesWithin30 = 0,
   });
 
   /// 이 숫자가 말하는 논리적 하루(`YYYY-MM-DD`).
@@ -68,6 +72,19 @@ final class MetricsReport {
   /// 마지막 LMS 로그인 뒤 지난 날 수. 로그인한 적이 없으면 null이다.
   final int? daysSinceLmsLogin;
 
+  /// 그날 시작하는 자동 블록 가운데 사용자가 답한 것(확정·완료·놓침·지움). 답하지 않은 제안은 다음 재계산이
+  /// 지우므로 셀 수 없다(기획 답변 Z-2의 '제안 블록 가운데 확정된 비율'의 분모, decisions.md 2026-12-03).
+  final int suggestionsAnswered;
+
+  /// 그 가운데 확정한 것(확정·완료·놓침).
+  final int suggestionsConfirmed;
+
+  /// 그날 걸린 시간을 적은 할 일 가운데 앱의 예상 시간이 있는 것(기획 답변 Z-2·T-16).
+  final int estimatesChecked;
+
+  /// 그 가운데 예상 시간이 걸린 시간의 ±30% 안에 든 것.
+  final int estimatesWithin30;
+
   /// 서버로 보낼 JSON. 키는 늘 모두 있다.
   Map<String, Object?> toJson() => {
     'date': date,
@@ -81,6 +98,10 @@ final class MetricsReport {
     'syncSuccesses': _byTrigger(syncSuccesses),
     'installAgeDays': installAgeDays,
     'daysSinceLmsLogin': daysSinceLmsLogin,
+    'suggestionsAnswered': suggestionsAnswered,
+    'suggestionsConfirmed': suggestionsConfirmed,
+    'estimatesChecked': estimatesChecked,
+    'estimatesWithin30': estimatesWithin30,
   };
 
   static Map<String, int> _byTrigger(Map<SyncTrigger, int> counts) => {
@@ -110,6 +131,8 @@ MetricsReport metricsReport({
   required List<SyncRun> syncRuns,
   required DateTime? installedAt,
   required DateTime? lmsLastConnectedAt,
+  List<({DateTime startAt, PlanBlockStatus status})> autoBlocks = const [],
+  int? Function(TaskEntry entry)? estimateMinOf,
 }) {
   final start = logicalDayStart(day, dayBoundaryMin: dayBoundaryMin);
   final end = logicalDayEnd(day, dayBoundaryMin: dayBoundaryMin);
@@ -151,6 +174,35 @@ MetricsReport metricsReport({
     }
   }
 
+  var answered = 0;
+  var confirmed = 0;
+  for (final block in autoBlocks) {
+    if (!inDay(block.startAt)) continue;
+    switch (block.status) {
+      case PlanBlockStatus.confirmed ||
+          PlanBlockStatus.done ||
+          PlanBlockStatus.missed:
+        answered++;
+        confirmed++;
+      case PlanBlockStatus.dismissed:
+        answered++;
+      case PlanBlockStatus.suggested:
+        break;
+    }
+  }
+
+  var checked = 0;
+  var within = 0;
+  for (final entry in tasks) {
+    final actual = entry.task.actualMin;
+    final at = entry.task.actualAt;
+    if (actual == null || actual <= 0 || at == null || !inDay(at)) continue;
+    final estimate = estimateMinOf?.call(entry);
+    if (estimate == null) continue;
+    checked++;
+    if ((estimate - actual).abs() * 10 <= actual * 3) within++;
+  }
+
   int daysFrom(DateTime at) => _daysBetween(
     logicalDate(at, dayBoundaryMin: dayBoundaryMin),
     day,
@@ -173,6 +225,10 @@ MetricsReport metricsReport({
     daysSinceLmsLogin: lmsLastConnectedAt == null
         ? null
         : daysFrom(lmsLastConnectedAt),
+    suggestionsAnswered: answered.clamp(0, metricsCountMax).toInt(),
+    suggestionsConfirmed: confirmed.clamp(0, metricsCountMax).toInt(),
+    estimatesChecked: checked.clamp(0, metricsCountMax).toInt(),
+    estimatesWithin30: within.clamp(0, metricsCountMax).toInt(),
   );
 }
 

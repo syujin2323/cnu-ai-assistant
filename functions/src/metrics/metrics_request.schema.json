@@ -32,7 +32,11 @@
       "type": ["integer", "null"],
       "minimum": 0,
       "maximum": 3650
-    }
+    },
+    "suggestionsAnswered": { "$ref": "#/definitions/count" },
+    "suggestionsConfirmed": { "$ref": "#/definitions/count" },
+    "estimatesChecked": { "$ref": "#/definitions/count" },
+    "estimatesWithin30": { "$ref": "#/definitions/count" }
   },
   "definitions": {
     "flag": { "type": "integer", "enum": [0, 1] },

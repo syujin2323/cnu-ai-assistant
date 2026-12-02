@@ -15,6 +15,7 @@ final class MetricsSource {
   const MetricsSource({
     required this.briefings,
     required this.autoBlockStarts,
+    this.autoBlocks = const [],
     required this.syncRuns,
   });
 
@@ -23,6 +24,9 @@ final class MetricsSource {
 
   /// 자동으로 놓은 블록(제안·확정·완료·놓침·지움)의 시작 시각.
   final List<DateTime> autoBlockStarts;
+
+  /// 자동으로 놓은 블록의 시작 시각과 지금 상태(제안 가운데 확정된 비율, 기획 답변 Z-2).
+  final List<({DateTime startAt, PlanBlockStatus status})> autoBlocks;
 
   /// 동기화 기록.
   final List<SyncRun> syncRuns;
@@ -86,6 +90,10 @@ class MetricsRepository {
       return MetricsSource(
         briefings: {for (final row in briefings) row.date: row},
         autoBlockStarts: [for (final block in blocks) block.startAt],
+        autoBlocks: [
+          for (final block in blocks)
+            (startAt: block.startAt, status: block.status),
+        ],
         syncRuns: runs,
       );
     }),

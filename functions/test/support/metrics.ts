@@ -17,6 +17,10 @@ export function sampleReport(
     syncSuccesses: { login: 0, open: 2, periodic: 2, background: 0, manual: 1 },
     installAgeDays: 7,
     daysSinceLmsLogin: 4,
+    suggestionsAnswered: 5,
+    suggestionsConfirmed: 3,
+    estimatesChecked: 2,
+    estimatesWithin30: 1,
     ...overrides,
   };
 }
