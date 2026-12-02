@@ -23,6 +23,7 @@ import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/models/value_codec.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/task_week.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
@@ -63,6 +64,10 @@ enum TaskGroupKind {
 
   /// 과목별 맨 아래의 '개인' 묶음. 머리에 '개인'과 수를 쓴다.
   personal,
+
+  /// 전체 할 일 맨 아래의 '지난 할 일': 마감이 지난 LMS 할 일과 마감이 48시간 넘게 지난 직접 만든 할 일.
+  /// 자동으로 놓지 않고 [다시 놓기]로만 놓는다(docs/decisions.md 2026-12-03 '우선도와 실행 가능 검사를 두고 …').
+  past,
 }
 
 /// 줄의 안내(마감 지남·공개 전). 있으면 계획 줄을 두지 않는다.
@@ -115,6 +120,7 @@ final class TaskRow {
     this.plan,
     this.folded = false,
     this.unchecked = false,
+    this.week,
   });
 
   final TaskEntry entry;
@@ -143,6 +149,9 @@ final class TaskRow {
   /// 마지막 LMS 동기화가 이 할 일의 과목을 받지 못했다. 머리 뒤에 '· 확인 못 함'을 붙인다(과목별 정렬에서는
   /// 묶음 머리가 대신 알림).
   final bool unchecked;
+
+  /// 주간 리스트에 든 할 일이면 이번 주 분량·필수·고정(docs/screens.md '03 할 일'. 화면은 아직 그리지 않음).
+  final WeekEntry? week;
 
   int get taskId => entry.task.id;
   String get title => entry.task.title;
@@ -180,6 +189,7 @@ final class TaskListContent {
     required this.groups,
     this.empty,
     this.otherCount = 0,
+    this.week,
   });
 
   /// 탭 숫자. 'LMS만'이면 LMS 할 일만 센다.
@@ -194,6 +204,10 @@ final class TaskListContent {
 
   /// 보일 줄이 없으면 그 까닭.
   final TaskListEmpty? empty;
+
+  /// 이번 주 주간 리스트(합계 막대 '이번 주 {합계} / 빈 시간 {가용}'과 완료한 시간. 화면은 아직 그리지 않음).
+  /// 배치 엔진이 아직 돌지 않았으면 null이다.
+  final WeekPlan? week;
 
   /// 빈 화면의 둘째 줄에 쓰는 수: [TaskListEmpty.notThisWeek]면 전체 할 일의 수, [TaskListEmpty.noLmsTasks]면
   /// 이 탭의 개인 할 일 수.
@@ -222,17 +236,28 @@ TaskListContent taskListContent({
   required bool lmsOnly,
   required TaskListSort sort,
   Set<int> uncheckedCourseIds = const {},
+  WeekPlan? week,
 }) {
   final remaining = entries.where((entry) => entry.isRemaining).toList()
     ..sort(_dueOrder);
-  bool inWeek(TaskEntry entry) =>
-      inWeeklyTasks(entry, now: now, dayBoundaryMin: dayBoundaryMin);
+  final weekEntries = {
+    for (final entry in week?.entries ?? const <WeekEntry>[])
+      entry.taskId: entry,
+  };
+  bool past(TaskEntry entry) => isPastTask(entry, now: now);
+  bool inWeek(TaskEntry entry) => inWeeklyTasks(
+    entry,
+    now: now,
+    dayBoundaryMin: dayBoundaryMin,
+    week: week,
+  );
   bool shown(TaskEntry entry) => !lmsOnly || _isLms(entry);
   final shownRemaining = remaining.where(shown).toList();
   final inTab = [
     for (final entry in remaining)
-      if (!weekly || inWeek(entry)) entry,
+      if (weekly ? inWeek(entry) : !past(entry)) entry,
   ];
+  final pastRows = weekly ? const <TaskEntry>[] : remaining.where(past);
   final listedCount = inTab.where(shown).length;
 
   // 요약: 7일 안 마감(지난 마감 제외)과 그 일에 남은 시간.
@@ -251,7 +276,10 @@ TaskListContent taskListContent({
   final left = '남은 일 ${approxHoursText(soonMin)}';
   final summary = [
     if (lmsOnly) 'LMS 할 일 $listedCount개',
-    if (weekly)
+    if (weekly && week != null)
+      '이번 주 ${approxHoursText(week.quotaMin)} · '
+          '빈 시간 ${approxHoursText(week.availableMin)}'
+    else if (weekly)
       '${monthDayText(weekEnd, today: today)}까지${soon.isEmpty ? '' : ' · $left'}'
     else if (soon.isEmpty)
       '7일 안 마감은 없어요'
@@ -289,6 +317,7 @@ TaskListContent taskListContent({
     hasClassSlots: hasClassSlots,
     now: now,
     dayBoundaryMin: dayBoundaryMin,
+    week: weekEntries[entry.task.id],
   );
 
   final groups = <TaskGroup>[];
@@ -345,6 +374,13 @@ TaskListContent taskListContent({
     }
   }
 
+  final pastList = [for (final entry in pastRows) row(entry)];
+  if (pastList.isNotEmpty) {
+    groups.add(
+      TaskGroup(kind: TaskGroupKind.past, title: '지난 할 일', rows: pastList),
+    );
+  }
+
   return TaskListContent(
     weeklyCount: remaining.where(inWeek).where(shown).length,
     allCount: shownRemaining.length,
@@ -352,6 +388,7 @@ TaskListContent taskListContent({
     groups: groups,
     empty: empty,
     otherCount: otherCount,
+    week: week,
   );
 }
 
@@ -402,6 +439,7 @@ TaskRow _row(
   required bool hasClassSlots,
   required DateTime now,
   required int dayBoundaryMin,
+  WeekEntry? week,
 }) {
   final task = entry.task;
   final dueAt = task.dueAt;
@@ -432,6 +470,7 @@ TaskRow _row(
       dueChange: dueChange,
       folded: folded,
       unchecked: unchecked,
+      week: week,
       note: TaskNote(
         TaskNoteKind.overdue,
         lms ? '마감이 지났어요 · LMS에서 확인해 주세요' : '마감이 지났어요 · 끝냈다면 체크해 주세요',
@@ -448,6 +487,7 @@ TaskRow _row(
       dueChange: dueChange,
       folded: folded,
       unchecked: unchecked,
+      week: week,
       note: TaskNote(
         TaskNoteKind.opens,
         opensText(openAt, now: now, dayBoundaryMin: dayBoundaryMin),
@@ -462,6 +502,7 @@ TaskRow _row(
     dueChange: dueChange,
     folded: folded,
     unchecked: unchecked,
+    week: week,
     video: task.kind == TaskKind.video ? taskVideoText(entry) : null,
     plan: _planLine(
       entry,
