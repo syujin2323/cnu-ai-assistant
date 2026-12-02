@@ -476,3 +476,38 @@ class WeekPins extends Table {
     {weekStart, taskId},
   ];
 }
+
+/// 02 홈 알림 카드(4판). 같은 일에는 한 번만 만든다(`key` 고유). 외래 키를 두지 않아 할 일·블록을 지워도 남고,
+/// 30일이 지나면 앱 시작 때 지운다.
+@UseRowClass(HomeNotice)
+class HomeNotices extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get key => text().unique()();
+  TextColumn get kind => text().map(
+    const EnumConverter(
+      HomeNoticeKind.values,
+      fallback: HomeNoticeKind.unknown,
+    ),
+  )();
+  IntColumn get taskId => integer()();
+  IntColumn get blockId => integer().nullable()();
+  DateTimeColumn get startAt =>
+      dateTime().nullable().map(const KstDateTimeConverter())();
+  DateTimeColumn get endAt =>
+      dateTime().nullable().map(const KstDateTimeConverter())();
+  TextColumn get title => text().nullable()();
+  DateTimeColumn get createdAt =>
+      dateTime().map(const KstDateTimeConverter())();
+  DateTimeColumn get resolvedAt =>
+      dateTime().nullable().map(const KstDateTimeConverter())();
+}
+
+/// 조기 완료 추천으로 비운 쉬는 시간(4판). 그 논리적 하루가 끝나면 재계산이 지운다.
+@UseRowClass(RestMark)
+class RestMarks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  DateTimeColumn get startAt => dateTime().map(const KstDateTimeConverter())();
+  DateTimeColumn get endAt => dateTime().map(const KstDateTimeConverter())();
+  DateTimeColumn get createdAt =>
+      dateTime().map(const KstDateTimeConverter())();
+}

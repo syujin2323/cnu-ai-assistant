@@ -31,6 +31,7 @@ import 'package:cnu_ai_assistant/data/repositories/demo_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/event_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/fixed_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/lms_item_change_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
@@ -320,8 +321,14 @@ final planRecalculatorProvider = Provider<PlanRecalculator>(
     settings: ref.watch(settingsRepositoryProvider),
     apply: ref.watch(planApplyRepositoryProvider),
     weekPins: ref.watch(weekPinRepositoryProvider),
+    notices: ref.watch(homeNoticeRepositoryProvider),
     clock: ref.watch(clockProvider),
   ),
+);
+
+/// 02 홈 알림 카드(`home_notices` 표). 지금 모드의 폰 DB를 본다.
+final homeNoticeRepositoryProvider = Provider<HomeNoticeRepository>(
+  (ref) => HomeNoticeRepository(ref.watch(databaseProvider)),
 );
 
 /// 주간 리스트에 넣거나 뺀 할 일(`week_pins` 표). 지금 모드의 폰 DB를 본다.

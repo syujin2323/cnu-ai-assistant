@@ -543,6 +543,42 @@ void main() {
     });
   });
 
+  group('남은 시간과 하는 중인 블록', () {
+    test('남은 시간을 예상에 더하고 되돌리며, 0 이하는 ArgumentError다', () async {
+      final id = await addTask();
+      expect(_ok(await repository.addExtraMin(id, 30, now: now)), isTrue);
+      expect(_ok(await repository.addExtraMin(id, 60, now: now)), isTrue);
+      expect((await taskById(id))!.extraMin, 90);
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      expect((await taskById(id))!.extraMin, 30);
+      expect(_ok(await repository.addExtraMin(999, 30, now: now)), isFalse);
+      expect(
+        () => repository.addExtraMin(id, 0, now: now),
+        throwsArgumentError,
+      );
+    });
+
+    test('블록 도중에 끝내면 하는 중인 블록을 지금까지로 줄여 완료로 두고, 되돌리면 되살린다', () async {
+      final id = await addTask();
+      final running = await addBlock(
+        id,
+        now.subtract(const Duration(minutes: 30)),
+      );
+      expect(_ok(await repository.complete(id, now: now)), isTrue);
+      final block = await (db.select(
+        db.planBlocks,
+      )..where((b) => b.id.equals(running))).getSingle();
+      expect(block.endAt, now);
+      expect(block.status, PlanBlockStatus.done);
+      expect(_ok(await undo.undoLast(now: now)), isTrue);
+      final back = await (db.select(
+        db.planBlocks,
+      )..where((b) => b.id.equals(running))).getSingle();
+      expect(back.status, PlanBlockStatus.confirmed);
+      expect(back.endAt.isAfter(now), isTrue);
+    });
+  });
+
   group('끝내기', () {
     test('끝낸 시각을 적고 아직 시작하지 않은 확정 블록만 지우며, 되돌리면 모두 되살린다', () async {
       final id = await addTask();

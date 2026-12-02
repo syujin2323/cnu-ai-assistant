@@ -118,6 +118,8 @@ void main() {
         'undo_log',
         'task_level_defaults',
         'week_pins',
+        'home_notices',
+        'rest_marks',
       ]),
     );
   });

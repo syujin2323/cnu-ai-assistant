@@ -6,11 +6,13 @@
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/demo/demo_seed.dart';
 import 'package:cnu_ai_assistant/data/plan_recalculator.dart';
+import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -47,6 +49,8 @@ void main() {
         rules: RulesRepository(db),
         settings: SettingsRepository(db),
         apply: PlanApplyRepository(db),
+        weekPins: WeekPinRepository(db),
+        notices: HomeNoticeRepository(db),
         clock: clock,
       ),
       clock,
@@ -128,5 +132,54 @@ void main() {
     final result = await recalculator.recalculate();
     expect(result, isA<Err<PlanRun>>());
     expect((result as Err).error, isA<StorageError>());
+  });
+
+  test('시작 전 확정 블록과 겹치는 일정이 들어오면 블록을 빼고 02 홈 알림을 만든다', () async {
+    final (db, recalculator, _) = await open();
+    final taskId = await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: '보고서',
+            kind: TaskKind.personal,
+            dueAt: Value(DateTime(2026, 11, 20, 23)),
+            dueTimeUnknown: false,
+            status: TaskStatus.todo,
+          ),
+        );
+    final blockId = await db
+        .into(db.planBlocks)
+        .insert(
+          PlanBlocksCompanion.insert(
+            taskId: taskId,
+            startAt: DateTime(2026, 11, 14, 15),
+            endAt: DateTime(2026, 11, 14, 16),
+            status: PlanBlockStatus.confirmed,
+            source: BlockSource.manual,
+          ),
+        );
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            title: '동아리 회의',
+            startAt: DateTime(2026, 11, 14, 15, 30),
+            endAt: DateTime(2026, 11, 14, 17),
+            allDay: false,
+            source: EventSource.manual,
+          ),
+        );
+    expect(_ok(await recalculator.recalculate()).changed, isTrue);
+    expect(
+      await (db.select(
+        db.planBlocks,
+      )..where((b) => b.id.equals(blockId))).getSingleOrNull(),
+      isNull,
+    );
+    final notice = (await db.select(db.homeNotices).get()).singleWhere(
+      (n) => n.kind == HomeNoticeKind.eventOverlap,
+    );
+    expect(notice.title, '동아리 회의');
+    expect(notice.taskId, taskId);
   });
 }

@@ -94,6 +94,14 @@ final class EstimateAsk {
   final String savedToast;
 }
 
+/// 걸린 시간을 한 번 더 확인할지('{N}이 맞나요?', 기획 답변 X-7): 5분 미만이거나, 예상([estimate])의 5배 또는
+/// 12시간을 넘으면 확인한다. 화면은 칩 옆에 직접 입력을 두고(docs/decisions.md 2026-12-03 '기획 답변에 없어 구현 전에
+/// 정한 것'), 직접 입력한 값이 이에 걸리면 '{길이}이 맞나요?'를 묻는다.
+bool tookNeedsConfirm(int minutes, {int? estimate}) =>
+    minutes < 5 ||
+    minutes > 720 ||
+    (estimate != null && minutes > estimate * 5);
+
 /// 걸린 시간을 묻는 할 일인지. 영상은 출석 인정 시간을 쓰므로 묻지 않는다.
 bool asksTook(Task task) => task.kind != TaskKind.video;
 

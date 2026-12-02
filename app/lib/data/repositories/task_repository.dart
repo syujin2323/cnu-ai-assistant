@@ -130,10 +130,36 @@ class TaskRepository {
             ),
           );
           await _deleteUpcomingConfirmed(id, now, undo);
+          await _finishRunning(id, now, undo);
           await undo.write(table: _table, action: UndoAction.update, now: now);
           return true;
         }),
       );
+
+  /// '얼마나 더 걸릴까요?'에 답한 남은 시간([minutes], 분)을 이 할 일의 예상에 더한다(`extraMin`, 기획 답변 T-14).
+  /// 다음 재계산이 그만큼 다시 놓는다. [minutes]가 0 이하면 [ArgumentError]다. 할 일이 없으면 false다(10초 되돌리기).
+  Future<Result<bool>> addExtraMin(
+    int id,
+    int minutes, {
+    required DateTime now,
+  }) {
+    if (minutes <= 0) throw ArgumentError.value(minutes, 'minutes');
+    return guardStorage(
+      'tasks.addExtraMin',
+      () => _db.transaction(() async {
+        final task = await _byId(id);
+        if (task == null) return false;
+        final undo = UndoRecorder(_db);
+        await undo.beforeColumns(_table, id, const {'extra_min'});
+        await _write(
+          id,
+          TasksCompanion(extraMin: Value((task.extraMin ?? 0) + minutes)),
+        );
+        await undo.write(table: _table, action: UndoAction.update, now: now);
+        return true;
+      }),
+    );
+  }
 
   /// 끝낸 할 일을 다시 남은 일로 돌린다(동그라미를 다시 누름). 지운 블록은 되살리지 않고 다음 재계산이
   /// 다시 놓는다. 할 일이 없거나 끝낸 일이 아니면 false다.
@@ -546,6 +572,42 @@ class TaskRepository {
 
   Future<void> _write(int id, TasksCompanion values) =>
       (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(values);
+
+  /// [taskId]의 하는 중인 확정 블록(시작했고 아직 끝나지 않음)을 [now]까지로 줄여 완료로 둔다. 블록 도중에 할 일을
+  /// 끝내면 남은 블록 시간이 바쁜 시간으로 남아 추천할 빈 시간이 생기지 않기 때문이다(docs/decisions.md 2026-12-03
+  /// '기획 답변에 없어 구현 전에 정한 것'). 5분이 안 됐으면 블록을 지운다.
+  Future<void> _finishRunning(
+    int taskId,
+    DateTime now,
+    UndoRecorder undo,
+  ) async {
+    final running =
+        await (_db.select(_db.planBlocks)..where(
+              (b) =>
+                  b.taskId.equals(taskId) &
+                  b.status.equalsValue(PlanBlockStatus.confirmed) &
+                  b.startAt.isSmallerOrEqualValue(kstToUtc(now)) &
+                  b.endAt.isBiggerThanValue(kstToUtc(now)),
+            ))
+            .get();
+    for (final block in running) {
+      await undo.before('plan_blocks', block.id);
+      if (now.difference(block.startAt).inMinutes < 5) {
+        await (_db.delete(
+          _db.planBlocks,
+        )..where((b) => b.id.equals(block.id))).go();
+        continue;
+      }
+      await (_db.update(
+        _db.planBlocks,
+      )..where((b) => b.id.equals(block.id))).write(
+        PlanBlocksCompanion(
+          endAt: Value(now),
+          status: const Value(PlanBlockStatus.done),
+        ),
+      );
+    }
+  }
 
   /// [taskId]의 확정 블록 가운데 [now]보다 늦게 시작하는 것을 담고 지운다.
   Future<void> _deleteUpcomingConfirmed(

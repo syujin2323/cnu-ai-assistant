@@ -6568,6 +6568,600 @@ class WeekPinsCompanion extends UpdateCompanion<WeekPin> {
   }
 }
 
+class $HomeNoticesTable extends HomeNotices
+    with TableInfo<$HomeNoticesTable, HomeNotice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HomeNoticesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<HomeNoticeKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<HomeNoticeKind>($HomeNoticesTable.$converterkind);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<int> taskId = GeneratedColumn<int>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _blockIdMeta = const VerificationMeta(
+    'blockId',
+  );
+  @override
+  late final GeneratedColumn<int> blockId = GeneratedColumn<int>(
+    'block_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> startAt =
+      GeneratedColumn<DateTime>(
+        'start_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterstartAtn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> endAt =
+      GeneratedColumn<DateTime>(
+        'end_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterendAtn);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($HomeNoticesTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> resolvedAt =
+      GeneratedColumn<DateTime>(
+        'resolved_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterresolvedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    key,
+    kind,
+    taskId,
+    blockId,
+    startAt,
+    endAt,
+    title,
+    createdAt,
+    resolvedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'home_notices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HomeNotice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('block_id')) {
+      context.handle(
+        _blockIdMeta,
+        blockId.isAcceptableOrUnknown(data['block_id']!, _blockIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HomeNotice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HomeNotice(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      kind: $HomeNoticesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}task_id'],
+      )!,
+      blockId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}block_id'],
+      ),
+      startAt: $HomeNoticesTable.$converterstartAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}start_at'],
+        ),
+      ),
+      endAt: $HomeNoticesTable.$converterendAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}end_at'],
+        ),
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      createdAt: $HomeNoticesTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      resolvedAt: $HomeNoticesTable.$converterresolvedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}resolved_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $HomeNoticesTable createAlias(String alias) {
+    return $HomeNoticesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<HomeNoticeKind, String> $converterkind =
+      const EnumConverter(
+        HomeNoticeKind.values,
+        fallback: HomeNoticeKind.unknown,
+      );
+  static TypeConverter<DateTime, DateTime> $converterstartAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterstartAtn =
+      NullAwareTypeConverter.wrap($converterstartAt);
+  static TypeConverter<DateTime, DateTime> $converterendAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterendAtn =
+      NullAwareTypeConverter.wrap($converterendAt);
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $converterresolvedAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterresolvedAtn =
+      NullAwareTypeConverter.wrap($converterresolvedAt);
+}
+
+class HomeNoticesCompanion extends UpdateCompanion<HomeNotice> {
+  final Value<int> id;
+  final Value<String> key;
+  final Value<HomeNoticeKind> kind;
+  final Value<int> taskId;
+  final Value<int?> blockId;
+  final Value<DateTime?> startAt;
+  final Value<DateTime?> endAt;
+  final Value<String?> title;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> resolvedAt;
+  const HomeNoticesCompanion({
+    this.id = const Value.absent(),
+    this.key = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.blockId = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.title = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+  });
+  HomeNoticesCompanion.insert({
+    this.id = const Value.absent(),
+    required String key,
+    required HomeNoticeKind kind,
+    required int taskId,
+    this.blockId = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.title = const Value.absent(),
+    required DateTime createdAt,
+    this.resolvedAt = const Value.absent(),
+  }) : key = Value(key),
+       kind = Value(kind),
+       taskId = Value(taskId),
+       createdAt = Value(createdAt);
+  static Insertable<HomeNotice> custom({
+    Expression<int>? id,
+    Expression<String>? key,
+    Expression<String>? kind,
+    Expression<int>? taskId,
+    Expression<int>? blockId,
+    Expression<DateTime>? startAt,
+    Expression<DateTime>? endAt,
+    Expression<String>? title,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? resolvedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (key != null) 'key': key,
+      if (kind != null) 'kind': kind,
+      if (taskId != null) 'task_id': taskId,
+      if (blockId != null) 'block_id': blockId,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+      if (title != null) 'title': title,
+      if (createdAt != null) 'created_at': createdAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+    });
+  }
+
+  HomeNoticesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? key,
+    Value<HomeNoticeKind>? kind,
+    Value<int>? taskId,
+    Value<int?>? blockId,
+    Value<DateTime?>? startAt,
+    Value<DateTime?>? endAt,
+    Value<String?>? title,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? resolvedAt,
+  }) {
+    return HomeNoticesCompanion(
+      id: id ?? this.id,
+      key: key ?? this.key,
+      kind: kind ?? this.kind,
+      taskId: taskId ?? this.taskId,
+      blockId: blockId ?? this.blockId,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+      title: title ?? this.title,
+      createdAt: createdAt ?? this.createdAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $HomeNoticesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<int>(taskId.value);
+    }
+    if (blockId.present) {
+      map['block_id'] = Variable<int>(blockId.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterstartAtn.toSql(startAt.value),
+      );
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterendAtn.toSql(endAt.value),
+      );
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterresolvedAtn.toSql(resolvedAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeNoticesCompanion(')
+          ..write('id: $id, ')
+          ..write('key: $key, ')
+          ..write('kind: $kind, ')
+          ..write('taskId: $taskId, ')
+          ..write('blockId: $blockId, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RestMarksTable extends RestMarks
+    with TableInfo<$RestMarksTable, RestMark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RestMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> startAt =
+      GeneratedColumn<DateTime>(
+        'start_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$converterstartAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> endAt =
+      GeneratedColumn<DateTime>(
+        'end_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$converterendAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [id, startAt, endAt, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rest_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RestMark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RestMark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RestMark(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      startAt: $RestMarksTable.$converterstartAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}start_at'],
+        )!,
+      ),
+      endAt: $RestMarksTable.$converterendAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}end_at'],
+        )!,
+      ),
+      createdAt: $RestMarksTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $RestMarksTable createAlias(String alias) {
+    return $RestMarksTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $converterstartAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $converterendAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+}
+
+class RestMarksCompanion extends UpdateCompanion<RestMark> {
+  final Value<int> id;
+  final Value<DateTime> startAt;
+  final Value<DateTime> endAt;
+  final Value<DateTime> createdAt;
+  const RestMarksCompanion({
+    this.id = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  RestMarksCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime startAt,
+    required DateTime endAt,
+    required DateTime createdAt,
+  }) : startAt = Value(startAt),
+       endAt = Value(endAt),
+       createdAt = Value(createdAt);
+  static Insertable<RestMark> custom({
+    Expression<int>? id,
+    Expression<DateTime>? startAt,
+    Expression<DateTime>? endAt,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  RestMarksCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? startAt,
+    Value<DateTime>? endAt,
+    Value<DateTime>? createdAt,
+  }) {
+    return RestMarksCompanion(
+      id: id ?? this.id,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<DateTime>(
+        $RestMarksTable.$converterstartAt.toSql(startAt.value),
+      );
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<DateTime>(
+        $RestMarksTable.$converterendAt.toSql(endAt.value),
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $RestMarksTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RestMarksCompanion(')
+          ..write('id: $id, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6591,6 +7185,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TaskLevelDefaultsTable taskLevelDefaults =
       $TaskLevelDefaultsTable(this);
   late final $WeekPinsTable weekPins = $WeekPinsTable(this);
+  late final $HomeNoticesTable homeNotices = $HomeNoticesTable(this);
+  late final $RestMarksTable restMarks = $RestMarksTable(this);
   late final Index classExceptionsSlotDate = Index(
     'class_exceptions_slot_date',
     'CREATE INDEX IF NOT EXISTS class_exceptions_slot_date ON class_exceptions (class_slot_id, date)',
@@ -6621,6 +7217,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     undoLog,
     taskLevelDefaults,
     weekPins,
+    homeNotices,
+    restMarks,
     classExceptionsSlotDate,
     planBlocksTaskId,
   ];
@@ -12898,6 +13496,491 @@ typedef $$WeekPinsTableProcessedTableManager =
       WeekPin,
       PrefetchHooks Function()
     >;
+typedef $$HomeNoticesTableCreateCompanionBuilder =
+    HomeNoticesCompanion Function({
+      Value<int> id,
+      required String key,
+      required HomeNoticeKind kind,
+      required int taskId,
+      Value<int?> blockId,
+      Value<DateTime?> startAt,
+      Value<DateTime?> endAt,
+      Value<String?> title,
+      required DateTime createdAt,
+      Value<DateTime?> resolvedAt,
+    });
+typedef $$HomeNoticesTableUpdateCompanionBuilder =
+    HomeNoticesCompanion Function({
+      Value<int> id,
+      Value<String> key,
+      Value<HomeNoticeKind> kind,
+      Value<int> taskId,
+      Value<int?> blockId,
+      Value<DateTime?> startAt,
+      Value<DateTime?> endAt,
+      Value<String?> title,
+      Value<DateTime> createdAt,
+      Value<DateTime?> resolvedAt,
+    });
+
+class $$HomeNoticesTableFilterComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<HomeNoticeKind, HomeNoticeKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get blockId => $composableBuilder(
+    column: $table.blockId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get startAt =>
+      $composableBuilder(
+        column: $table.startAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get endAt =>
+      $composableBuilder(
+        column: $table.endAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime>
+  get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$HomeNoticesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get blockId => $composableBuilder(
+    column: $table.blockId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HomeNoticesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<HomeNoticeKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<int> get blockId =>
+      $composableBuilder(column: $table.blockId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get resolvedAt =>
+      $composableBuilder(
+        column: $table.resolvedAt,
+        builder: (column) => column,
+      );
+}
+
+class $$HomeNoticesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HomeNoticesTable,
+          HomeNotice,
+          $$HomeNoticesTableFilterComposer,
+          $$HomeNoticesTableOrderingComposer,
+          $$HomeNoticesTableAnnotationComposer,
+          $$HomeNoticesTableCreateCompanionBuilder,
+          $$HomeNoticesTableUpdateCompanionBuilder,
+          (
+            HomeNotice,
+            BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>,
+          ),
+          HomeNotice,
+          PrefetchHooks Function()
+        > {
+  $$HomeNoticesTableTableManager(_$AppDatabase db, $HomeNoticesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HomeNoticesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HomeNoticesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HomeNoticesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<HomeNoticeKind> kind = const Value.absent(),
+                Value<int> taskId = const Value.absent(),
+                Value<int?> blockId = const Value.absent(),
+                Value<DateTime?> startAt = const Value.absent(),
+                Value<DateTime?> endAt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => HomeNoticesCompanion(
+                id: id,
+                key: key,
+                kind: kind,
+                taskId: taskId,
+                blockId: blockId,
+                startAt: startAt,
+                endAt: endAt,
+                title: title,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String key,
+                required HomeNoticeKind kind,
+                required int taskId,
+                Value<int?> blockId = const Value.absent(),
+                Value<DateTime?> startAt = const Value.absent(),
+                Value<DateTime?> endAt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => HomeNoticesCompanion.insert(
+                id: id,
+                key: key,
+                kind: kind,
+                taskId: taskId,
+                blockId: blockId,
+                startAt: startAt,
+                endAt: endAt,
+                title: title,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HomeNoticesTable, HomeNotice>(table),
+                  BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HomeNoticesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HomeNoticesTable,
+      HomeNotice,
+      $$HomeNoticesTableFilterComposer,
+      $$HomeNoticesTableOrderingComposer,
+      $$HomeNoticesTableAnnotationComposer,
+      $$HomeNoticesTableCreateCompanionBuilder,
+      $$HomeNoticesTableUpdateCompanionBuilder,
+      (
+        HomeNotice,
+        BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>,
+      ),
+      HomeNotice,
+      PrefetchHooks Function()
+    >;
+typedef $$RestMarksTableCreateCompanionBuilder = RestMarksCompanion Function({
+  Value<int> id,
+  required DateTime startAt,
+  required DateTime endAt,
+  required DateTime createdAt,
+});
+typedef $$RestMarksTableUpdateCompanionBuilder = RestMarksCompanion Function({
+  Value<int> id,
+  Value<DateTime> startAt,
+  Value<DateTime> endAt,
+  Value<DateTime> createdAt,
+});
+
+class $$RestMarksTableFilterComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get startAt =>
+      $composableBuilder(
+        column: $table.startAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get endAt =>
+      $composableBuilder(
+        column: $table.endAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$RestMarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RestMarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$RestMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RestMarksTable,
+          RestMark,
+          $$RestMarksTableFilterComposer,
+          $$RestMarksTableOrderingComposer,
+          $$RestMarksTableAnnotationComposer,
+          $$RestMarksTableCreateCompanionBuilder,
+          $$RestMarksTableUpdateCompanionBuilder,
+          (RestMark, BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>),
+          RestMark,
+          PrefetchHooks Function()
+        > {
+  $$RestMarksTableTableManager(_$AppDatabase db, $RestMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RestMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RestMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RestMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> startAt = const Value.absent(),
+                Value<DateTime> endAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => RestMarksCompanion(
+                id: id,
+                startAt: startAt,
+                endAt: endAt,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime startAt,
+                required DateTime endAt,
+                required DateTime createdAt,
+              }) => RestMarksCompanion.insert(
+                id: id,
+                startAt: startAt,
+                endAt: endAt,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RestMarksTable, RestMark>(table),
+                  BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RestMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RestMarksTable,
+      RestMark,
+      $$RestMarksTableFilterComposer,
+      $$RestMarksTableOrderingComposer,
+      $$RestMarksTableAnnotationComposer,
+      $$RestMarksTableCreateCompanionBuilder,
+      $$RestMarksTableUpdateCompanionBuilder,
+      (RestMark, BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>),
+      RestMark,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12936,4 +14019,8 @@ class $AppDatabaseManager {
       $$TaskLevelDefaultsTableTableManager(_db, _db.taskLevelDefaults);
   $$WeekPinsTableTableManager get weekPins =>
       $$WeekPinsTableTableManager(_db, _db.weekPins);
+  $$HomeNoticesTableTableManager get homeNotices =>
+      $$HomeNoticesTableTableManager(_db, _db.homeNotices);
+  $$RestMarksTableTableManager get restMarks =>
+      $$RestMarksTableTableManager(_db, _db.restMarks);
 }
