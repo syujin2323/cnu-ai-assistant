@@ -58,7 +58,7 @@ class AppTopBar extends StatelessWidget {
           IconButton(
             tooltip: AppStrings.openSettings,
             onPressed: onSettings,
-            icon: AppIcon(AppIconName.rule, color: colors.ink),
+            icon: AppIcon(AppIconName.settings, color: colors.ink),
           ),
         ],
       ),
