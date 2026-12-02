@@ -17,6 +17,7 @@ abstract final class SettingKeys {
   static const dayBoundaryMin = 'dayBoundaryMin';
   static const aiEnabled = 'aiEnabled';
   static const aiConsentAt = 'aiConsentAt';
+  static const aiConsentVersion = 'aiConsentVersion';
   static const aiLimitReachedOn = 'aiLimitReachedOn';
   static const privacyConsentAt = 'privacyConsentAt';
   static const metricsEnabled = 'metricsEnabled';
@@ -38,6 +39,7 @@ abstract final class SettingKeys {
     dayBoundaryMin,
     aiEnabled,
     aiConsentAt,
+    aiConsentVersion,
     aiLimitReachedOn,
     privacyConsentAt,
     metricsEnabled,
@@ -62,6 +64,7 @@ class AppSettings {
     required this.dayBoundaryMin,
     required this.aiEnabled,
     required this.aiConsentAt,
+    required this.aiConsentVersion,
     required this.aiLimitReachedOn,
     required this.privacyConsentAt,
     required this.metricsEnabled,
@@ -84,6 +87,7 @@ class AppSettings {
     dayBoundaryMin: Defaults.dayBoundaryMin,
     aiEnabled: false,
     aiConsentAt: null,
+    aiConsentVersion: null,
     aiLimitReachedOn: null,
     privacyConsentAt: null,
     metricsEnabled: true,
@@ -112,6 +116,9 @@ class AppSettings {
       aiEnabled: _boolOrNull(values[SettingKeys.aiEnabled]) ?? d.aiEnabled,
       aiConsentAt:
           tryDecodeDateTime(values[SettingKeys.aiConsentAt]) ?? d.aiConsentAt,
+      aiConsentVersion:
+          _positiveIntOrNull(values[SettingKeys.aiConsentVersion]) ??
+          d.aiConsentVersion,
       aiLimitReachedOn:
           _isoDateOrNull(values[SettingKeys.aiLimitReachedOn]) ??
           d.aiLimitReachedOn,
@@ -172,6 +179,11 @@ class AppSettings {
 
   /// AI 사용에 동의한 시각.
   final DateTime? aiConsentAt;
+
+  /// 동의한 AI 사용 동의 문구의 판. null이면 1판(판을 적기 전의 동의)이다. 2판은 AI 비서 에이전트가 보내는
+  /// 항목(할 일·일정의 제목 등)을 적은 문구이고, `agent_open`이 켜진 뒤 1판 동의자는 06에 들어올 때 다시
+  /// 묻는다(docs/decisions.md 2026-12-03 'AI 비서를 도구를 쓰는 에이전트로 바꾼다').
+  final int? aiConsentVersion;
 
   /// `/v1/parse`에서 429(`install_limit`, 설치당 하루 한도를 다 씀)를 받은 한국 달력 날짜(`YYYY-MM-DD`). 그날은
   /// 문장을 보내지 않고 10 나 › AI가 '오늘 사용량을 다 썼어요'를 보인다(docs/decisions.md 2026-11-15 '오늘 AI
@@ -254,6 +266,8 @@ class AppSettings {
       SettingKeys.lmsTimetableImportedAt ||
       SettingKeys.installedAt =>
         value == null ? null : encodeDateTime(_require<DateTime>(key, value)),
+      SettingKeys.aiConsentVersion =>
+        value == null ? null : _requirePositiveInt(key, value),
       SettingKeys.aiLimitReachedOn || SettingKeys.metricsLastSentOn =>
         value == null ? null : _requireIsoDate(key, value),
       SettingKeys.lmsSessionState => snakeName(
@@ -275,6 +289,7 @@ class AppSettings {
     SettingKeys.dayBoundaryMin => dayBoundaryMin,
     SettingKeys.aiEnabled => aiEnabled,
     SettingKeys.aiConsentAt => aiConsentAt,
+    SettingKeys.aiConsentVersion => aiConsentVersion,
     SettingKeys.aiLimitReachedOn => aiLimitReachedOn,
     SettingKeys.privacyConsentAt => privacyConsentAt,
     SettingKeys.metricsEnabled => metricsEnabled,
@@ -298,6 +313,7 @@ class AppSettings {
     int? dayBoundaryMin,
     bool? aiEnabled,
     Object? aiConsentAt = _keep,
+    Object? aiConsentVersion = _keep,
     Object? aiLimitReachedOn = _keep,
     Object? privacyConsentAt = _keep,
     bool? metricsEnabled,
@@ -320,6 +336,9 @@ class AppSettings {
       aiConsentAt: identical(aiConsentAt, _keep)
           ? this.aiConsentAt
           : aiConsentAt as DateTime?,
+      aiConsentVersion: identical(aiConsentVersion, _keep)
+          ? this.aiConsentVersion
+          : aiConsentVersion as int?,
       aiLimitReachedOn: identical(aiLimitReachedOn, _keep)
           ? this.aiLimitReachedOn
           : aiLimitReachedOn as String?,
@@ -360,6 +379,7 @@ class AppSettings {
       other.dayBoundaryMin == dayBoundaryMin &&
       other.aiEnabled == aiEnabled &&
       other.aiConsentAt == aiConsentAt &&
+      other.aiConsentVersion == aiConsentVersion &&
       other.aiLimitReachedOn == aiLimitReachedOn &&
       other.privacyConsentAt == privacyConsentAt &&
       other.metricsEnabled == metricsEnabled &&
@@ -381,6 +401,7 @@ class AppSettings {
     dayBoundaryMin,
     aiEnabled,
     aiConsentAt,
+    aiConsentVersion,
     aiLimitReachedOn,
     privacyConsentAt,
     metricsEnabled,
@@ -405,6 +426,15 @@ class AppSettings {
 const Object _keep = Object();
 
 bool? _boolOrNull(Object? value) => value is bool ? value : null;
+
+int? _positiveIntOrNull(Object? value) =>
+    value is int && value > 0 ? value : null;
+
+int _requirePositiveInt(String key, Object? value) {
+  final number = _require<int>(key, value);
+  if (number <= 0) throw ArgumentError.value(number, key, 'Expected > 0');
+  return number;
+}
 
 int? _minuteOfDayOrNull(Object? value) =>
     value is int && value >= 0 && value < 1440 ? value : null;

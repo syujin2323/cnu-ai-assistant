@@ -153,6 +153,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       context,
       ref.read(motionLevelProvider),
       pendingText: quote,
+      agent: ref.read(agentClientProvider).isOpen,
     );
     if (!mounted || !yes) return;
     final controller = ref.read(assistantControllerProvider.notifier);
@@ -194,17 +195,23 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     if (sentence.isEmpty) return;
     final controller = ref.read(assistantControllerProvider.notifier);
     if (ref.read(assistantControllerProvider).sending) return;
-    if (await controller.gate() == AiGate.needsConsent) {
+    final gate = await controller.gate();
+    if (gate == AiGate.needsConsent || gate == AiGate.needsReconsent) {
       if (!mounted) return;
       FocusScope.of(context).unfocus();
+      final again = gate == AiGate.needsReconsent;
       final yes = await showAiConsentSheet(
         context,
         ref.read(motionLevelProvider),
         pendingText: sentence,
+        agent: ref.read(agentClientProvider).isOpen,
+        again: again,
       );
       if (!mounted) return;
       if (!yes) {
         if (text == null) _input.clear();
+        // 새 문구에 동의하지 않으면 AI를 끈 것으로 본다(직접 추가 폼으로 감).
+        if (again) unawaited(controller.turnAiOff());
         controller.decline(sentence);
         _openForm(notice: DirectAddNotice.aiOff, quote: sentence);
         return;
@@ -256,7 +263,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
           AiGate.closed => DirectAddNotice.closed,
           AiGate.needsConsent || AiGate.declined => DirectAddNotice.aiOff,
           AiGate.limitReached => DirectAddNotice.limit,
-          AiGate.open || null => null,
+          // 다시 물을 사람은 대화에서 보낼 때 새 문구로 묻는다.
+          AiGate.open || AiGate.needsReconsent || null => null,
         },
         quote: _rootQuote,
         ruleMode: _ruleMode,
