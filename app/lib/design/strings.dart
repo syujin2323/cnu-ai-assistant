@@ -29,6 +29,14 @@ abstract final class AppStrings {
   /// 하단 탭 옆 둥근 버튼의 이름(접근성 이름과 툴팁). 누르면 06 AI 비서를 연다.
   static const String askAssistant = 'AI 비서에게 말하기';
 
+  // 상단 바 버튼의 이름(접근성 이름과 툴팁). docs/screens.md '상단 바'.
+
+  /// 01 계획을 연다.
+  static const String openBriefing = '브리핑';
+
+  /// 10 나를 연다.
+  static const String openSettings = '설정';
+
   /// 아직 내용이 없는 화면의 안내.
   static const String inProgress = '이 화면은 아직 만들고 있어요';
 
