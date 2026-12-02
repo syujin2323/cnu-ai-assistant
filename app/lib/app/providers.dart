@@ -274,7 +274,10 @@ final scheduleRepositoryProvider = Provider<ScheduleRepository>(
 
 /// 할 일 저장소(`tasks` 표, LMS 원본·과목과 함께 읽음). 지금 모드의 폰 DB를 본다.
 final taskRepositoryProvider = Provider<TaskRepository>(
-  (ref) => TaskRepository(ref.watch(databaseProvider)),
+  (ref) => TaskRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 
 /// 할 일 블록 저장소(`plan_blocks` 표). 지금 모드의 폰 DB를 본다.
