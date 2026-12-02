@@ -10,6 +10,7 @@ import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/task_levels.dart';
+import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/task_kind_text.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 
@@ -34,7 +35,24 @@ const lmsFieldsText = 'LMS에서 온 할 일이라 제목과 마감은 바꿀 �
 /// 주간 리스트에서 필수 할 일을 뺄 때의 말(답변 C-6).
 const requiredRemoveText = '이번 주 마감이라 빼면 마감 전에 할 자리가 없어요. 그래도 뺄까요?';
 
-/// 할 일 도구 [name]·[input]을 06 메시지로 바꾼다. [callId]는 후보 고르기 카드가 결과를 보낼 때 쓴다.
+/// 주간 리스트 넣기 카드의 밀림 문구(기획 답변 C-5). [pushed]는 넣으면 이번 주에서 줄어드는 할 일과 분(큰 것부터,
+/// `pushedByPin`)이고, 둘까지 적는다. 밀리는 것이 없으면 그렇다고 적는다.
+String weekAddPushedText(
+  String title,
+  List<({String title, int minutes})> pushed,
+) {
+  if (pushed.isEmpty) return '넣어도 다른 할 일은 다음 주로 밀리지 않아요';
+  final named = [
+    for (final item in pushed.take(2))
+      '${item.title} ${durationText(item.minutes)}',
+  ].join(', ');
+  final more = pushed.length > 2 ? ' 등' : '';
+  return '${withJosa(title, Josa.eulReul)} 넣으면 '
+      '${withJosa('$named$more', Josa.iGa)} 다음 주로 밀려요';
+}
+
+/// 할 일 도구 [name]·[input]을 06 메시지로 바꾼다. [callId]는 후보 고르기 카드가 결과를 보낼 때 쓴다. [weekPushed]는
+/// 주간 넣기면 넣었을 때 밀리는 할 일이다(미리 계산하지 못했으면 null이고 일반 문구를 쓴다).
 List<AssistantMessage> taskRequestMessages(
   String name,
   Map<String, Object?> input, {
@@ -45,6 +63,7 @@ List<AssistantMessage> taskRequestMessages(
   required DateTime now,
   required int dayBoundaryMin,
   required int Function() nextId,
+  List<({int taskId, int minutes})>? weekPushed,
 }) {
   final byId = {
     for (final entry in tasks)
@@ -185,7 +204,13 @@ List<AssistantMessage> taskRequestMessages(
       if (!add && listed == null) return say('이번 주 할 일에 없는 할 일이에요.');
       return [
         card(add ? TaskRequestKind.weekAdd : TaskRequestKind.weekRemove, [
-          if (add)
+          if (add && weekPushed != null)
+            weekAddPushedText(task.title, [
+              for (final item in weekPushed)
+                if (byId[item.taskId] case final pushed?)
+                  (title: pushed.task.title, minutes: item.minutes),
+            ])
+          else if (add)
             '이번 주 할 일에 넣고 먼저 놓아요. 그만큼 다른 할 일이 다음 주로 밀릴 수 있어요'
           else if (listed!.required)
             requiredRemoveText

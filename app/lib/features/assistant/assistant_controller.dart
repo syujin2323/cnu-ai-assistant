@@ -48,6 +48,7 @@ import 'package:cnu_ai_assistant/domain/parse_checks.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/rule_conflicts.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rule_text.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/task_levels.dart';
@@ -451,6 +452,34 @@ class AssistantController extends Notifier<AssistantState> {
     );
   }
 
+  /// 주간 넣기 제안이면 넣었을 때 이번 주에서 밀리는 할 일과 분(기획 답변 C-5). 미리 계산하지 못했거나 넣기가 아니면
+  /// null이다.
+  Future<List<({int taskId, int minutes})>?> _weekAddPushed(
+    AgentToolCall call,
+  ) async {
+    final taskId = call.input['task_id'];
+    if (call.name != AgentTaskTools.weekList ||
+        call.input['action'] != 'add' ||
+        taskId is! int) {
+      return null;
+    }
+    switch (await ref
+        .read(planRecalculatorProvider)
+        .previewWeekPin(taskId, true)) {
+      case Ok(value: final preview?):
+        return pushedByPin(preview.before, preview.after, addedTaskId: taskId);
+      case Ok():
+        return null;
+      case Err(:final error):
+        appLog(
+          'assistant_week_preview_failed',
+          area: 'assistant',
+          data: errorLogData(error),
+        );
+        return null;
+    }
+  }
+
   /// `propose` 입력의 중요도·난이도·급함. 하나도 말하지 않았으면 null이다.
   static ({TaskLevel? importance, TaskLevel? difficulty, bool urgent})?
   _heardOf(Map<String, Object?> input) {
@@ -593,6 +622,7 @@ class AssistantController extends Notifier<AssistantState> {
             ? taskRequestMessages(
                 call.name,
                 call.input,
+                weekPushed: await _weekAddPushed(call),
                 callId: call.id,
                 tasks: tasks,
                 courses: courses,

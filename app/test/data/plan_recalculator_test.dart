@@ -126,6 +126,33 @@ void main() {
     expect(quiz.status, PlanBlockStatus.missed);
   });
 
+  test('주간 넣기를 저장하지 않고 미리 계산해 넣기 전후의 주간 리스트를 돌려준다(C-5)', () async {
+    final (db, recalculator, _) = await open();
+    final first = _ok(await recalculator.recalculate()).result.week!;
+    // 이번 주 리스트의 할 일 하나를 빼 두고 다시 계산한 뒤, 넣기를 미리 계산해 본다.
+    final taskId = first.entries.last.taskId;
+    _ok(
+      await WeekPinRepository(db)
+          .set('2026-11-09', taskId, false, now: seededAt),
+    );
+    final before = _ok(await recalculator.recalculate()).result.week!;
+    expect(before.entries.map((e) => e.taskId), isNot(contains(taskId)));
+    Future<Set<(int, bool?)>> pins() async => {
+      for (final pin in await db.select(db.weekPins).get())
+        (pin.taskId, pin.include),
+    };
+    final pinsBefore = await pins();
+
+    final preview = _ok(await recalculator.previewWeekPin(taskId, true))!;
+    expect(
+      preview.before.entries.map((e) => e.taskId),
+      before.entries.map((e) => e.taskId),
+    );
+    expect(preview.after.entries.map((e) => e.taskId), contains(taskId));
+    // 저장하지 않는다.
+    expect(await pins(), pinsBefore);
+  });
+
   test('닫힌 DB에서는 Err(StorageError)다', () async {
     final (db, recalculator, _) = await open();
     await db.close();

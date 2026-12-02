@@ -193,4 +193,32 @@ void main() {
     expect(card.lines.single.sub, '이번 주 1시간 30분 · 30분 했어요');
     expect(card.lines.single.required, isTrue);
   });
+
+  test('주간 넣기 카드는 미리 계산한 밀림을 C-5 문구로 적는다', () {
+    var id = 0;
+    final card =
+        taskRequestMessages(
+              AgentTaskTools.weekList,
+              const {'task_id': 2, 'action': 'add'},
+              callId: 'toolu_1',
+              tasks: _tasks,
+              courses: const [_ds, _la],
+              week: _week,
+              now: _now,
+              dayBoundaryMin: 240,
+              nextId: () => ++id,
+              weekPushed: const [(taskId: 1, minutes: 60)],
+            ).single
+            as TaskRequestCard;
+    expect(card.lines.single, 'LMS 퀴즈를 넣으면 과제 3 1시간이 다음 주로 밀려요');
+    expect(weekAddPushedText('보고서', const []), '넣어도 다른 할 일은 다음 주로 밀리지 않아요');
+    expect(
+      weekAddPushedText('보고서', const [
+        (title: '과제 A', minutes: 60),
+        (title: '과제 B', minutes: 30),
+        (title: '과제 C', minutes: 30),
+      ]),
+      '보고서를 넣으면 과제 A 1시간, 과제 B 30분 등이 다음 주로 밀려요',
+    );
+  });
 }
