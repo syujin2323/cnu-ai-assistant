@@ -334,4 +334,46 @@ void main() {
 
     await _done(tester);
   });
+
+  testWidgets('제안이 들은 중요도·난이도·급함을 넣는 할 일에 함께 저장한다', (tester) async {
+    final (app, _, _) = await _open(tester, [
+      _reply(
+        calls: [
+          AgentToolCall(
+            id: 'toolu_7',
+            name: 'propose',
+            input: const {
+              'importance': 'high',
+              'difficulty': 'low',
+              'urgent': true,
+            },
+            parse: ParseResult(
+              intent: ParseIntent.createTask,
+              items: [
+                ParseItem(
+                  title: '보고서',
+                  kind: ParseItemKind.task,
+                  category: ParseCategory.personal,
+                  due: DateTime(2026, 11, 20),
+                  weekday: 5,
+                  dateExpression: '내일',
+                  estimatedMinutes: 60,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ]);
+    await _say(tester, '내일까지 보고서, 중요하고 급해');
+    await tapText(tester, '할 일에 추가');
+    await tester.pump(const Duration(milliseconds: 10));
+
+    final task = await (app.db.select(app.db.tasks)).getSingle();
+    expect(task.importance, TaskLevel.high);
+    expect(task.difficulty, TaskLevel.low);
+    expect(task.urgent, isTrue);
+
+    await _done(tester);
+  });
 }

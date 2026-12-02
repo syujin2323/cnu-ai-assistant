@@ -54,6 +54,7 @@ import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/assistant/agent_lookup_runner.dart';
+import 'package:cnu_ai_assistant/features/today/urgent_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// 문장을 지금 보낼 수 있는지.
@@ -177,6 +178,10 @@ class AssistantController extends Notifier<AssistantState> {
 
   /// 앞 차례의 도구 호출 id → 그 호출이 만든 카드 id. 다음 말과 함께 카드에서 학생이 한 일을 보낸다.
   Map<String, List<int>> _agentCards = const {};
+
+  /// 에이전트의 `propose`가 함께 준 새 할 일의 중요도·난이도·급함(할 일 카드 id별). 카드를 넣을 때 함께 저장한다.
+  final Map<int, ({TaskLevel? importance, TaskLevel? difficulty, bool urgent})>
+  _heardLevels = {};
 
   int _nextId() => ++_lastId;
 
@@ -446,6 +451,33 @@ class AssistantController extends Notifier<AssistantState> {
     );
   }
 
+  /// `propose` 입력의 중요도·난이도·급함. 하나도 말하지 않았으면 null이다.
+  static ({TaskLevel? importance, TaskLevel? difficulty, bool urgent})?
+  _heardOf(Map<String, Object?> input) {
+    TaskLevel? level(Object? value) =>
+        TaskLevel.values.where((l) => l.name == value).firstOrNull;
+    final importance = level(input['importance']);
+    final difficulty = level(input['difficulty']);
+    final urgent = input['urgent'] == true;
+    if (importance == null && difficulty == null && !urgent) return null;
+    return (importance: importance, difficulty: difficulty, urgent: urgent);
+  }
+
+  /// 넣은 할 일이 긴급이면 02 홈의 재배치안을 띄운다(`urgentProvider`, docs/screens.md '긴급 과업 재배치안').
+  /// [saidUrgent]면 그 할 일을 급한 할 일로 적는다. 실패는 기록만 남긴다.
+  Future<void> _checkUrgent(int taskId, {bool saidUrgent = false}) async {
+    final checked = await ref
+        .read(urgentProvider.notifier)
+        .check(taskId, saidUrgent: saidUrgent);
+    if (checked case Err(:final error)) {
+      appLog(
+        'assistant_urgent_failed',
+        area: 'assistant',
+        data: errorLogData(error),
+      );
+    }
+  }
+
   /// 앞 차례의 도구 호출마다 카드에서 학생이 한 일. [picked]는 후보 고르기 카드에서 고른 결과다.
   List<AgentToolResult> _agentOutcomes({
     ({String callId, int taskId})? picked,
@@ -571,6 +603,14 @@ class AssistantController extends Notifier<AssistantState> {
               )
             : agentFallbackCards(nextId: _nextId);
         cardsOf[call.id] = [for (final card in cards) card.id];
+        if (parse != null) {
+          final heard = _heardOf(call.input);
+          for (final card in cards) {
+            if (card is TaskCard && heard != null) {
+              _heardLevels[card.id] = heard;
+            }
+          }
+        }
         messages.addAll(cards);
       }
       if (messages.isEmpty) {
@@ -876,6 +916,7 @@ class AssistantController extends Notifier<AssistantState> {
               .firstOrNull
               ?.id;
     final now = ref.read(clockProvider).now();
+    final heard = _heardLevels[cardId];
     final Result<int> saved;
     try {
       saved = await ref
@@ -887,6 +928,8 @@ class AssistantController extends Notifier<AssistantState> {
             dueTimeUnknown: draft.dueTimeUnknown,
             estimateMin: draft.estimateToStore,
             courseId: courseId,
+            importance: heard?.importance,
+            difficulty: hasDifficulty(draft.kind) ? heard?.difficulty : null,
             source: EntrySource.ai,
             now: now,
           );
@@ -919,6 +962,8 @@ class AssistantController extends Notifier<AssistantState> {
           onUndone: () => _unsave(cardId),
         );
     await _noteTaskPlan(cardId, draft, taskId: taskId, courseId: courseId);
+    if (!ref.mounted) return;
+    await _checkUrgent(taskId, saidUrgent: heard?.urgent ?? false);
   }
 
   /// 넣은 할 일 카드 [cardId]에 다시 계산한 뒤 놓인 자리를 적는다.
@@ -1049,6 +1094,10 @@ class AssistantController extends Notifier<AssistantState> {
           _noteTaskPlan(card.id, draft, taskId: taskId, courseId: courseId),
         );
       }
+      // 마감이 48시간 안이라 빈 자리만으로 다 놓을 수 없으면 02 홈에 재배치안을 띄운다. 고친 카드에서 넣었으면 그
+      // 카드가 들은 급함을 이어받는다.
+      final heard = cardId == null ? null : _heardLevels[cardId];
+      unawaited(_checkUrgent(taskId, saidUrgent: heard?.urgent ?? false));
       return true;
     }
     final draft = form.toEventDraft();
@@ -1880,6 +1929,7 @@ class AssistantController extends Notifier<AssistantState> {
     _thread = const [];
     _agentState = null;
     _agentCards = const {};
+    _heardLevels.clear();
     state = state.copyWith(messages: const []);
   }
 
