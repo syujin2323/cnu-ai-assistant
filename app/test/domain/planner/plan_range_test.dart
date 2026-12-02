@@ -1314,4 +1314,19 @@ void main() {
       expect(after.doneMin, 120);
     });
   });
+
+  test('쉬는 시간(조기 완료 추천으로 비운 구간)에는 자동으로 놓지 않는다', () {
+    final rest = TimeSpan(at(monday, 9), at(monday, 12));
+    final result = planRange(
+      now: at(monday, 8),
+      from: at(monday, 0),
+      schedule: scheduleOf(),
+      tasks: [lms(1, due: at(monday + 3, 23, 59), estimate: 60)],
+      config: configOf(const []),
+      dayBoundaryMin: Defaults.dayBoundaryMin,
+      rests: [rest],
+    );
+    final b = result.blocks.single;
+    expect(TimeSpan(b.startAt, b.endAt).intersection(rest), isNull);
+  });
 }

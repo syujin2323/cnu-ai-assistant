@@ -465,4 +465,59 @@ void main() {
     expect(result, isA<Err<bool>>());
     expect((result as Err).error, isA<StorageError>());
   });
+
+  test('추천을 받으면 블록을 놓고 같은 할 일의 확정 블록을 줄이고 쉬는 시간을 두며, 한 번에 되돌린다', () async {
+    final taskId = await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            title: '보고서',
+            kind: TaskKind.personal,
+            dueTimeUnknown: false,
+            status: TaskStatus.todo,
+          ),
+        );
+    final later = await db
+        .into(db.planBlocks)
+        .insert(
+          PlanBlocksCompanion.insert(
+            taskId: taskId,
+            startAt: DateTime(2026, 12, 10, 9),
+            endAt: DateTime(2026, 12, 10, 10, 30),
+            status: PlanBlockStatus.confirmed,
+            source: BlockSource.auto,
+          ),
+        );
+    final repository = PlanBlockRepository(db);
+    final now = DateTime(2026, 12, 8, 20);
+    final placed = switch (await repository.takeRecommendation(
+      taskId: taskId,
+      start: now,
+      end: now.add(const Duration(minutes: 45)),
+      reduceBlockId: later,
+      restStart: DateTime(2026, 12, 10, 9, 45),
+      restEnd: DateTime(2026, 12, 10, 10, 30),
+      now: now,
+    )) {
+      Ok(:final value) => value!,
+      Err(:final error) => fail('$error'),
+    };
+    final blocks = {
+      for (final b in await db.select(db.planBlocks).get()) b.id: b,
+    };
+    expect(blocks[placed]!.status, PlanBlockStatus.confirmed);
+    expect(blocks[later]!.endAt, DateTime(2026, 12, 10, 9, 45));
+    expect(await db.select(db.restMarks).get(), hasLength(1));
+
+    expect(switch (await UndoRepository(db).undoLast(now: now)) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('$error'),
+    }, isTrue);
+    final after = {
+      for (final b in await db.select(db.planBlocks).get()) b.id: b,
+    };
+    expect(after.keys, [later]);
+    expect(after[later]!.endAt, DateTime(2026, 12, 10, 10, 30));
+    expect(await db.select(db.restMarks).get(), isEmpty);
+  });
 }

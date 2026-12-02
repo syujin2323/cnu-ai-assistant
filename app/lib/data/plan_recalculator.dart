@@ -7,6 +7,7 @@
 
 import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/rest_mark_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
@@ -21,6 +22,7 @@ import 'package:cnu_ai_assistant/domain/models/rule.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
+import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 
@@ -54,6 +56,7 @@ class PlanRecalculator {
     required this._clock,
     this._weekPins,
     this._notices,
+    this._rests,
   });
 
   /// 다른 까닭이 없어도 다시 계산하는 간격(지난 제안을 지금 뒤로 옮기려고, 임시).
@@ -71,6 +74,9 @@ class PlanRecalculator {
 
   /// 02 홈 알림 카드. 없으면(테스트) 카드를 만들지 않는다.
   final HomeNoticeRepository? _notices;
+
+  /// 조기 완료 추천으로 비운 쉬는 시간. 없으면(테스트) 없다고 본다.
+  final RestMarkRepository? _rests;
 
   /// 지금 상태로 다시 계산해 쓴다.
   Future<Result<PlanRun>> recalculate() async {
@@ -119,6 +125,17 @@ class PlanRecalculator {
           return Err(error);
       }
     }
+    var rests = const <TimeSpan>[];
+    if (_rests case final repository?) {
+      switch (await repository.read()) {
+        case Ok(:final value):
+          rests = [
+            for (final rest in value) TimeSpan(rest.startAt, rest.endAt),
+          ];
+        case Err(:final error):
+          return Err(error);
+      }
+    }
     final result = planRange(
       now: now,
       from: today,
@@ -127,6 +144,7 @@ class PlanRecalculator {
       config: PlannerConfig.from(rules),
       dayBoundaryMin: boundary,
       weekPins: pins,
+      rests: rests,
     );
     var scan = NoticeScan.empty;
     if (_notices case final notices?) {
