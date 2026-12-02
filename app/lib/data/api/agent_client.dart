@@ -220,11 +220,20 @@ class AgentClient {
   /// 에이전트 경로가 열려 있는지. 닫혀 있으면 06은 /v1/parse를 쓴다.
   bool get isOpen => !_serverClosed && _agentOpen() && _aiOpen();
 
-  Future<Result<AgentResponse>> step(AgentRequest request) async {
+  /// [timeout]은 이 걸음을 기다릴 상한이다(말 한 번의 남은 시간. 없으면 서버 요청의 기본 상한).
+  Future<Result<AgentResponse>> step(
+    AgentRequest request, {
+    Duration? timeout,
+  }) async {
     if (!isOpen) return const Err(ApiError(null, 'agent_closed'));
     if (!request.isValid) return const Err(ApiError(null, 'invalid_request'));
     // 데모 모드의 06 AI 비서도 실제 모드처럼 AI에 묻는다(/v1/parse와 같음).
-    switch (await _api.postJson(path, request.toJson(), inDemo: true)) {
+    switch (await _api.postJson(
+      path,
+      request.toJson(),
+      inDemo: true,
+      timeout: timeout,
+    )) {
       case Err(:final error):
         if (error is ApiError && error.status == 404) {
           _serverClosed = true;
