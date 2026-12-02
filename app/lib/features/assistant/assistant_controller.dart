@@ -515,11 +515,16 @@ class AssistantController extends Notifier<AssistantState> {
     var steps = 0;
     var retried = false;
     while (true) {
-      if (watch.elapsedMilliseconds > agentTurnTimeoutMs) {
+      // 말 한 번에 8초(답변 C-12): 걸음마다 남은 시간만 기다린다.
+      final left = agentTurnTimeoutMs - watch.elapsedMilliseconds;
+      if (left <= 0) {
         failure = const ApiError(null, 'timeout');
         break;
       }
-      final step = await client.step(request);
+      final step = await client.step(
+        request,
+        timeout: Duration(milliseconds: left),
+      );
       if (!ref.mounted) return null;
       steps++;
       if (step case Err(:final error)) {

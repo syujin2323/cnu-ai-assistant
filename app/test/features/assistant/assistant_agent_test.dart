@@ -32,13 +32,18 @@ class _FakeAgent extends AgentClient {
   /// 걸음마다 차례로 돌려줄 답.
   final List<Result<AgentResponse>> replies;
   final requests = <AgentRequest>[];
+  final timeouts = <Duration?>[];
 
   @override
   bool get isOpen => true;
 
   @override
-  Future<Result<AgentResponse>> step(AgentRequest request) async {
+  Future<Result<AgentResponse>> step(
+    AgentRequest request, {
+    Duration? timeout,
+  }) async {
     requests.add(request);
+    timeouts.add(timeout);
     return replies.removeAt(0);
   }
 }
@@ -164,6 +169,12 @@ void main() {
     await _say(tester, '내일 3시 회의');
 
     expect(agent.requests, hasLength(2));
+    // 걸음마다 말 한 번의 8초에서 지난 시간을 뺀 만큼만 기다린다(답변 C-12).
+    for (final timeout in agent.timeouts) {
+      expect(timeout, isNotNull);
+      expect(timeout!, lessThanOrEqualTo(const Duration(seconds: 8)));
+    }
+    expect(agent.timeouts[1]!, lessThanOrEqualTo(agent.timeouts[0]!));
     final next = agent.requests.last;
     expect(next.state, 'state-1');
     expect(next.text, isNull);
