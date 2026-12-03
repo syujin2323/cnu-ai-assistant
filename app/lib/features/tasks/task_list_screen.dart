@@ -43,6 +43,7 @@ import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
+import 'package:cnu_ai_assistant/features/tasks/record_comparison_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
@@ -301,6 +302,14 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   ),
                 ),
               ),
+              if (_tab == TaskListTab.weekly)
+                if (ref.watch(recordComparisonProvider) case final text?)
+                  _padded(
+                    Rise(
+                      delay: const Duration(milliseconds: 120),
+                      child: _Comparison(text: text),
+                    ),
+                  ),
               _padded(
                 Rise(
                   delay: const Duration(milliseconds: 140),
@@ -973,6 +982,48 @@ class _Notice extends StatelessWidget {
                 ),
                 child: const Text('로그인'),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 주간 할 일 탭 위의 비교 문구 한 줄(`recordComparisonProvider`). 좋아졌을 때만 보이므로 강조색으로 칠한다.
+class _Comparison extends StatelessWidget {
+  const _Comparison({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Semantics(
+      container: true,
+      child: Container(
+        margin: const EdgeInsets.only(top: AppSpace.s8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s12,
+          vertical: AppSpace.s8,
+        ),
+        decoration: BoxDecoration(
+          color: colors.tint,
+          borderRadius: BorderRadius.circular(AppRadius.smallCard),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: AppIcon(AppIconName.flag, size: 14, color: colors.accent),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: Text(
+                text,
+                style: AppText.small.copyWith(color: colors.ink2),
+              ),
+            ),
           ],
         ),
       ),

@@ -322,6 +322,22 @@ void main() {
         await app.dispose(tester);
       });
 
+      testWidgets('기록 비교 문구 보기 스위치는 설정을 끄고 켠다', (tester) async {
+        final app = await pumpMe(tester, textScale: textScale);
+        final row = switchRow('기록 비교 문구 보기');
+        await scrollTo(tester, row);
+        expect(tester.widget<MeSwitchRow>(row).value, isTrue);
+
+        await tapFinder(tester, row);
+        expect((await readSettings(app.db)).showRecordComparison, isFalse);
+        expect(tester.widget<MeSwitchRow>(row).value, isFalse);
+
+        await tapFinder(tester, row);
+        expect((await readSettings(app.db)).showRecordComparison, isTrue);
+
+        await app.dispose(tester);
+      });
+
       testWidgets('알림 묶음(아침 브리핑 시각)은 두지 않는다', (tester) async {
         // docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다'.
         final app = await pumpMe(tester, textScale: textScale);
