@@ -304,7 +304,9 @@ void main() {
     await tapText(tester, '1시간');
     expect(find.text('얼마나 걸렸어요?'), findsNothing);
     expect(find.text('연결 리스트 과제 · 공부 완료 · 1시간 걸렸다고 기록했어요'), findsOneWidget);
-    expect(find.text('연결 리스트 과제'), findsNothing);
+    // 남은 할 일에서 빠지고 접힌 '완료' 묶음으로 옮긴다.
+    expect(_shown('연결 리스트 과제'), isFalse);
+    expect(find.bySemanticsLabel('완료 1개'), findsOneWidget);
     expect(find.bySemanticsLabel('주간 할 일 2개'), findsOneWidget);
     final done = await _task(app, '연결 리스트 과제');
     expect(done.status, TaskStatus.done);
@@ -319,6 +321,137 @@ void main() {
     expect(back.status, TaskStatus.todo);
     expect(back.actualMin, isNull);
     await app.dispose(tester);
+  });
+
+  group('완료 묶음', () {
+    /// 2026-11-16(월) 주에 끝낸 일 하나, 지난주에 끝낸 일 하나, LMS가 제출을 알려 준 일 하나.
+    Future<TestApp> openWithDone(WidgetTester tester) async {
+      final app = await _open(tester);
+      final ds = await _course(app.db, '운영체제');
+      Future<void> done(String title, DateTime at) => app.db
+          .into(app.db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              title: title,
+              kind: TaskKind.personal,
+              dueTimeUnknown: false,
+              status: TaskStatus.done,
+              source: const Value(EntrySource.manual),
+              completedAt: Value(at),
+              actualMin: const Value(30),
+              actualAt: Value(at),
+            ),
+          );
+      await done('세탁', _at(16, 8, 0));
+      await done('지난주 청소', _at(13, 20, 0));
+      final key = await _lmsTask(
+        app.db,
+        '스케줄링 과제',
+        course: ds,
+        courseName: '운영체제',
+        due: _at(18),
+      );
+      final item = (await (app.db.select(
+        app.db.tasks,
+      )..where((t) => t.id.equals(key))).getSingle()).lmsKey!;
+      await (app.db.update(app.db.lmsItems)
+            ..where((i) => i.remoteKey.equals(item)))
+          .write(const LmsItemsCompanion(submitted: Value(true)));
+      await tester.pumpAndSettle();
+      return app;
+    }
+
+    testWidgets('주간은 이번 주에 끝낸 일을 접어 두고, 머리를 누르면 편다', (tester) async {
+      final app = await openWithDone(tester);
+      expect(find.bySemanticsLabel('완료 2개'), findsOneWidget);
+      expect(_shown('세탁'), isFalse);
+      await scrollTo(tester, find.bySemanticsLabel('완료 2개'));
+      await tester.tap(find.bySemanticsLabel('완료 2개'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('스케줄링 과제'));
+      expect(_shown('세탁'), isTrue);
+      expect(_shown('스케줄링 과제'), isTrue);
+      expect(find.text('LMS 제출 확인'), findsOneWidget);
+      expect(find.text('지난주 청소'), findsNothing);
+      // 남은 할 일 수에는 세지 않는다.
+      expect(find.bySemanticsLabel('주간 할 일 3개'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('전체는 끝낸 일 전부를 늦게 끝낸 것부터 둔다', (tester) async {
+      final app = await openWithDone(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일 ')));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('완료 3개'));
+      await tester.tap(find.bySemanticsLabel('완료 3개'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('지난주 청소'));
+      final y = [
+        for (final title in ['세탁', '지난주 청소', '스케줄링 과제'])
+          tester.getTopLeft(find.text(title)).dy,
+      ];
+      expect(y[0] < y[1] && y[1] < y[2], isTrue);
+      await app.dispose(tester);
+    });
+
+    testWidgets('동그라미를 다시 누르면 걸린 시간 기록과 함께 남은 일로 돌리고, 되돌릴 수 있다', (
+      tester,
+    ) async {
+      final app = await openWithDone(tester);
+      await scrollTo(tester, find.bySemanticsLabel('완료 2개'));
+      await tester.tap(find.bySemanticsLabel('완료 2개'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('세탁 남은 일로 돌리기'));
+      await tester.tap(find.bySemanticsLabel('세탁 남은 일로 돌리기'));
+      await tester.pumpAndSettle();
+      expect(find.text('세탁 · 남은 일로 돌렸어요'), findsOneWidget);
+      final back = await _task(app, '세탁');
+      expect(back.status, TaskStatus.todo);
+      expect(back.completedAt, isNull);
+      expect(back.actualMin, isNull);
+      expect(find.bySemanticsLabel('완료 1개'), findsOneWidget);
+
+      await tapText(tester, '되돌리기');
+      final again = await _task(app, '세탁');
+      expect(again.status, TaskStatus.done);
+      expect(again.actualMin, 30);
+      expect(find.bySemanticsLabel('완료 2개'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('LMS가 제출을 알려 준 일은 남은 일로 돌릴 수 없다', (tester) async {
+      final app = await openWithDone(tester);
+      await scrollTo(tester, find.bySemanticsLabel('완료 2개'));
+      await tester.tap(find.bySemanticsLabel('완료 2개'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('스케줄링 과제 남은 일로 돌리기'));
+      await tester.tap(find.bySemanticsLabel('스케줄링 과제 남은 일로 돌리기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('남은 일로 돌렸어요'), findsNothing);
+      await app.dispose(tester);
+    });
+
+    testWidgets('글자 2.0에서도 넘치지 않는다', (tester) async {
+      final app = await _open(tester, textScale: 2.0);
+      await app.db
+          .into(app.db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              title: '아주 긴 제목의 끝낸 개인 할 일 하나',
+              kind: TaskKind.personal,
+              dueTimeUnknown: false,
+              status: TaskStatus.done,
+              source: const Value(EntrySource.manual),
+              completedAt: Value(_now),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('완료 1개'));
+      await tester.tap(find.bySemanticsLabel('완료 1개'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('아주 긴 제목의 끝낸 개인 할 일 하나'));
+      await app.dispose(tester);
+    });
   });
 
   testWidgets('예상과 크게 다르면 다음 예상을 묻고, 그렇게 할게요면 예상 시간 규칙으로 저장한다', (tester) async {
@@ -606,6 +739,129 @@ void main() {
       await app.dispose(tester);
     });
 
+    testWidgets('평소 배율을 곱한 예상이면 [말한 값으로 두기]를 두고, 누르면 곱하지 않는다', (tester) async {
+      final app = await _open(tester);
+      // 말한 1시간이 1시간 30분 걸린 기록 셋: 평소 1.5배.
+      for (var i = 0; i < 3; i++) {
+        await app.db
+            .into(app.db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                title: '지난 일 $i',
+                kind: TaskKind.personal,
+                dueTimeUnknown: false,
+                status: TaskStatus.done,
+                source: const Value(EntrySource.manual),
+                estimateMin: const Value(60),
+                actualMin: const Value(90),
+                completedAt: Value(_now.subtract(Duration(days: i + 1))),
+                actualAt: Value(_now.subtract(Duration(days: i + 1))),
+              ),
+            );
+      }
+      await app.db
+          .into(app.db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              title: '발표 준비',
+              kind: TaskKind.personal,
+              dueAt: Value(_at(18)),
+              dueTimeUnknown: false,
+              status: TaskStatus.todo,
+              source: const Value(EntrySource.manual),
+              estimateMin: const Value(120),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('발표 준비'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('말한 2시간 × 평소 1.5배')), findsOneWidget);
+      await scrollTo(tester, inSheet(find.text('2시간으로 두기')));
+      await tester.tap(inSheet(find.text('2시간으로 두기')));
+      await tester.pumpAndSettle();
+      expect((await _task(app, '발표 준비')).estimateExact, isTrue);
+      expect(inSheet(find.text('2시간으로 두기')), findsNothing);
+      expect(inSheet(find.text('말한 2시간 × 평소 1.5배')), findsNothing);
+      expect(find.byType(TaskSheet), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('곱하지 않은 예상이면 [말한 값으로 두기]가 없다', (tester) async {
+      final app = await _open(tester);
+      await tester.tap(find.text('연결 리스트 과제'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.textContaining('으로 두기')), findsNothing);
+      await app.dispose(tester);
+    });
+
+    testWidgets('중요도·난이도 칩을 누르면 고르는 줄을 펼치고, 고르면 저장하고 되돌릴 수 있다', (tester) async {
+      final app = await _open(tester);
+      await tester.tap(find.text('연결 리스트 과제'));
+      await tester.pumpAndSettle();
+      final importance = find.bySemanticsLabel(RegExp(r'^중요도 (낮음|보통|높음)$'));
+      final difficulty = find.bySemanticsLabel(RegExp(r'^난이도 (낮음|보통|높음)$'));
+      expect(importance, findsOneWidget);
+      expect(difficulty, findsOneWidget);
+      expect(find.bySemanticsLabel('중요도 높음 고르기'), findsNothing);
+
+      await scrollTo(tester, importance);
+      await tester.tap(importance);
+      await tester.pumpAndSettle();
+      // 정한 값이 없으면 '자동'이 칠해져 있다.
+      expect(find.bySemanticsLabel('중요도 자동 고르기'), findsOneWidget);
+      await scrollTo(tester, find.bySemanticsLabel('중요도 높음 고르기'));
+      await tester.tap(find.bySemanticsLabel('중요도 높음 고르기'));
+      await tester.pumpAndSettle();
+      expect((await _task(app, '연결 리스트 과제')).importance, TaskLevel.high);
+      expect(find.text('중요도를 높음으로 바꿨어요'), findsOneWidget);
+      expect(find.bySemanticsLabel('중요도 높음 고르기'), findsNothing);
+      expect(find.bySemanticsLabel('중요도 높음'), findsOneWidget);
+      expect(find.byType(TaskSheet), findsOneWidget);
+
+      await scrollTo(tester, difficulty);
+      await tester.tap(difficulty);
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('난이도 높음 고르기'));
+      await tester.tap(find.bySemanticsLabel('난이도 높음 고르기'));
+      await tester.pumpAndSettle();
+      expect((await _task(app, '연결 리스트 과제')).difficulty, TaskLevel.high);
+      expect(find.text('난이도를 높음으로 바꿨어요'), findsOneWidget);
+      await tapText(tester, '되돌리기');
+      expect((await _task(app, '연결 리스트 과제')).difficulty, isNull);
+
+      await scrollTo(tester, importance);
+      await tester.tap(importance);
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('중요도 자동 고르기'));
+      await tester.tap(find.bySemanticsLabel('중요도 자동 고르기'));
+      await tester.pumpAndSettle();
+      expect((await _task(app, '연결 리스트 과제')).importance, isNull);
+      expect(find.text('중요도를 자동으로 돌렸어요'), findsOneWidget);
+      await app.dispose(tester);
+    });
+
+    testWidgets('영상은 중요도 칩만 둔다', (tester) async {
+      final app = await _open(tester);
+      final course = await _course(app.db, '운영체제');
+      await _lmsTask(
+        app.db,
+        '1주차 강의',
+        course: course,
+        courseName: '운영체제',
+        due: _at(18),
+        kind: TaskKind.video,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1주차 강의'));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(RegExp(r'^중요도 (낮음|보통|높음)$')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp(r'^난이도 (낮음|보통|높음)$')), findsNothing);
+      await app.dispose(tester);
+    });
+
     testWidgets('[끝내기]는 걸린 시간을 묻고 끝낸다', (tester) async {
       final app = await _open(tester);
       await tester.tap(find.text('연결 리스트 과제'));
@@ -678,6 +934,11 @@ void main() {
       await tester.tap(find.text('연결 리스트 과제'));
       await tester.pumpAndSettle();
       expect(find.byType(TaskSheet), findsOneWidget);
+      final importance = find.bySemanticsLabel(RegExp(r'^중요도 (낮음|보통|높음)$'));
+      await scrollTo(tester, importance);
+      await tester.tap(importance);
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.bySemanticsLabel('중요도 자동 고르기'));
       await scrollTo(tester, inSheet(find.text('숨기기')));
       await app.dispose(tester);
     });

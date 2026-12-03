@@ -2,7 +2,7 @@
 //
 // 근거 시트의 [옮기기]가 연다(02 홈 블록 손잡이는 끌어 옮기기 PR에서). 보일 것은 `domain/move_sheet.dart`의
 // [moveSheetContent]가 정하고, 이 시트는 후보 하나를 고르게 한 뒤 버튼을 누르면 고른 후보를 돌려주고 닫는다.
-// 저장과 되돌리기 토스트는 부르는 쪽이 한다. 모양은 최종 프로토타입을 따른다: 제목 '어디로 옮길까요?'와 아래 줄,
+// 저장과 되돌리기 토스트는 부르는 쪽이 한다. 모양은 최종 프로토타입을 따른다: 제목('어디로 옮길까요?', 할 일 시트의 [빈 시간에 놓기]면 '어디에 놓을까요?')과 아래 줄,
 // 라디오 카드(때·이유, 처음에는 첫 후보), 후보가 없으면 안내, 주 버튼('{시각}으로 옮기기', 후보가 없으면 '닫기').
 
 import 'package:cnu_ai_assistant/design/motion.dart';
@@ -57,7 +57,7 @@ class _MoveSheetState extends State<MoveSheet> {
         children: [
           Semantics(
             header: true,
-            child: const Text('어디로 옮길까요?', style: AppText.title),
+            child: Text(content.title, style: AppText.title),
           ),
           const SizedBox(height: 2),
           Text(content.sub, style: AppText.small.copyWith(color: colors.muted)),

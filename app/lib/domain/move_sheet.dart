@@ -8,6 +8,7 @@
 import 'dart:math' as math;
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/placement.dart';
@@ -49,10 +50,14 @@ final class MoveChoice {
 /// 옮기기 시트에 보일 것.
 final class MoveSheetContent {
   const MoveSheetContent({
+    this.title = '어디로 옮길까요?',
     required this.sub,
     required this.choices,
     required this.noneText,
   });
+
+  /// 제목('어디로 옮길까요?', 할 일 시트의 [빈 시간에 놓기]면 '어디에 놓을까요?').
+  final String title;
 
   /// 제목 아래 줄('{제목} · {길이} · {마감}').
   final String sub;
@@ -101,6 +106,53 @@ MoveSheetContent moveSheetContent({
         : '마감 전에 옮길 수 있는 빈 시간이 없어요',
   );
 }
+
+/// 할 일 시트 [빈 시간에 놓기]의 시트(노션 명세의 할 일 상세 '배치 버튼'). [minutes]는 놓을 길이([placeLengthMin]),
+/// [options]는 그 길이로 찾은 `suggestSlots`의 결과다. 모양은 옮기기 시트와 같고 제목과 버튼 말만 다르다.
+MoveSheetContent placeSheetContent({
+  required TaskEntry entry,
+  required int minutes,
+  required List<SlotOption> options,
+  String? courseName,
+  required DateTime now,
+  required int dayBoundaryMin,
+}) {
+  final task = entry.task;
+  return MoveSheetContent(
+    title: '어디에 놓을까요?',
+    sub: [
+      task.title,
+      durationText(minutes),
+      dueText(
+        task.dueAt,
+        dueTimeUnknown: task.dueTimeUnknown,
+        now: now,
+        dayBoundaryMin: dayBoundaryMin,
+      ),
+    ].join(' · '),
+    choices: [
+      for (final option in options)
+        MoveChoice(
+          option: option,
+          when:
+              '${dayWord(option.span.start, now: now, dayBoundaryMin: dayBoundaryMin)} '
+              '${_range(option.span)}',
+          why: _why(option, courseName),
+          cta: '${_hhmm(option.span.start)}에 놓기',
+        ),
+    ],
+    noneText: task.dueAt == null
+        ? '놓을 수 있는 빈 시간이 없어요'
+        : '마감 전에 놓을 수 있는 빈 시간이 없어요',
+  );
+}
+
+/// [빈 시간에 놓기]로 놓을 길이(분): 남은 작업 시간이고 블록 하나의 최대 길이([Defaults.maxBlockMin])를 넘지 않는다.
+/// 남은 작업이 없거나 모르면 null이다(버튼을 두지 않음).
+int? placeLengthMin(int? remainingMin) =>
+    remainingMin == null || remainingMin <= 0
+    ? null
+    : math.min(remainingMin, Defaults.maxBlockMin);
 
 /// 옮긴 뒤 토스트('{제목}을 내일 14:00으로 옮겼어요').
 String movedToast(

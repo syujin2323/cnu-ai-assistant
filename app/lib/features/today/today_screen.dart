@@ -1,12 +1,12 @@
-// 02 홈(오늘 탭 `/today`). docs/screens.md '02 홈'.
+// 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 머리(날짜와 '{지금} · 남은 일정 N개 · 할 일 N개', 오른쪽에 01 계획을 여는 [계획]), 다시 로그인 칩,
-// 피드백 카드, 오늘 시간표다. [계획]은 01 계획을 push로 열어 닫으면 이 화면으로 돌아온다(docs/decisions.md
-// 2026-11-19 ''아침 브리핑'을 '계획'으로 부르고 02 홈에서도 연다').
+// 위에서부터 요약 줄('{지금} · 남은 일정 N개 · 할 일 N개'), 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘
+// 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭 셸의 상단 바에 있다(docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
-// 놓기 시트를 연다. 시간 부족·빈 시간 없음 카드와 끌어 옮기기는 그 카드 PR(W8, S3)에서 붙인다.
+// 놓기 시트를 연다. 안 끝난 확정 블록은 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음
+// 카드는 그 카드 PR(W8, S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -19,16 +19,32 @@ import 'package:cnu_ai_assistant/design/widgets/day_timeline.dart';
 import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/home_feedback.dart';
+import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
+import 'package:cnu_ai_assistant/domain/models/home_notice.dart';
+import 'package:cnu_ai_assistant/domain/recommend.dart';
+import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
+import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
+import 'package:cnu_ai_assistant/features/today/home_notice_actions.dart';
+import 'package:cnu_ai_assistant/features/today/home_notice_controller.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_controller.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
+import 'package:cnu_ai_assistant/features/today/urgent_actions.dart';
+import 'package:cnu_ai_assistant/features/today/urgent_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/urgent_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/recommend_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/shortage_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_review_card.dart';
-import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,35 +142,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ),
       children: [
         Rise(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        monthDayText(home.date, today: home.date),
-                        style: AppText.heading,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      homeSummaryText(
-                        now: home.now,
-                        events: home.eventsLeft,
-                        tasks: home.tasksLeft,
-                      ),
-                      style: AppText.small.copyWith(color: colors.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.s12),
-              const _PlanButton(),
-            ],
+          child: Text(
+            homeSummaryText(
+              now: home.now,
+              events: home.eventsLeft,
+              tasks: home.tasksLeft,
+            ),
+            style: AppText.small.copyWith(color: colors.muted),
           ),
         ),
         if (status != null && status.kind == LmsStatusKind.reloginNeeded) ...[
@@ -168,30 +162,27 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ],
         const LmsSystemBandSlot(),
+        if (ref.watch(shortageCardProvider) case final shortage?) ...[
+          const SizedBox(height: AppSpace.s12),
+          ShortageCardView(
+            card: shortage,
+            onOpen: () => openShortageSheet(context, ref, shortage),
+          ),
+        ],
         const SizedBox(height: AppSpace.s12),
         const Rise(delay: Duration(milliseconds: 100), child: WeekReviewCard()),
         const SizedBox(height: AppSpace.s12),
         Rise(
           delay: const Duration(milliseconds: 150),
-          child: FeedbackCard(
-            feedback: homeFeedback(
-              now: home.now,
-              blocks: home.blocks,
-              free: home.free,
-              answer: answer,
+          // 긴급 과업 재배치안은 방금 넣은 할 일에 대한 답을 기다리므로 다른 카드보다 먼저 보인다.
+          child: switch (ref.watch(urgentProvider)) {
+            final UrgentState urgent => UrgentCardView(
+              card: urgent.card,
+              onApply: () => applyUrgent(ref),
+              onCancel: ref.read(urgentProvider.notifier).cancel,
             ),
-            now: home.now,
-            dayBoundaryMin: home.dayBoundaryMin,
-            actions: FeedbackActions(
-              onDid: (block) => answers.answer(block, did: true),
-              onDidNot: (block) => answers.answer(block, did: false),
-              onUndo: answers.undo,
-              onRetry: answers.retry,
-              onSkipRetry: answers.skipRetry,
-              onDismiss: answers.dismiss,
-              onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
-            ),
-          ),
+            null => _topCardView(context, home, answer, answers),
+          },
         ),
         const SizedBox(height: AppSpace.s8),
         Semantics(
@@ -235,11 +226,102 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 onBlockTap: (item) => openBlockSheet(context, ref, item.block),
                 onBlockCheck: answers.toggleBlock,
                 onFreeTap: (gap) => openFreeSlotSheet(context, ref, gap),
+                onBlockDrop: (item, start) =>
+                    dropDraggedBlock(ref, item, day: home.date, start: start),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// 맨 위 카드 자리(알림 카드·조기 완료 추천·피드백 카드 가운데 하나).
+  Widget _topCardView(
+    BuildContext context,
+    TodayHome home,
+    HomeAnswer? answer,
+    HomeAnswerController answers,
+  ) => switch (_topCard(
+    homeTopCard(
+      feedback: homeFeedback(
+        now: home.now,
+        blocks: home.blocks,
+        free: home.free,
+        answer: answer,
+      ),
+      notices: ref.watch(homeNoticesProvider).value ?? const [],
+      tasks: ref.watch(taskEntriesProvider).value ?? const [],
+      now: home.now,
+      dayBoundaryMin: home.dayBoundaryMin,
+    ),
+    ref.watch(recommendProvider),
+  )) {
+    (_, final Recommendation card) => RecommendCardView(
+      card: card,
+      onAccept: () => acceptRecommendation(ref),
+      onDecline: ref.read(recommendProvider.notifier).decline,
+    ),
+    (final NoticeCard card, _) => _noticeCard(context, card),
+    (FeedbackTopCard(:final feedback), _) => FeedbackCard(
+      feedback: feedback,
+      now: home.now,
+      dayBoundaryMin: home.dayBoundaryMin,
+      actions: FeedbackActions(
+        onDid: (block) => answers.answer(block, did: true),
+        onDidNot: (block) => answers.answer(block, did: false),
+        onUndo: answers.undo,
+        onRetry: answers.retry,
+        onSkipRetry: answers.skipRetry,
+        onDismiss: answers.dismiss,
+        onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
+      ),
+    ),
+  };
+
+  /// 맨 위 카드와, 그 자리에 대신 보일 조기 완료 추천. 추천은 '다 끝났어요?' 다음, 제출 확인 앞이다(일정 겹침·마감
+  /// 앞당김·피드백 카드 1–3번·다 끝났어요?가 먼저). 추천을 보이지 않으면 둘째 값이 null이다.
+  (HomeTopCard, Recommendation?) _topCard(
+    HomeTopCard top,
+    Recommendation? recommend,
+  ) {
+    if (recommend == null) return (top, null);
+    final first = switch (top) {
+      NoticeCard(:final notice) => switch (notice.kind) {
+        HomeNoticeKind.submitted ||
+        HomeNoticeKind.lmsGone ||
+        HomeNoticeKind.missedThrice ||
+        HomeNoticeKind.unknown => true,
+        _ => false,
+      },
+      FeedbackTopCard(:final feedback) =>
+        feedback is! FeedbackRecorded &&
+            feedback is! FeedbackRetry &&
+            feedback is! FeedbackAsk,
+    };
+    return (top, first ? recommend : null);
+  }
+
+  /// 02 홈 알림 카드. 버튼과 칩은 `home_notice_actions.dart`가 저장한다.
+  Widget _noticeCard(BuildContext context, NoticeCard card) {
+    final entry = ref
+        .watch(taskEntriesProvider)
+        .value
+        ?.where((entry) => entry.task.id == card.notice.taskId)
+        .firstOrNull;
+    final config = ref.watch(plannerConfigProvider);
+    return NoticeCardView(
+      key: ValueKey('notice-${card.notice.id}'),
+      card: card,
+      partialChoices: entry == null || config == null
+          ? const []
+          : partialGoalChoices(entry, config),
+      estimate: entry == null || config == null
+          ? null
+          : tookEstimate(entry, config),
+      onAction: (action) => runNoticeAction(context, ref, card, action),
+      onMinutes: (kind, minutes) =>
+          answerNoticeMinutes(ref, card, kind, minutes),
     );
   }
 }
@@ -288,33 +370,6 @@ class _TextLink extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 머리 오른쪽의 [계획]. 01 계획을 열어 오늘 할 일을 고르거나 더한다.
-class _PlanButton extends StatelessWidget {
-  const _PlanButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Press(
-      child: TextButton.icon(
-        onPressed: () => context.push(Routes.briefing),
-        style: TextButton.styleFrom(
-          backgroundColor: colors.tint,
-          foregroundColor: colors.accent,
-          minimumSize: const Size(0, AppSize.minTouch),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-          shape: const StadiumBorder(),
-        ),
-        icon: AppIcon(AppIconName.checkSquare, size: 18, color: colors.accent),
-        label: Text(
-          '계획',
-          style: AppText.small.copyWith(fontWeight: AppText.semibold),
         ),
       ),
     );

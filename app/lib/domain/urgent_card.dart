@@ -1,6 +1,6 @@
 // 긴급 과업 재배치안 카드의 문구. docs/screens.md '02 홈'·'06 AI 비서'·'직접 추가 폼', `domain/planner/urgent_replan.dart`.
 //
-// 화면은 아직 없다(06 AI 비서는 그 PR이 붙임). 문구는 디자인 전 임시 문구다.
+// 02 홈이 `features/today/widgets/urgent_card.dart`로 그린다. 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/urgent_replan.dart';
