@@ -4,6 +4,7 @@
 // `domain/block_sheet.dart`·`domain/move_sheet.dart`가 정하고, 동작은 `PlanBlockRepository`가 한 트랜잭션에서
 // 하며 되돌리기를 남긴다(10초 되돌리기 토스트). 근거 시트의 [옮기기]는 옮기기 시트를 연다. 후보는 시트를 열 때
 // 오늘부터 배치 지평의 일정으로 계산하고(`suggestSlots`), 고르면 그 자리의 직접 정한 확정 블록으로 옮긴다.
+// 02 홈 시간표에서 끌어 놓은 블록은 [dropDraggedBlock]이 판정하고 옮긴다(`domain/drag_move.dart`).
 // 토스트 문구는 디자인 전 임시 문구다.
 
 import 'dart:async';
@@ -17,9 +18,14 @@ import 'package:cnu_ai_assistant/design/widgets/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/block_sheet.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/drag_move.dart';
+import 'package:cnu_ai_assistant/domain/free_slots.dart';
+import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
+import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/move_sheet.dart';
+import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/suggest_slots.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
@@ -181,6 +187,160 @@ Future<void> openMoveSheet(
       _changed(toast);
     case Err(:final error):
       appLog('move_failed', area: 'today', data: errorLogData(error));
+      _failed(toast);
+  }
+}
+
+/// 02 홈에서 끌어 놓은 블록 [item]을 [start](5분 단위로 맞춤)부터 같은 길이로 옮긴다. 놓을 수 없으면 이유를
+/// 토스트로 보이고 옮기지 않는다(블록은 제자리로 돌아감). 옮기면 직접 정한 확정 블록이 되고 10초 되돌리기
+/// 토스트를 띄운다. [day]는 그 시간표의 논리적 하루다. 그날의 일정·규칙을 아직 읽지 못했으면 아무것도 하지
+/// 않는다. docs/screens.md '02 홈'.
+Future<void> dropDraggedBlock(
+  WidgetRef ref,
+  BlockItem item, {
+  required DateTime day,
+  required DateTime start,
+}) async {
+  final block = item.block;
+  final toast = ref.read(toastControllerProvider.notifier);
+  final schedule = ref.read(dayScheduleProvider(day)).value;
+  final config = ref.read(plannerConfigProvider);
+  if (!canDragBlock(block) || schedule == null || config == null) return;
+  final boundary = _boundary(ref);
+  final now = ref.read(clockProvider).now();
+  final snapped = snapDragStart(start);
+  if (snapped == block.startAt) return;
+  final target = TimeSpan(
+    snapped,
+    snapped.add(block.endAt.difference(block.startAt)),
+  );
+  final rejection = checkDragMove(
+    target: target,
+    now: now,
+    dueAt: item.entry?.task.dueAt,
+    availability: dayAvailability(
+      day,
+      schedule: withoutBlock(schedule, block.id),
+      config: config,
+      dayBoundaryMin: boundary,
+    ),
+  );
+  if (rejection != null) {
+    toast.show(dragMoveRejectionText(rejection));
+    return;
+  }
+  switch (await ref
+      .read(planBlockRepositoryProvider)
+      .move(block.id, start: target.start, end: target.end, now: now)) {
+    case Ok(value: _?):
+      toast.show(
+        movedToast(
+          item.entry?.task.title ?? '할 일',
+          target.start,
+          now: now,
+          dayBoundaryMin: boundary,
+        ),
+        undoable: true,
+      );
+    case Ok(value: null):
+      _changed(toast);
+    case Err(:final error):
+      appLog('drag_move_failed', area: 'today', data: errorLogData(error));
+      _failed(toast);
+  }
+}
+
+/// 할 일 시트의 [빈 시간에 놓기](노션 명세 할 일 상세의 '배치 버튼'): [entry]를 놓을 자리를 옮기기 시트 모양으로
+/// 고르게 하고, 고르면 그 자리에 직접 정한 확정 블록으로 놓는다(02 홈·09 일간 타임라인에 바로 보임, 되돌리기 토스트).
+/// 길이는 남은 작업 시간이고 2시간을 넘지 않는다([placeLengthMin]). 후보는 옮기기 시트와 같이 `suggestSlots`로
+/// 찾는다. 남은 작업이 없거나 규칙을 읽지 못했으면 열지 않고, 일정을 읽지 못하면 열지 않고 알린다.
+Future<void> openPlaceSheet(
+  BuildContext context,
+  WidgetRef ref,
+  TaskEntry entry,
+) async {
+  final config = ref.read(plannerConfigProvider);
+  if (config == null) return;
+  final minutes = placeLengthMin(remainingWorkMin(entry, config));
+  if (minutes == null) return;
+  final clock = ref.read(clockProvider);
+  final boundary = _boundary(ref);
+  final toast = ref.read(toastControllerProvider.notifier);
+  final motion = ref.read(motionLevelProvider);
+
+  final now = clock.now();
+  final today = logicalDate(now, dayBoundaryMin: boundary);
+  final last = DateTime(
+    today.year,
+    today.month,
+    today.day + Defaults.planHorizonDays - 1,
+  );
+  final schedule = await ref
+      .read(scheduleRepositoryProvider)
+      .read(
+        start: logicalDayStart(today, dayBoundaryMin: boundary),
+        end: logicalDayEnd(last, dayBoundaryMin: boundary),
+      );
+  final List<SlotOption> options;
+  switch (schedule) {
+    case Ok(:final value):
+      // `suggestSlots`는 블록의 길이로 찾고 그 블록이 있던 자리를 뺀다. 아직 블록이 없으므로 길이만 맞춘 블록을
+      // 지평 밖(지난 시각)에 두어 넘긴다.
+      final origin = DateTime(2000);
+      options = suggestSlots(
+        now: now,
+        block: PlanBlock(
+          id: -1,
+          taskId: entry.task.id,
+          startAt: origin,
+          endAt: origin.add(Duration(minutes: minutes)),
+          status: PlanBlockStatus.suggested,
+          source: BlockSource.manual,
+        ),
+        entry: entry,
+        schedule: value,
+        config: config,
+        dayBoundaryMin: boundary,
+      );
+    case Err(:final error):
+      appLog('place_read_failed', area: 'tasks', data: errorLogData(error));
+      toast.show('놓을 자리를 찾지 못했어요. 다시 해 주세요');
+      return;
+  }
+  if (!context.mounted) return;
+  final choice = await showMoveSheet(
+    context,
+    motion,
+    placeSheetContent(
+      entry: entry,
+      minutes: minutes,
+      options: options,
+      courseName: _courseName(entry),
+      now: now,
+      dayBoundaryMin: boundary,
+    ),
+  );
+  if (choice == null) return;
+
+  final at = clock.now();
+  final span = choice.option.span;
+  switch (await ref
+      .read(planBlockRepositoryProvider)
+      .place(
+        taskId: entry.task.id,
+        start: span.start,
+        end: span.end,
+        now: at,
+      )) {
+    case Ok(value: _?):
+      toast.show(
+        placedToast(entry.task.title, span, now: at, dayBoundaryMin: boundary),
+        undoable: true,
+      );
+    case Ok(value: null):
+      _changed(toast);
+    case Err(:final error):
+      appLog('place_failed', area: 'tasks', data: errorLogData(error));
       _failed(toast);
   }
 }

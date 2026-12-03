@@ -30,6 +30,8 @@ import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_sheet.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/took_sheet.dart';
+import 'package:cnu_ai_assistant/domain/move_sheet.dart';
+import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -129,16 +131,20 @@ Future<void> openTaskSheet(
             ref.watch(settingsProvider).value?.dayBoundaryMin ??
             Defaults.dayBoundaryMin;
         final today = logicalDate(now, dayBoundaryMin: boundary);
+        final config = PlannerConfig.from(
+          ref.watch(rulesProvider).value ?? const [],
+        );
         return TaskSheet(
           kind: entry.task.kind,
+          canPlace:
+              entry.isRemaining &&
+              placeLengthMin(remainingWorkMin(entry, config)) != null,
           content: taskSheetContent(
             entry,
             blocks:
                 ref.watch(taskListScheduleProvider(today)).value?.planBlocks ??
                 const [],
-            config: PlannerConfig.from(
-              ref.watch(rulesProvider).value ?? const [],
-            ),
+            config: config,
             now: now,
             dayBoundaryMin: boundary,
           ),
@@ -153,6 +159,37 @@ Future<void> openTaskSheet(
               toast.show(AppStrings.saveFailed);
             }
           }()),
+          onKeepSaid: () => unawaited(() async {
+            if (await tasks.setEstimateExact(taskId, true, now: clock.now())
+                case Err(:final error)) {
+              appLog(
+                'task_estimate_exact_failed',
+                area: 'tasks',
+                data: errorLogData(error),
+              );
+              toast.show(AppStrings.saveFailed);
+            }
+          }()),
+          onLevel: (axis, level) => unawaited(() async {
+            switch (await tasks.setLevel(
+              taskId,
+              axis,
+              level,
+              now: clock.now(),
+            )) {
+              case Ok(value: true):
+                toast.show(taskLevelToast(axis, level), undoable: true);
+              case Ok():
+                break;
+              case Err(:final error):
+                appLog(
+                  'task_level_failed',
+                  area: 'tasks',
+                  data: errorLogData(error),
+                );
+                toast.show(AppStrings.saveFailed);
+            }
+          }()),
         );
       },
     ),
@@ -163,6 +200,8 @@ Future<void> openTaskSheet(
   switch (action) {
     case TaskSheetOpenBlock(:final block):
       await openBlockSheet(context, ref, block);
+    case TaskSheetPlace():
+      await openPlaceSheet(context, ref, entry);
     case TaskSheetComplete():
       final completedAt = clock.now();
       switch (await tasks.complete(taskId, now: completedAt)) {

@@ -339,6 +339,21 @@ Finder assistantButton() => find.descendant(
   matching: find.bySemanticsLabel(AppStrings.askAssistant),
 );
 
+/// 상단 바의 설정 버튼(10 나를 엶). docs/screens.md '상단 바'.
+Finder settingsButton() => find.byTooltip(AppStrings.openSettings);
+
+/// 상단 바의 브리핑 버튼(01 계획을 엶).
+Finder briefingButton() => find.byTooltip(AppStrings.openBriefing);
+
+/// 상단 바의 설정 버튼으로 10 나를 연다. 상단 바가 없는 화면(09 일간 등)이면 먼저 데일리 탭의 첫 화면으로 간다.
+Future<void> openMe(WidgetTester tester) async {
+  if (settingsButton().evaluate().isEmpty) {
+    await tapTab(tester, AppStrings.tabToday);
+  }
+  await tester.tap(settingsButton());
+  await tester.pumpAndSettle();
+}
+
 /// 하단 탭 [label]을 누른다.
 Future<void> tapTab(WidgetTester tester, String label) async {
   await tester.tap(tabButton(label));
