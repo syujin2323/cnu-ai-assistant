@@ -176,20 +176,28 @@ class TaskRepository {
     );
   }
 
-  /// 끝낸 할 일을 다시 남은 일로 돌린다(동그라미를 다시 누름). 지운 블록은 되살리지 않고 다음 재계산이
-  /// 다시 놓는다. 할 일이 없거나 끝낸 일이 아니면 false다.
+  /// 끝낸 할 일을 다시 남은 일로 돌린다(동그라미를 다시 누름). 끝낼 때 적은 걸린 시간 기록(`actualMin`·
+  /// `actualAt`)도 지운다(다시 끝내면 다시 묻는다. 남은 일의 기록이 보정 계수·과목별 기록에 들지 않게). 지운 블록은
+  /// 되살리지 않고 다음 재계산이 다시 놓는다. 할 일이 없거나 끝낸 일이 아니면 false다.
   Future<Result<bool>> reopen(int id, {required DateTime now}) => guardStorage(
     'tasks.reopen',
     () => _db.transaction(() async {
       final task = await _byId(id);
       if (task == null || task.status != TaskStatus.done) return false;
       final undo = UndoRecorder(_db);
-      await undo.beforeColumns(_table, id, const {'status', 'completed_at'});
+      await undo.beforeColumns(_table, id, const {
+        'status',
+        'completed_at',
+        'actual_min',
+        'actual_at',
+      });
       await _write(
         id,
         const TasksCompanion(
           status: Value(TaskStatus.todo),
           completedAt: Value(null),
+          actualMin: Value(null),
+          actualAt: Value(null),
         ),
       );
       await undo.write(table: _table, action: UndoAction.update, now: now);

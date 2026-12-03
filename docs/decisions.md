@@ -1453,3 +1453,13 @@
 - 이유: 새 프로토타입에서는 화면 흐름과 기능만 가져오고 디자인은 지금 앱의 것을 그대로 쓴다(관리자 결정). 지금 블록에는 손잡이가 없다. 판정을 배치 엔진의 빈 시간으로 하면 놓은 블록이 재계산과 다른 화면의 빈 시간과 어긋나지 않는다.
 - 다른 후보: 블록 오른쪽에 손잡이 아이콘을 더해 누르자마자 들기(이전 screens.md), 09 일간에도 함께 넣기.
 - 영향: screens.md '02 홈', architecture.md '화면과 기능 폴더', `app/lib/domain/drag_move.dart`, `app/lib/design/widgets/day_timeline.dart`(`onBlockDrop`), `app/lib/features/today/block_actions.dart`(`dropDraggedBlock`), `app/lib/features/today/today_screen.dart`.
+
+## 2026-12-03 03 할 일은 남은 할 일 아래에 완료 묶음을 둔다 (screens.md '03 할 일'의 '남은 것만 보입니다'를 바꿈)
+
+- 결정:
+  - 03 할 일은 남은 할 일 아래에 '완료 N개' 묶음을 두고, 끝낸 일과 LMS가 제출·출석 인정을 알려 준 일을 보인다. 숨긴 일과 LMS에서 사라진 일은 지금처럼 보이지 않는다.
+  - 주간 할 일 탭은 이번 주(월–일, 논리적 하루)에 끝낸 일, 전체 할 일 탭은 끝낸 일 전부를 둔다. 끝낸 시각이 없는 LMS 완료는 마감 날짜로 이번 주인지 본다. 늦게 끝낸 것부터 둔다.
+  - 묶음은 접힌 채로 시작하고 머리를 눌러 편다. 탭 숫자·요약 줄·빈 화면에는 세지 않는다.
+  - 끝낸 줄의 동그라미를 다시 누르면 남은 일로 돌린다(되돌리기). 이때 끝낼 때 적은 걸린 시간 기록도 지우고, 다시 끝내면 다시 묻는다. 02 홈 할 일 체크에서 풀 때도 같다. LMS가 끝냈다고 알려 준 일은 돌릴 수 없다.
+- 이유: UI 명세서(2. UI 컴포넌트 구성 및 기능 명세)가 할 일을 남은 할 일과 그 아래 완료로 나눈다. 체크하면 줄이 사라지기만 해서 끝낸 일을 확인하거나 잘못 체크한 일을 되돌리기 토스트가 사라진 뒤에는 고칠 곳이 없었다. 끝낸 일 전부를 펼쳐 두면 학기가 지날수록 목록이 길어져 탭마다 범위를 나누고 접어 둔다. 다시 남은 일이 된 할 일의 걸린 시간이 보정 계수·과목별 기록에 남으면 끝내지 않은 일이 예상 시간을 바꾸므로 함께 지운다.
+- 영향: screens.md '03 할 일', `app/lib/domain/task_list.dart`(`TaskListContent.done`), `domain/task_week.dart`(`isDoneInWeek`), `features/tasks/task_list_screen.dart`, `TaskRepository.reopen`.

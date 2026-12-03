@@ -8,6 +8,8 @@
 //   영상이 아니면 '얼마나 걸렸어요?' 시트를 거쳐 되돌리기 토스트를 띄운다([afterTaskCompleted]). 탭·정렬을 바꾸거나
 //   화면이 사라지면 기다리던 저장을 바로 한다.
 // - 줄을 누르면 작은 할 일 시트를 연다([openTaskSheet], docs/screens.md '할 일 시트').
+// - 남은 할 일 아래 '완료 N' 묶음은 접힌 채로 시작하고 머리를 누르면 편다. 끝낸 줄의 동그라미를 다시 누르면 남은
+//   일로 돌리고 되돌리기 토스트를 띄운다(LMS가 끝냈다고 알려 준 일은 돌릴 수 없음).
 // - LMS 상태 줄을 누르면 LMS 정보 시트, 다시 로그인이 필요하면 칩이 다시 로그인 화면을 연다.
 // 처음 열 탭은 `/tasks?tab=all`처럼 받는다(`Routes.tasksTab`). 01 계획의 '할 일 전체 보기'가 [TaskListTab.all]로
 // 연다. 화면에서 탭을 바꾸면 주소의 탭도 바꿔, 같은 탭으로 다시 열어도 그 탭이 열리게 한다. 문구는 디자인 전 임시
@@ -104,6 +106,9 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   /// 끝내서 접은 할 일. 저장한 뒤 목록에서 빠지면 지운다.
   final Set<int> _gone = {};
 
+  /// '완료' 묶음을 폈는지.
+  bool _doneOpen = false;
+
   @override
   void didUpdateWidget(covariant TaskListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -193,6 +198,23 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
           data: errorLogData(error),
         );
         setState(() => _gone.remove(id));
+        toast.show(AppStrings.saveFailed);
+    }
+  }
+
+  /// 끝낸 줄의 동그라미를 다시 눌렀을 때. 남은 일로 돌린다.
+  Future<void> _reopen(TaskDoneRow row) async {
+    final toast = ref.read(toastControllerProvider.notifier);
+    final result = await ref
+        .read(taskRepositoryProvider)
+        .reopen(row.taskId, now: ref.read(clockProvider).now());
+    switch (result) {
+      case Ok(value: true):
+        toast.show('${row.title} · 남은 일로 돌렸어요', undoable: true);
+      case Ok():
+        break;
+      case Err(:final error):
+        appLog('task_reopen_failed', area: 'tasks', data: errorLogData(error));
         toast.show(AppStrings.saveFailed);
     }
   }
@@ -323,6 +345,26 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                     onPersonal: () => _setLmsOnly(false),
                   ),
                 ),
+              if (value.done.isNotEmpty) ...[
+                _DoneHead(
+                  count: value.done.length,
+                  open: _doneOpen,
+                  onTap: () => setState(() => _doneOpen = !_doneOpen),
+                ),
+                for (final row in value.done)
+                  _Fold(
+                    key: ValueKey('done-${row.taskId}'),
+                    folded: !_doneOpen,
+                    child: _DoneRowTile(
+                      row: row,
+                      onReopen: row.canReopen
+                          ? () => unawaited(_reopen(row))
+                          : null,
+                      onOpen: () =>
+                          unawaited(openTaskSheet(context, ref, row.taskId)),
+                    ),
+                  ),
+              ],
             ],
           ],
         ),
@@ -1006,7 +1048,7 @@ class _TaskRowTile extends StatelessWidget {
                     checked: checked,
                     label:
                         '${row.title} ${withJosa(taskDoneWord(task), Josa.euroRo)} 표시',
-                    onTap: onCheck,
+                    onTap: checked ? null : onCheck,
                   ),
                 ),
                 Expanded(
@@ -1197,7 +1239,9 @@ class _DoneCheck extends StatelessWidget {
 
   final bool checked;
   final String label;
-  final VoidCallback onTap;
+
+  /// 눌렀을 때. 남은 할 일은 체크하는 동안([checked]) 누를 수 없고, '완료' 묶음은 돌릴 수 있을 때만 준다.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1234,15 +1278,176 @@ class _DoneCheck extends StatelessWidget {
       checked: checked,
       label: label,
       excludeSemantics: true,
-      onTap: checked ? null : onTap,
+      onTap: onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: checked ? null : onTap,
+        onTap: onTap,
         child: SizedBox.square(
           dimension: AppSize.minTouch,
           child: Center(child: circle),
         ),
       ),
+    );
+  }
+}
+
+/// '완료 N' 묶음 머리. 누르면 묶음을 펴거나 접는다.
+class _DoneHead extends StatelessWidget {
+  const _DoneHead({
+    required this.count,
+    required this.open,
+    required this.onTap,
+  });
+
+  final int count;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Semantics(
+      header: true,
+      button: true,
+      expanded: open,
+      label: '완료 $count개',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.minTouch),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              AppSpace.s20,
+              AppSpace.screen,
+              2,
+            ),
+            child: Row(
+              children: [
+                Text(
+                  '완료',
+                  style: AppText.small.copyWith(
+                    fontWeight: AppText.semibold,
+                    color: colors.ink2,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count개',
+                  style: AppText.caption.copyWith(color: colors.muted),
+                ),
+                const Spacer(),
+                AnimatedRotation(
+                  turns: open ? 0 : 0.5,
+                  duration: MotionScope.of(context)
+                      .duration(AppMotion.standard),
+                  curve: AppEase.standard,
+                  child: AppIcon(
+                    AppIconName.chevronUp,
+                    size: 16,
+                    color: colors.icon,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// '완료' 묶음의 줄: 칠한 동그라미, 머리, 줄 그은 제목, 상태('완료', 'LMS 제출 확인'). 줄을 누르면 작은 할 일 시트를
+/// 연다.
+class _DoneRowTile extends StatelessWidget {
+  const _DoneRowTile({
+    required this.row,
+    required this.onReopen,
+    required this.onOpen,
+  });
+
+  final TaskDoneRow row;
+
+  /// 동그라미를 다시 눌렀을 때(남은 일로 돌림). null이면 LMS가 끝냈다고 알려 준 일이라 누를 수 없다.
+  final VoidCallback? onReopen;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final task = row.entry.task;
+    return Stack(
+      children: [
+        InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 12, AppSpace.screen, 13),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 9),
+                  child: _DoneCheck(
+                    checked: true,
+                    label: '${row.title} 남은 일로 돌리기',
+                    onTap: onReopen,
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          AppIcon(
+                            taskKindIcon(task.kind),
+                            size: 14,
+                            color: colors.faint,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              row.kicker,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.caption.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        row.title,
+                        style: AppText.bodyLarge.copyWith(
+                          fontWeight: AppText.semibold,
+                          color: colors.muted,
+                          decoration: TextDecoration.lineThrough,
+                          decorationColor: colors.faint,
+                          decorationThickness: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        row.state,
+                        style: AppText.small.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 40,
+          right: 0,
+          bottom: 0,
+          child: SizedBox(height: 1, child: ColoredBox(color: colors.edge)),
+        ),
+      ],
     );
   }
 }
