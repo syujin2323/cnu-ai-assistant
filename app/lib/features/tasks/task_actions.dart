@@ -31,6 +31,7 @@ import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_sheet.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/took_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,8 +166,10 @@ Future<void> openTaskSheet(
       await openBlockSheet(context, ref, block);
     case TaskSheetComplete():
       final completedAt = clock.now();
+      final blockEnd = runningBlockEnd(ref, taskId);
       switch (await tasks.complete(taskId, now: completedAt)) {
         case Ok(value: true):
+          unawaited(offerRecommendation(ref, taskId, blockEnd));
           if (context.mounted) {
             await afterTaskCompleted(
               context,

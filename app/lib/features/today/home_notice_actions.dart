@@ -9,6 +9,8 @@
 //   [부분 목표]는 고른 만큼만 놓는다(`setPartialGoal`). 모두 10초 되돌리기다(카드는 닫힌 채로 둔다).
 // 토스트 문구는 디자인 전 임시 문구다.
 
+import 'dart:async';
+
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
@@ -27,6 +29,7 @@ import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -153,11 +156,13 @@ Future<void> _done(
   final entry = _entry(ref, notice.taskId);
   if (entry == null) return _resolve(ref, notice);
   final completedAt = ref.read(clockProvider).now();
+  final blockEnd = runningBlockEnd(ref, notice.taskId);
   switch (await ref
       .read(taskRepositoryProvider)
       .complete(notice.taskId, now: completedAt)) {
     case Ok(value: true):
       await _resolve(ref, notice);
+      unawaited(offerRecommendation(ref, notice.taskId, blockEnd));
       if (context.mounted) {
         await afterTaskCompleted(context, ref, entry, completedAt: completedAt);
       }

@@ -46,6 +46,7 @@ import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -171,11 +172,13 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     }
     if (mounted) setState(() => _gone.add(id));
     final completedAt = pending.clock.now();
+    final blockEnd = mounted ? runningBlockEnd(ref, id) : null;
     final result = await pending.repository.complete(id, now: completedAt);
     if (!mounted) return;
     final toast = ref.read(toastControllerProvider.notifier);
     switch (result) {
       case Ok(value: true):
+        unawaited(offerRecommendation(ref, id, blockEnd));
         // 영상은 토스트만, 그 밖에는 '얼마나 걸렸어요?'를 거쳐 토스트를 띄운다.
         await afterTaskCompleted(
           context,
