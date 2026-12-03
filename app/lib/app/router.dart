@@ -638,11 +638,15 @@ class _TabShell extends ConsumerWidget {
               onSettings: () => shell.goBranch(_tabs.length),
             ),
           ),
+          // Scaffold 안쪽 context로 읽어야 extendBody가 더한 아래 탭 바 높이(padding.bottom)가 남는다. 바깥
+          // context를 쓰면 그 값이 사라져 목록 맨 아래 줄이 탭 바 밑에 가린다.
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: shell,
+            child: Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: shell,
+              ),
             ),
           ),
         ],
