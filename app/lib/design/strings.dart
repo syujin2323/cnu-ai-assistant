@@ -20,14 +20,24 @@ abstract final class AppStrings {
   /// 데모 모드에서 LMS 버튼(다시 로그인, LMS 정보 시트 등)을 눌렀을 때의 안내(docs/architecture.md '데모 모드').
   static const String demoNoLms = '데모에서는 LMS에 연결하지 않아요';
 
-  // 하단 탭(오늘 · 캘린더 · 할 일 · 나 순서). docs/screens.md '하단 탭과 AI 비서 버튼'.
-  static const String tabToday = '오늘';
-  static const String tabCalendar = '캘린더';
+  // 하단 탭(데일리 · 할 일 · 캘린더 순서). docs/screens.md '하단 탭과 AI 비서 버튼'.
+  static const String tabToday = '데일리';
   static const String tabTasks = '할 일';
-  static const String tabMe = '나';
+  static const String tabCalendar = '캘린더';
 
   /// 하단 탭 옆 둥근 버튼의 이름(접근성 이름과 툴팁). 누르면 06 AI 비서를 연다.
   static const String askAssistant = 'AI 비서에게 말하기';
+
+  // 상단 바 버튼의 이름(접근성 이름과 툴팁). docs/screens.md '상단 바'.
+
+  /// '오늘의 브리핑' 시트를 연다.
+  static const String openBriefing = '브리핑';
+
+  /// 검색 화면을 연다.
+  static const String openSearch = '검색';
+
+  /// 10 나를 연다.
+  static const String openSettings = '설정';
 
   /// 아직 내용이 없는 화면의 안내.
   static const String inProgress = '이 화면은 아직 만들고 있어요';

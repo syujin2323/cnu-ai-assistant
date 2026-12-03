@@ -56,7 +56,7 @@ Future<(TestApp, _FakeFeedbackClient)> _openFeedback(
       feedbackPlatformProvider.overrideWithValue(FeedbackPlatform.ios),
     ],
   );
-  await tapTab(tester, '나');
+  await openMe(tester);
   final row = find.text('의견 보내기');
   if (!open || start == TestStart.demo) return (app, client);
   await scrollTo(tester, row);
