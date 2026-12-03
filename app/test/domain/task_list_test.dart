@@ -732,6 +732,30 @@ void main() {
     });
   });
 
+  test('주간 할 일 탭은 남은 할 일과 이번 주에 끝낸 일로 진행 문구를 만든다(M-1 셋째 문장)', () {
+    // 남은 둘(이번 주 마감), 이번 주 마감이라 이번 주에 끝낸 것으로 보는 LMS 제출 하나와 끝낸 개인 하나.
+    final entries = [
+      personal(1, due: at(11, 18)),
+      lms(2, due: at(11, 19)),
+      lms(3, due: at(11, 17), submitted: true),
+      personal(4, due: at(11, 20), status: TaskStatus.done),
+    ];
+    final weekly = content(entries, weekly: true);
+    expect((weekly.weeklyCount, weekly.done.length), (2, 2));
+    expect(weekly.weekProgress, '이번 주 할 일 4개 가운데 2개를 끝냈어요.');
+    // 'LMS만'이면 LMS 할 일로만 센다.
+    expect(
+      content(entries, weekly: true, lmsOnly: true).weekProgress,
+      '이번 주 할 일 2개 가운데 1개를 끝냈어요.',
+    );
+    // 전체 할 일 탭과 끝낸 것이 없을 때는 없다.
+    expect(content(entries).weekProgress, isNull);
+    expect(
+      content(entries.take(2).toList(), weekly: true).weekProgress,
+      isNull,
+    );
+  });
+
   group('주간 리스트(docs/decisions.md 2026-12-03)', () {
     WeekEntry entryOf(int id, {bool required = false}) => WeekEntry(
       taskId: id,

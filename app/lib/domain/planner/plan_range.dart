@@ -86,6 +86,40 @@ final class Shortage {
   String toString() => 'Shortage($taskId, $missingMin, $dueAt)';
 }
 
+/// 하루의 배치량과 한도(기획 답변 W-5·M-5). [PlanResult.days].
+final class DayLoad {
+  const DayLoad({
+    required this.date,
+    required this.plannedMin,
+    required this.limitMin,
+  });
+
+  /// 논리적 하루의 날짜.
+  final DateTime date;
+
+  /// 그날 놓인 시간(분): 그날 시작하는 확정·완료 블록과 새 제안 블록의 합.
+  final int plannedMin;
+
+  /// 그날 한도(분): 보통 할 일의 하루 한도(빈 시간의 80%)와 하루 최대 공부량(`daily_cap`) 가운데 작은 것.
+  final int limitMin;
+
+  /// 과부하(그날 놓인 시간이 그날 한도를 넘음, M-5).
+  bool get overloaded => plannedMin > limitMin;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DayLoad &&
+      other.date == date &&
+      other.plannedMin == plannedMin &&
+      other.limitMin == limitMin;
+
+  @override
+  int get hashCode => Object.hash(date, plannedMin, limitMin);
+
+  @override
+  String toString() => 'DayLoad($date, $plannedMin/$limitMin)';
+}
+
 /// [planRange]의 결과. 목록은 바꿀 수 없다.
 final class PlanResult {
   PlanResult({
@@ -93,9 +127,11 @@ final class PlanResult {
     required List<Shortage> shortages,
     required List<int> ranked,
     this.week,
+    List<DayLoad> days = const [],
   }) : blocks = List.unmodifiable(blocks),
        shortages = List.unmodifiable(shortages),
-       ranked = List.unmodifiable(ranked);
+       ranked = List.unmodifiable(ranked),
+       days = List.unmodifiable(days);
 
   static final empty = PlanResult(blocks: [], shortages: [], ranked: []);
 
@@ -110,6 +146,17 @@ final class PlanResult {
 
   /// 놓을 시간이 있는 할 일의 id를 급한 순서(근거의 `rank` 순서)로. 01 계획의 '급한 순'에 쓴다.
   final List<int> ranked;
+
+  /// 오늘부터 배치 지평 끝까지 날마다의 배치량과 한도(날짜 순서). 미루면 과부하(기획 답변 M-6)와 추천 카드의 과부하
+  /// 해소 이점(Y-6)이 쓴다. 보통 할 일은 하루 한도를 넘겨 놓지 않으므로, 과부하인 날은 확정·완료 블록이나 긴급 완화
+  /// 대상이 한도를 넘긴 날이다.
+  final List<DayLoad> days;
+
+  /// 과부하인 날(논리적 하루의 날짜).
+  Set<DateTime> get overloadedDays => {
+    for (final day in days)
+      if (day.overloaded) day.date,
+  };
 }
 
 /// [entry]의 남은 작업 시간(분, 아직 끝나지 않은 확정 블록은 빼지 않음). 자동으로 놓지 않는 할 일(예상 시간을
@@ -226,6 +273,14 @@ PlanResult planRange({
     ],
     ranked: [for (final job in week.order) job.taskId],
     week: week.plan,
+    days: [
+      for (final day in planDays)
+        DayLoad(
+          date: day.date,
+          plannedMin: day.load,
+          limitMin: day.dayCapacity,
+        ),
+    ],
   );
 }
 

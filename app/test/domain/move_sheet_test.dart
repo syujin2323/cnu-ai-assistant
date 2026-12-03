@@ -84,6 +84,7 @@ MoveSheetContent move(
   List<SlotOption> options, {
   TaskEntry? entry,
   String? courseName = '자료구조',
+  List<String?> overloads = const [],
 }) => moveSheetContent(
   block: block(),
   entry: entry ?? task(1),
@@ -91,6 +92,7 @@ MoveSheetContent move(
   courseName: courseName,
   now: now,
   dayBoundaryMin: boundary,
+  overloads: overloads,
 );
 
 FreeSlotContent? content(
@@ -176,6 +178,28 @@ void main() {
         '셸 만들기를 오늘 18:15로 옮겼어요',
       );
     });
+  });
+
+  test('후보마다 미루면 과부하 문구를 같은 순서로 담고, 없으면 null이다(M-6)', () {
+    final options = [
+      option(at(16, 16), 90),
+      option(at(17, 9, 15), 90),
+      option(at(18, 9), 90),
+    ];
+    expect(
+      [for (final c in move(options).choices) c.overload],
+      [null, null, null],
+    );
+    expect(
+      [
+        for (final c in move(
+          options,
+          overloads: const [null, '옮기면 내일 계획이 4시간 30분이 돼요.'],
+        ).choices)
+          c.overload,
+      ],
+      [null, '옮기면 내일 계획이 4시간 30분이 돼요.', null],
+    );
   });
 
   group('빈 시간에 놓기 시트', () {

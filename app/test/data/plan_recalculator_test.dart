@@ -13,8 +13,11 @@ import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
+import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
+import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,8 +152,68 @@ void main() {
       before.entries.map((e) => e.taskId),
     );
     expect(preview.after.entries.map((e) => e.taskId), contains(taskId));
+    // 빼기 확인 카드의 미루면 과부하(M-6)에 쓰는 날마다 배치량도 함께 낸다.
+    expect(preview.beforeDays, isNotEmpty);
+    expect(
+      preview.afterDays.map((d) => d.date),
+      preview.beforeDays.map((d) => d.date),
+    );
     // 저장하지 않는다.
     expect(await pins(), pinsBefore);
+  });
+
+  test('블록 옮기기를 저장하지 않고 미리 계산해 날마다 배치량을 돌려준다(M-6)', () async {
+    final (db, recalculator, _) = await open();
+    _ok(await recalculator.recalculate());
+    final block =
+        await (db.select(db.planBlocks)
+              ..where((b) => b.status.equalsValue(PlanBlockStatus.confirmed))
+              ..where((b) => b.startAt.equalsValue(DateTime(2026, 11, 13, 13))))
+            .getSingle();
+    // 월요일(11-16)에 하루 최대 공부량(데모 규칙 4시간)만큼 확정 블록을 둔다.
+    await db
+        .into(db.planBlocks)
+        .insert(
+          PlanBlocksCompanion.insert(
+            taskId: block.taskId,
+            startAt: DateTime(2026, 11, 16, 19),
+            endAt: DateTime(2026, 11, 16, 23),
+            status: PlanBlockStatus.confirmed,
+            source: BlockSource.manual,
+          ),
+        );
+    _ok(await recalculator.recalculate());
+    Future<List<(int, PlanBlockStatus, DateTime, DateTime)>> rows() async => [
+      for (final b in await db.select(db.planBlocks).get())
+        (b.id, b.status, b.startAt, b.endAt),
+    ];
+    final rowsBefore = await rows();
+
+    final preview = _ok(
+      await recalculator.previewMoves(block.id, [
+        TimeSpan(block.startAt, block.endAt),
+        TimeSpan(DateTime(2026, 11, 16, 10), DateTime(2026, 11, 16, 10, 30)),
+      ]),
+    )!;
+    expect(preview.after, hasLength(2));
+    // 제자리로 옮겨 보면 바뀌는 것이 없다.
+    expect(preview.after.first, preview.before);
+    final monday = preview.after.last.singleWhere(
+      (d) => d.date == DateTime(2026, 11, 16),
+    );
+    expect((monday.plannedMin, monday.limitMin), (270, 240));
+    expect(
+      deferOverloadText(
+        action: DeferAction.move,
+        before: preview.before,
+        after: preview.after.last,
+        now: seededAt,
+        dayBoundaryMin: Defaults.dayBoundaryMin,
+      ),
+      '옮기면 월요일 계획이 4시간 30분이 돼요.',
+    );
+    // 저장하지 않는다.
+    expect(await rows(), rowsBefore);
   });
 
   test('닫힌 DB에서는 Err(StorageError)다', () async {

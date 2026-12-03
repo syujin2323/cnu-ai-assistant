@@ -9,6 +9,7 @@ import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
@@ -1312,6 +1313,132 @@ void main() {
       ).week!.entries.single;
       expect(after.quotaMin, before.quotaMin);
       expect(after.doneMin, 120);
+    });
+  });
+
+  group('날마다 배치량과 한도(기획 답변 W-5·M-5)', () {
+    // 화요일(17일) 09:00–17:00 확정 블록(8시간), 수요일(18일)만 하루 최대 5시간. 할 일 2는 금요일 마감 5시간이다.
+    final confirmed = block(1, 1, at(17, 9), at(17, 17));
+    final tasks = [
+      TaskEntry(task: task(2, due: at(20, 23, 59), estimate: 300)),
+    ];
+    final cap = rule(
+      RuleKind.dailyCap,
+      const RuleParams(minutes: 300),
+      id: 4,
+      weekdays: [DateTime.wednesday],
+    );
+
+    test('그날 시작하는 확정·완료 블록과 새 제안을 더하고, 한도는 빈 시간의 80%와 하루 최대 가운데 작은 것이다', () {
+      final result = plan(
+        tasks,
+        schedule: scheduleOf(blocks: [confirmed]),
+        rules: [cap],
+        days: 3,
+      );
+      expect(result.days.map((d) => d.date), [
+        DateTime(2026, 11, 16),
+        DateTime(2026, 11, 17),
+        DateTime(2026, 11, 18),
+      ]);
+      // 16일: 09:00–18:00의 80%. 17일: (남은 17:00–18:00 + 확정 8시간)의 80%. 18일: 하루 최대 5시간.
+      expect(result.days.map((d) => d.limitMin), [432, 432, 300]);
+      for (final day in result.days) {
+        final start = logicalDayStart(
+          day.date,
+          dayBoundaryMin: Defaults.dayBoundaryMin,
+        );
+        final end = logicalDayEnd(
+          day.date,
+          dayBoundaryMin: Defaults.dayBoundaryMin,
+        );
+        bool inDay(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+        final drafts = result.blocks
+            .where((b) => inDay(b.startAt))
+            .fold(0, (sum, b) => sum + b.endAt.difference(b.startAt).inMinutes);
+        final fixed = inDay(confirmed.startAt) ? 480 : 0;
+        expect(day.plannedMin, fixed + drafts, reason: '${day.date}');
+      }
+      // 보통 할 일은 한도를 넘겨 놓지 않으므로 넘는 날은 확정 블록이 넘긴 17일뿐이다.
+      expect(result.days[1].plannedMin, 480);
+      expect(result.overloadedDays, {DateTime(2026, 11, 17)});
+      expect(PlanResult.empty.days, isEmpty);
+    });
+
+    test('옮겨 본 일정(Schedule.withBlockMoved)은 저장소의 옮기기와 같은 규칙이다', () {
+      final suggested = block(
+        5,
+        2,
+        at(16, 10),
+        at(16, 11),
+        status: PlanBlockStatus.suggested,
+        source: BlockSource.auto,
+      );
+      final done = block(
+        6,
+        2,
+        at(16, 9),
+        at(16, 9, 30),
+        status: PlanBlockStatus.done,
+      );
+      final schedule = scheduleOf(blocks: [confirmed, suggested, done]);
+      final to = TimeSpan(at(18, 14), at(18, 15));
+
+      final fromSuggested = schedule.withBlockMoved(5, to).planBlocks;
+      expect(fromSuggested, hasLength(4));
+      final dismissed = fromSuggested.singleWhere((b) => b.id == 5);
+      expect(dismissed.status, PlanBlockStatus.dismissed);
+      expect(dismissed.startAt, at(16, 10));
+      final added = fromSuggested.singleWhere((b) => b.id == -1);
+      expect(
+        (added.taskId, added.startAt, added.endAt, added.status, added.source),
+        (
+          2,
+          at(18, 14),
+          at(18, 15),
+          PlanBlockStatus.confirmed,
+          BlockSource.manual,
+        ),
+      );
+
+      final fromConfirmed = schedule.withBlockMoved(1, to).planBlocks;
+      expect(fromConfirmed, hasLength(3));
+      final moved = fromConfirmed.singleWhere((b) => b.id == 1);
+      expect(
+        (moved.startAt, moved.endAt, moved.status, moved.source),
+        (at(18, 14), at(18, 15), PlanBlockStatus.confirmed, BlockSource.manual),
+      );
+
+      expect(identical(schedule.withBlockMoved(6, to), schedule), isTrue);
+      expect(identical(schedule.withBlockMoved(99, to), schedule), isTrue);
+    });
+
+    test('8시간 확정 블록을 수요일로 옮겨 보면 수요일이 과부하가 되어 문구를 낸다(M-6)', () {
+      final schedule = scheduleOf(blocks: [confirmed]);
+      PlanResult run(Schedule schedule) =>
+          plan(tasks, schedule: schedule, rules: [cap], days: 3);
+      final before = run(schedule).days;
+      final after = run(
+        schedule.withBlockMoved(1, TimeSpan(at(18, 9), at(18, 17))),
+      ).days;
+      expect(after[1].overloaded, isFalse);
+      expect(after[2].plannedMin, 480);
+      expect(newOverload(before: before, after: after), after[2]);
+      expect(
+        deferOverloadText(
+          action: DeferAction.move,
+          before: before,
+          after: after,
+          now: at(monday, 8),
+          dayBoundaryMin: Defaults.dayBoundaryMin,
+        ),
+        '옮기면 모레 계획이 8시간이 돼요.',
+      );
+      // 제자리로 옮겨 보면 바뀌는 것이 없다.
+      expect(
+        run(schedule.withBlockMoved(1, TimeSpan(at(17, 9), at(17, 17)))).days,
+        before,
+      );
     });
   });
 

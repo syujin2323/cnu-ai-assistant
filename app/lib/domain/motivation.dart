@@ -8,9 +8,15 @@
 // 뜨는 자리와 때(M-8)는 화면이 정한다: 비교 문구는 03 주간 탭 위에 그 주 처음 열 때 좋아졌을 때만 하루 한 번,
 // 과부하 숫자는 옮기기 시트와 빼기 확인 카드에서 행동하기 전에 보인다. 비교 문구는 10 나의 '기록 비교 문구
 // 보기'(기본 켬, M-14)로 끈다.
+//
+// 과부하 숫자는 하기 전과 한 뒤를 배치 엔진으로 다시 놓아 본 날마다 배치량(`PlanResult.days`)을 견줘 만든다
+// ([deferOverloadText], `PlanRecalculator.previewMoves`·`previewWeekPin`). 엔진은 보통 할 일을 하루 한도
+// 넘게 놓지 않으므로, 과부하가 되는 날은 확정·완료 블록이나 긴급 완화 대상이 한도를 넘긴 날이다.
 
+import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
+import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 
 /// 한 주의 주간 리스트 기록(분량과 한 시간). `settings`의 `weekRecords`에 지난 주들까지 남긴다.
@@ -152,19 +158,70 @@ String? comparisonText({
   return null;
 }
 
-/// 이번 주 진행 문구(M-1의 셋째 문장). 이번 주 할 일이 없으면 null이다.
+/// 이번 주 진행 문구(M-1의 셋째 문장). [listed]는 이번 주 할 일의 수(끝낸 것 포함), [done]은 그 가운데 끝낸
+/// 수다. 이번 주 할 일이 없거나 끝낸 것이 없으면 null이다(0개를 끝냈다고 말하지 않음, M-13).
 String? weekProgressText({required int listed, required int done}) =>
-    listed == 0 ? null : '이번 주 할 일 $listed개 가운데 $done개를 끝냈어요.';
+    listed == 0 || done == 0 ? null : '이번 주 할 일 $listed개 가운데 $done개를 끝냈어요.';
+
+/// 미루는 행동(기획 답변 M-4). 미루면 과부하 문구의 첫 말이 다르다.
+enum DeferAction {
+  /// 옮기기 시트로 옮기기('옮기면').
+  move,
+
+  /// 주간 리스트에서 빼기('빼면').
+  remove,
+}
 
 /// 미루면 과부하 문구(M-6). 옮기거나 뺀 뒤 그날 놓인 시간([plannedAfterMin])이 그날 한도([limitMin])를 넘을
-/// 때만 문장을 내고, 아니면 null이다. [weekday]는 그날의 요일(1–7)이다.
+/// 때만 문장을 내고, 아니면 null이다. [day]는 그날의 날짜 말('내일', '목요일', `dayWord`)이다.
 String? overloadText({
-  required int weekday,
+  required DeferAction action,
+  required String day,
   required int plannedAfterMin,
   required int limitMin,
 }) => plannedAfterMin <= limitMin
     ? null
-    : '옮기면 ${weekdayText(weekday)}요일 계획이 ${durationText(plannedAfterMin)}이 돼요.';
+    : '${action == DeferAction.move ? '옮기면' : '빼면'} $day 계획이 '
+          '${durationText(plannedAfterMin)}이 돼요.';
+
+/// 미루면 과부하가 되는 날(M-5·M-6). 하기 전([before])과 한 뒤([after], 배치 엔진이 다시 놓은 결과)를 견줘, 놓인
+/// 시간이 늘어 그날 한도를 넘는 날 가운데 가장 이른 날이다. 이미 한도를 넘던 날도 더 늘면 든다. 없으면 null이다.
+DayLoad? newOverload({
+  required List<DayLoad> before,
+  required List<DayLoad> after,
+}) {
+  final planned = {for (final day in before) day.date: day.plannedMin};
+  for (final day in after) {
+    if (!day.overloaded) continue;
+    final was = planned[day.date];
+    if (was != null && day.plannedMin <= was) continue;
+    return day;
+  }
+  return null;
+}
+
+/// 하기 전([before])과 한 뒤([after])의 날마다 배치량으로 만든 미루면 과부하 문구(M-6, [newOverload]·
+/// [overloadText]). 과부하가 되는 날이 없으면 null이다. [now]에는 `Clock.now`의 값을 넘긴다.
+String? deferOverloadText({
+  required DeferAction action,
+  required List<DayLoad> before,
+  required List<DayLoad> after,
+  required DateTime now,
+  required int dayBoundaryMin,
+}) {
+  final day = newOverload(before: before, after: after);
+  if (day == null) return null;
+  return overloadText(
+    action: action,
+    day: dayWord(
+      logicalDayStart(day.date, dayBoundaryMin: dayBoundaryMin),
+      now: now,
+      dayBoundaryMin: dayBoundaryMin,
+    ),
+    plannedAfterMin: day.plannedMin,
+    limitMin: day.limitMin,
+  );
+}
 
 /// 고정 문구에 쓰지 않을 표현(기획 답변 M-13, N-5).
 const forbiddenCopy = [

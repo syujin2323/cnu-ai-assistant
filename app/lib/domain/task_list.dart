@@ -24,6 +24,7 @@ import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/models/value_codec.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
@@ -219,6 +220,7 @@ final class TaskListContent {
     this.otherCount = 0,
     this.week,
     this.done = const [],
+    this.weekProgress,
   });
 
   /// 탭 숫자. 'LMS만'이면 LMS 할 일만 센다.
@@ -244,6 +246,11 @@ final class TaskListContent {
 
   /// 남은 할 일 아래 '완료' 묶음(늦게 끝낸 것부터). 이 파일 머리말의 기준.
   final List<TaskDoneRow> done;
+
+  /// 주간 할 일 탭의 이번 주 진행 문구('이번 주 할 일 6개 가운데 4개를 끝냈어요.', 기획 답변 M-1의 셋째 문장,
+  /// [weekProgressText]). 이 탭의 남은 할 일 수([weeklyCount])와 '완료' 묶음([done])으로 세고, 끝낸 것이 없거나
+  /// 전체 할 일 탭이면 null이다. 10 나의 '기록 비교 문구 보기'를 끄면 화면이 보이지 않는다.
+  final String? weekProgress;
 }
 
 /// 마감 변경을 보이는 기간(임시). 이보다 오래된 변경은 보이지 않는다.
@@ -427,8 +434,15 @@ TaskListContent taskListContent({
         entry,
   ]..sort(_doneOrder);
 
+  final weeklyCount = remaining.where(inWeek).where(shown).length;
   return TaskListContent(
-    weeklyCount: remaining.where(inWeek).where(shown).length,
+    weeklyCount: weeklyCount,
+    weekProgress: weekly
+        ? weekProgressText(
+            listed: weeklyCount + doneEntries.length,
+            done: doneEntries.length,
+          )
+        : null,
     allCount: shownRemaining.length,
     summary: summary,
     groups: groups,

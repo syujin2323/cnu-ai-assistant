@@ -52,7 +52,8 @@ String weekAddPushedText(
 }
 
 /// 할 일 도구 [name]·[input]을 06 메시지로 바꾼다. [callId]는 후보 고르기 카드가 결과를 보낼 때 쓴다. [weekPushed]는
-/// 주간 넣기면 넣었을 때 밀리는 할 일이다(미리 계산하지 못했으면 null이고 일반 문구를 쓴다).
+/// 주간 넣기면 넣었을 때 밀리는 할 일이다(미리 계산하지 못했으면 null이고 일반 문구를 쓴다). [weekOverload]는 주간
+/// 빼기면 뺐을 때의 미루면 과부하 문구(기획 답변 M-6, `deferOverloadText`)이고, 있으면 빼기 카드의 줄에 더한다.
 List<AssistantMessage> taskRequestMessages(
   String name,
   Map<String, Object?> input, {
@@ -64,6 +65,7 @@ List<AssistantMessage> taskRequestMessages(
   required int dayBoundaryMin,
   required int Function() nextId,
   List<({int taskId, int minutes})>? weekPushed,
+  String? weekOverload,
 }) {
   final byId = {
     for (final entry in tasks)
@@ -216,6 +218,7 @@ List<AssistantMessage> taskRequestMessages(
             requiredRemoveText
           else
             '빼면 이번 주가 끝날 때까지 자동으로 다시 들어오지 않아요',
+          if (!add && weekOverload != null) weekOverload,
         ]),
       ];
     default:

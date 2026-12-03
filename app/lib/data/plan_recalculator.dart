@@ -28,6 +28,20 @@ import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 
+/// [PlanRecalculator.previewWeekPin]의 결과: 넣거나 빼기 전과 뒤의 주간 리스트와 날마다의 배치량.
+typedef WeekPinPreview = ({
+  WeekPlan before,
+  WeekPlan after,
+  List<DayLoad> beforeDays,
+  List<DayLoad> afterDays,
+});
+
+/// 미리 계산의 배치 엔진 실행. [edit]로 일정을 바꾸거나 [pin]으로 이번 주 고정 하나를 더한다.
+typedef _PreviewRun = PlanResult Function({
+  Schedule Function(Schedule current)? edit,
+  ({int taskId, bool include})? pin,
+});
+
 /// 재계산 한 번의 결과.
 final class PlanRun {
   const PlanRun({
@@ -149,13 +163,9 @@ class PlanRecalculator {
     ));
   }
 
-  /// 이번 주 주간 리스트에 할 일 [taskId]를 넣거나([include] true) 뺐을 때를 저장하지 않고 미리 계산해, 지금과
-  /// 그 뒤의 주간 리스트를 돌려준다. 06 AI 비서의 주간 넣기 카드가 '{할 일} 1시간이 다음 주로 밀려요'(기획 답변
-  /// C-5)를 `pushedByPin`으로 만든다. 주간 리스트가 없으면(계산할 할 일이 없음) null이다.
-  Future<Result<({WeekPlan before, WeekPlan after})?>> previewWeekPin(
-    int taskId,
-    bool include,
-  ) async {
+  /// 저장하지 않는 미리 계산의 실행기. 지금 상태를 한 번 읽고, 일정을 바꾸거나([_PreviewRun]의 `edit`) 이번 주
+  /// 고정 하나를 더해(`pin`) 배치 엔진을 돌리는 함수를 돌려준다.
+  Future<Result<_PreviewRun>> _previewRunner() async {
     final now = _clock.now();
     final int boundary;
     switch (await _settings.read()) {
@@ -169,20 +179,72 @@ class PlanRecalculator {
         return Err(error);
       case Ok(:final value):
         final today = logicalDate(now, dayBoundaryMin: boundary);
-        PlanResult run(Map<int, bool> pins) => planRange(
+        final config = PlannerConfig.from(value.rules);
+        PlanResult run({
+          Schedule Function(Schedule current)? edit,
+          ({int taskId, bool include})? pin,
+        }) => planRange(
           now: now,
           from: today,
-          schedule: value.schedule,
+          schedule: edit == null ? value.schedule : edit(value.schedule),
           tasks: value.tasks,
-          config: PlannerConfig.from(value.rules),
+          config: config,
           dayBoundaryMin: boundary,
-          weekPins: pins,
+          weekPins: pin == null
+              ? value.pins
+              : {...value.pins, pin.taskId: pin.include},
           rests: value.rests,
         );
-        final before = run(value.pins).week;
-        final after = run({...value.pins, taskId: include}).week;
-        if (before == null || after == null) return const Ok(null);
-        return Ok((before: before, after: after));
+        return Ok(run);
+    }
+  }
+
+  /// 이번 주 주간 리스트에 할 일 [taskId]를 넣거나([include] true) 뺐을 때를 저장하지 않고 미리 계산해, 지금과
+  /// 그 뒤의 주간 리스트와 날마다의 배치량을 돌려준다. 넣기 확인 카드(03 할 일, 06 AI 비서)가 '{할 일} 1시간이
+  /// 다음 주로 밀려요'(기획 답변 C-5)를 `pushedByPin`으로, 빼기 확인 카드가 미루면 과부하(M-6)를
+  /// `deferOverloadText`로 만든다. 주간 리스트가 없으면(계산할 할 일이 없음) null이다.
+  Future<Result<WeekPinPreview?>> previewWeekPin(
+    int taskId,
+    bool include,
+  ) async {
+    switch (await _previewRunner()) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final run):
+        final before = run();
+        final after = run(pin: (taskId: taskId, include: include));
+        final beforeWeek = before.week;
+        final afterWeek = after.week;
+        if (beforeWeek == null || afterWeek == null) return const Ok(null);
+        return Ok((
+          before: beforeWeek,
+          after: afterWeek,
+          beforeDays: before.days,
+          afterDays: after.days,
+        ));
+    }
+  }
+
+  /// 블록 [blockId]를 [spans]의 자리마다 옮겼을 때를 저장하지 않고 미리 계산해(`Schedule.withBlockMoved`), 지금과
+  /// 옮긴 뒤([spans] 순서)의 날마다 배치량을 돌려준다. 옮기기 시트의 미루면 과부하(기획 답변 M-6)를
+  /// `deferOverloadText`로 만든다. 배치 엔진을 [spans] 수보다 한 번 더 돌린다. 수업 칸이 없어 계산하지 않으면
+  /// null이다.
+  Future<Result<({List<DayLoad> before, List<List<DayLoad>> after})?>>
+  previewMoves(int blockId, List<TimeSpan> spans) async {
+    switch (await _previewRunner()) {
+      case Err(:final error):
+        return Err(error);
+      case Ok(value: final run):
+        final before = run().days;
+        if (before.isEmpty) return const Ok(null);
+        return Ok((
+          before: before,
+          after: [
+            for (final span in spans)
+              run(edit: (schedule) => schedule.withBlockMoved(blockId, span))
+                  .days,
+          ],
+        ));
     }
   }
 

@@ -194,6 +194,29 @@ void main() {
     expect(card.lines.single.required, isTrue);
   });
 
+  test('주간 빼기 카드는 미리 계산한 미루면 과부하 문구를 한 줄 더한다(M-6)', () {
+    var id = 0;
+    TaskRequestCard remove({String? overload}) =>
+        taskRequestMessages(
+              AgentTaskTools.weekList,
+              const {'task_id': 1, 'action': 'remove'},
+              callId: 'toolu_1',
+              tasks: _tasks,
+              courses: const [_ds, _la],
+              week: _week,
+              now: _now,
+              dayBoundaryMin: 240,
+              nextId: () => ++id,
+              weekOverload: overload,
+            ).single
+            as TaskRequestCard;
+    expect(remove().lines, [requiredRemoveText]);
+    expect(remove(overload: '빼면 목요일 계획이 4시간 30분이 돼요.').lines, [
+      requiredRemoveText,
+      '빼면 목요일 계획이 4시간 30분이 돼요.',
+    ]);
+  });
+
   test('주간 넣기 카드는 미리 계산한 밀림을 C-5 문구로 적는다', () {
     var id = 0;
     final card =

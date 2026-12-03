@@ -77,8 +77,8 @@ final class Recommendation {
 /// 지금 권할 카드. 없으면 null이다.
 ///
 /// [free]는 오늘의 빈 구간(`DayAvailability.free`), [blocks]는 앞으로의 블록(확정·제안), [plan]은 배치 엔진의 마지막
-/// 결과, [finishedTaskId]는 방금 끝낸 할 일, [shownToday]는 오늘 띄운 수, [declined]는 [괜찮아요]를 누른 빈 시간,
-/// [overloadedDays]는 그날 한도를 넘고 있는 날(논리적 하루의 날짜)이다.
+/// 결과(그날 한도를 넘고 있는 날은 [PlanResult.overloadedDays]), [finishedTaskId]는 방금 끝낸 할 일,
+/// [shownToday]는 오늘 띄운 수, [declined]는 [괜찮아요]를 누른 빈 시간이다.
 Recommendation? recommendNow({
   required DateTime now,
   required List<TimeSpan> free,
@@ -90,7 +90,6 @@ Recommendation? recommendNow({
   required int dayBoundaryMin,
   int shownToday = 0,
   List<TimeSpan> declined = const [],
-  Set<DateTime> overloadedDays = const {},
 }) {
   if (shownToday >= recommendPerDay) return null;
   final start = roundUpToFive(now);
@@ -163,7 +162,7 @@ Recommendation? recommendNow({
         rest,
         now: now,
         dayBoundaryMin: dayBoundaryMin,
-        overloadedDays: overloadedDays,
+        overloadedDays: plan?.overloadedDays ?? const {},
       ),
       reduceBlockId: latestConfirmed?.id,
       rest: rest,
