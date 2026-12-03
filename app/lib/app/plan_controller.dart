@@ -50,6 +50,9 @@ class PlanController extends Notifier<PlanResult?> {
             db.lmsItems,
             db.courses,
             db.settings,
+            db.taskLevelDefaults,
+            db.weekPins,
+            db.restMarks,
           ]),
         )
         .listen((_) => schedule());

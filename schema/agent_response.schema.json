@@ -1,0 +1,40 @@
+{
+  "title": "AgentResponse",
+  "description": "POST /v1/agent 응답 본문(docs/architecture.md '앱과 서버 사이 약속 (API)'). 앱은 모르는 필드를 무시한다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["state", "text", "toolCalls", "final"],
+  "properties": {
+    "state": {
+      "description": "서버가 서명한 대화. 앱은 열어 보지 않고 다음 요청에 그대로 보낸다. 06 AI 비서 화면을 닫으면 버린다.",
+      "type": "string",
+      "minLength": 1
+    },
+    "text": {
+      "description": "AI 비서가 학생에게 한 말. 도구를 부른 응답이면 빈 문자열이다.",
+      "type": "string"
+    },
+    "toolCalls": {
+      "description": "폰이 실행할 도구 호출(도구 정의는 functions/src/ai/agent/tools.ts). 빠진 칸은 서버가 빈 값으로 채운 뒤 검증했다.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "input"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "input": { "type": "object" },
+          "parse": {
+            "description": "(propose만) input.result를 /v1/parse 응답 꼴(parse_result.schema.json)로 바꾼 것.",
+            "type": "object"
+          }
+        }
+      }
+    },
+    "final": {
+      "description": "조회 도구 호출이 없으면 true(이 차례의 글과 카드를 보이고 학생의 다음 말을 기다림). false면 모든 호출에 결과를 붙여 바로 다음 걸음을 부른다.",
+      "type": "boolean"
+    }
+  }
+}

@@ -40,6 +40,187 @@ final class WaitingMessage extends AssistantMessage {
   const WaitingMessage(super.id);
 }
 
+/// AI 비서 에이전트가 할 일에 하자고 한 것(기획 답변 C-2·C-3·C-4·C-5·C-6).
+enum TaskRequestKind {
+  /// 할 일 고치기(제목·마감·예상 시간·중요도·난이도·과목·종류).
+  change,
+
+  /// 끝내기(걸린 시간과 함께).
+  done,
+
+  /// 지우기(LMS 할 일은 숨기기).
+  remove,
+
+  /// 이번 주 주간 리스트에 넣기.
+  weekAdd,
+
+  /// 이번 주 주간 리스트에서 빼기.
+  weekRemove,
+}
+
+/// 할 일 고치기의 새 값. null인 칸은 그대로 둔다.
+final class TaskChange {
+  const TaskChange({
+    this.title,
+    this.dueAt,
+    this.dueTimeUnknown = false,
+    this.estimateMin,
+    this.importance,
+    this.difficulty,
+    this.courseId,
+    this.kind,
+  });
+
+  final String? title;
+
+  /// 새 마감. 시각을 말하지 않았으면 그날 23:59이고 [dueTimeUnknown]이 true다.
+  final DateTime? dueAt;
+  final bool dueTimeUnknown;
+  final int? estimateMin;
+  final TaskLevel? importance;
+  final TaskLevel? difficulty;
+
+  /// 새 과목(`courses.id`).
+  final int? courseId;
+  final TaskKind? kind;
+
+  /// 제목·마감·과목·종류처럼 LMS 할 일에서 바꿀 수 없는 칸을 바꾸는지.
+  bool get touchesLmsFields =>
+      title != null || dueAt != null || courseId != null || kind != null;
+}
+
+/// 할 일 요청 카드. [lines]는 바꾸는 것·알아 둘 것을 적은 줄이다(domain/assistant/task_requests.dart).
+final class TaskRequestCard extends AssistantMessage {
+  const TaskRequestCard(
+    super.id, {
+    required this.kind,
+    required this.taskId,
+    required this.title,
+    required this.lines,
+    this.change,
+    this.actualMin,
+    this.lms = false,
+    this.weekStart,
+    this.status = CardStatus.pending,
+  });
+
+  final TaskRequestKind kind;
+  final int taskId;
+
+  /// 할 일 제목.
+  final String title;
+  final List<String> lines;
+
+  /// [TaskRequestKind.change]의 새 값.
+  final TaskChange? change;
+
+  /// [TaskRequestKind.done]의 걸린 시간(분). 말하지 않았으면 null이고 칩으로 고를 수 있다(건너뛰어도 됨).
+  final int? actualMin;
+
+  /// LMS에서 온 할 일(지우기는 숨기기).
+  final bool lms;
+
+  /// 주간 리스트의 주(`YYYY-MM-DD`, 그 주 월요일).
+  final String? weekStart;
+
+  final CardStatus status;
+
+  TaskRequestCard copyWith({CardStatus? status, int? Function()? actualMin}) =>
+      TaskRequestCard(
+        id,
+        kind: kind,
+        taskId: taskId,
+        title: title,
+        lines: lines,
+        change: change,
+        actualMin: actualMin == null ? this.actualMin : actualMin(),
+        lms: lms,
+        weekStart: weekStart,
+        status: status ?? this.status,
+      );
+}
+
+/// 할 일 후보 하나(choose_task).
+final class TaskPickOption {
+  const TaskPickOption({
+    required this.taskId,
+    required this.title,
+    required this.sub,
+  });
+
+  final int taskId;
+  final String title;
+
+  /// '데이터구조 · 11월 21일 (금) 23:59 마감'.
+  final String sub;
+}
+
+/// AI 비서가 할 일 후보를 칩으로 보이고 고르게 하는 카드(기획 답변 C-8). 고르면 그 할 일의 id를 도구 결과로
+/// 보내 이어서 듣는다.
+final class TaskPickCard extends AssistantMessage {
+  const TaskPickCard(
+    super.id, {
+    required this.callId,
+    required this.question,
+    required this.options,
+    this.picked,
+  });
+
+  /// 이 카드를 만든 도구 호출의 id.
+  final String callId;
+  final String question;
+  final List<TaskPickOption> options;
+
+  /// 고른 후보의 순서. 고르기 전에는 null이다.
+  final int? picked;
+
+  TaskPickCard copyWith({int? picked}) => TaskPickCard(
+    id,
+    callId: callId,
+    question: question,
+    options: options,
+    picked: picked ?? this.picked,
+  );
+}
+
+/// 이번 주 할 일 목록 줄 하나(show_week_list).
+final class WeekListLine {
+  const WeekListLine({
+    required this.title,
+    required this.sub,
+    required this.required,
+  });
+
+  final String title;
+
+  /// '이번 주 1시간 30분 · 30분 했어요'.
+  final String sub;
+
+  /// 이번 주에 꼭 해야 하는 할 일(필수).
+  final bool required;
+}
+
+/// 이번 주 할 일 목록(주간 리스트) 답 카드.
+final class WeekListCard extends AssistantMessage {
+  const WeekListCard(super.id, {required this.lines, required this.summary});
+
+  final List<WeekListLine> lines;
+
+  /// '이번 주 할 일 4개 · 6시간 30분'.
+  final String summary;
+}
+
+/// AI 비서 에이전트가 글로 한 말(답, 되묻기, 못 하는 요청의 안내). 카드 앞의 한 줄(`SayLine`)과 같은 모양으로 보인다.
+final class AssistantText extends AssistantMessage {
+  const AssistantText(super.id, this.text);
+
+  final String text;
+
+  /// 내용은 적지 않는다(사용자 데이터가 들어 있을 수 있음).
+  @override
+  String toString() => 'AssistantText($id, ${text.length}자)';
+}
+
 /// 저장하는 카드의 상태.
 enum CardStatus {
   /// 저장 전. 확인 버튼을 누를 수 있다.

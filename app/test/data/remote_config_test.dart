@@ -17,6 +17,7 @@ void main() {
         'lms_sync_budget',
         'min_app_version',
         'ai_open',
+        'agent_open',
         'push_signal_enabled',
         'feedback_open',
       ]),
@@ -26,6 +27,8 @@ void main() {
     expect(remoteConfigDefaults['min_app_version'], '0.0.0');
     // 평가 기준을 통과하기 전에는 AI 경로를 열지 않는다.
     expect(remoteConfigDefaults['ai_open'], isFalse);
+    // 서버 스위치와 함께 켜기 전에는 06 AI 비서가 /v1/parse를 쓴다.
+    expect(remoteConfigDefaults['agent_open'], isFalse);
     // 콘솔에서 켜기 전에는(설정을 받지 못했을 때도) 서버 신호 푸시(FCM)를 쓰지 않는다.
     expect(remoteConfigDefaults['push_signal_enabled'], isFalse);
     // 처리방침에 의견 보내기가 시행되기 전에는 의견 보내기를 보이지 않는다.

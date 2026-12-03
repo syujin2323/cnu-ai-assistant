@@ -5,7 +5,9 @@ import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/task_list.dart';
+import 'package:cnu_ai_assistant/domain/task_week.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 2026-11-16(월) 10:00.
@@ -130,6 +132,7 @@ TaskListContent content(
   TaskListSort sort = TaskListSort.due,
   DateTime? when,
   Set<int> unchecked = const {},
+  WeekPlan? week,
 }) => taskListContent(
   entries: entries,
   blocks: blocks,
@@ -143,6 +146,7 @@ TaskListContent content(
   lmsOnly: lmsOnly,
   sort: sort,
   uncheckedCourseIds: unchecked,
+  week: week,
 );
 
 List<int> ids(TaskListContent list) => [
@@ -168,21 +172,23 @@ void main() {
       personal(9, due: at(11, 17), status: TaskStatus.hidden),
     ];
 
-    test('주간은 7일 안 마감과 지난 마감, 전체는 남은 할 일 전부다', () {
+    test('주간은 7일 안 마감, 전체는 남은 할 일 전부이고 마감이 지난 LMS 할 일은 맨 아래 지난 할 일이다', () {
       final weekly = content(entries, weekly: true);
-      expect(ids(weekly), [3, 1, 4]);
-      expect(weekly.weeklyCount, 3);
+      expect(ids(weekly), [1, 4]);
+      expect(weekly.weeklyCount, 2);
       expect(weekly.allCount, 5);
       final all = content(entries);
-      expect(ids(all), [3, 1, 4, 2, 5]);
+      expect(ids(all), [1, 4, 2, 5, 3]);
+      expect(all.groups.last.kind, TaskGroupKind.past);
+      expect(all.groups.last.title, '지난 할 일');
       expect(all.empty, isNull);
     });
 
     test("'LMS만'은 숫자에서 개인 할 일을 빼고 그 줄은 접는다", () {
       final list = content(entries, lmsOnly: true);
-      expect(list.weeklyCount, 2);
+      expect(list.weeklyCount, 1);
       expect(list.allCount, 3);
-      expect(ids(list), [3, 1, 4, 2, 5]);
+      expect(ids(list), [1, 4, 2, 5, 3]);
       expect(rowOf(list, 4).folded, isTrue);
       expect(rowOf(list, 5).folded, isTrue);
       expect(rowOf(list, 1).folded, isFalse);
@@ -194,23 +200,28 @@ void main() {
   });
 
   group('정렬과 묶음', () {
-    test('마감순은 지난 마감부터, 같은 마감이면 영상이 뒤, 마감 없는 일은 마감 없음 묶음이다', () {
-      final list = content([
-        personal(1),
-        lms(2, due: at(11, 18), kind: TaskKind.video),
-        lms(3, due: at(11, 18)),
-        lms(4, due: at(11, 10)),
-        lms(5),
-      ]);
-      expect(list.groups.map((g) => g.kind), [
-        TaskGroupKind.due,
-        TaskGroupKind.noDue,
-      ]);
-      expect(list.groups.first.title, isNull);
-      expect(list.groups.first.rows.map((r) => r.taskId), [4, 3, 2]);
-      expect(list.groups.last.title, '마감 없음');
-      expect(list.groups.last.rows.map((r) => r.taskId), [1, 5]);
-    });
+    test(
+      '마감순은 마감이 이른 것부터, 같은 마감이면 영상이 뒤, 마감 없는 일은 마감 없음, 지난 LMS 마감은 지난 할 일 묶음이다',
+      () {
+        final list = content([
+          personal(1),
+          lms(2, due: at(11, 18), kind: TaskKind.video),
+          lms(3, due: at(11, 18)),
+          lms(4, due: at(11, 10)),
+          lms(5),
+        ]);
+        expect(list.groups.map((g) => g.kind), [
+          TaskGroupKind.due,
+          TaskGroupKind.noDue,
+          TaskGroupKind.past,
+        ]);
+        expect(list.groups.first.title, isNull);
+        expect(list.groups.first.rows.map((r) => r.taskId), [3, 2]);
+        expect(list.groups[1].title, '마감 없음');
+        expect(list.groups[1].rows.map((r) => r.taskId), [1, 5]);
+        expect(list.groups.last.rows.map((r) => r.taskId), [4]);
+      },
+    );
 
     test('주간 탭에는 마감 없음 묶음이 없다', () {
       final list = content([
@@ -648,7 +659,7 @@ void main() {
       expect(rowOf(list, 6).note?.kind, TaskNoteKind.opens);
       expect(list.groups.every((group) => !group.unchecked), isTrue);
       expect(
-        content(entries).groups.single.rows.any((r) => r.unchecked),
+        content(entries).groups.expand((g) => g.rows).any((r) => r.unchecked),
         isFalse,
       );
     });
@@ -658,7 +669,7 @@ void main() {
 
       expect(
         {for (final g in list.groups) g.title: g.unchecked},
-        {'자료구조': false, '운영체제': true, '개인': false},
+        {'자료구조': false, '운영체제': true, '개인': false, '지난 할 일': false},
       );
       expect(
         list.groups.expand((g) => g.rows).any((r) => r.unchecked),
@@ -718,6 +729,71 @@ void main() {
         isNull,
       );
       expect(taskListNotice(status: null, now: now), isNull);
+    });
+  });
+
+  group('주간 리스트(docs/decisions.md 2026-12-03)', () {
+    WeekEntry entryOf(int id, {bool required = false}) => WeekEntry(
+      taskId: id,
+      quotaMin: 120,
+      doneMin: 30,
+      plannedMin: 90,
+      required: required,
+      pinned: false,
+    );
+
+    test('주간 탭은 주간 리스트의 할 일이고 줄에 분량·필수를 실으며, 요약은 이번 주 합계와 빈 시간이다', () {
+      final week = WeekPlan(
+        monday: DateTime(2026, 11, 16),
+        entries: [entryOf(2, required: true), entryOf(4)],
+        availableMin: 1500,
+        overloadMin: 0,
+      );
+      final list = content(
+        [
+          lms(1, due: at(11, 17)),
+          lms(2, due: at(11, 30)),
+          personal(4, due: at(11, 18)),
+        ],
+        weekly: true,
+        week: week,
+      );
+      expect(ids(list), [4, 2]);
+      expect(list.weeklyCount, 2);
+      expect(rowOf(list, 2).week!.required, isTrue);
+      expect(rowOf(list, 4).week!.quotaMin, 120);
+      expect(list.summary, '이번 주 약 4시간 · 빈 시간 약 25시간');
+      expect(list.week, same(week));
+      // 전체 탭의 줄에도 주간 칸이 실린다(리스트에 든 할 일만).
+      final all = content([
+        lms(1, due: at(11, 17)),
+        lms(2, due: at(11, 30)),
+      ], week: week);
+      expect(rowOf(all, 2).week, isNotNull);
+      expect(rowOf(all, 1).week, isNull);
+    });
+
+    test('마감이 48시간 안으로 지난 직접 만든 할 일은 주간 탭 맨 위이고, 그보다 오래되면 지난 할 일이다', () {
+      final week = WeekPlan(
+        monday: DateTime(2026, 11, 16),
+        entries: const [],
+        availableMin: 0,
+        overloadMin: 0,
+      );
+      final entries = [
+        personal(1, due: at(11, 15, 12)),
+        personal(2, due: at(11, 13, 12)),
+      ];
+      final weekly = content(entries, weekly: true, week: week);
+      expect(ids(weekly), [1]);
+      final all = content(entries, week: week);
+      expect(all.groups.map((g) => g.kind), [
+        TaskGroupKind.due,
+        TaskGroupKind.past,
+      ]);
+      expect(all.groups.last.rows.single.taskId, 2);
+      expect(isPastTask(entries[0], now: now), isFalse);
+      expect(isPastTask(entries[1], now: now), isTrue);
     });
   });
 }
