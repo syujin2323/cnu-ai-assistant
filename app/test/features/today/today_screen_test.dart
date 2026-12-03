@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
+import 'package:cnu_ai_assistant/features/briefing/today_briefing_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
@@ -158,11 +159,13 @@ Future<void> toTop(WidgetTester tester) async {
 void main() {
   for (final textScale in [1.0, 2.0]) {
     group('글자 배율 $textScale', () {
-      testWidgets('머리에 날짜와 지금·남은 일정·할 일 수를 보이고, 끝난 블록을 묻는다', (tester) async {
+      testWidgets('상단 바에 날짜, 요약 줄에 지금·남은 일정·할 일 수를 보이고, 끝난 블록을 묻는다', (
+        tester,
+      ) async {
         final (app, _) = await pumpHome(tester, textScale: textScale);
 
         expect(find.byType(TodayScreen), findsOneWidget);
-        expect(find.text('11월 16일 (월)'), findsOneWidget);
+        expect(find.text('11월 16일 월요일'), findsOneWidget);
         expect(find.text('11:02 · 남은 일정 2개 · 할 일 1개'), findsOneWidget);
         expect(find.text('과제 1, 하셨나요?'), findsOneWidget);
         expect(find.text('09:00–10:00 · 끝난 지 1시간 2분'), findsOneWidget);
@@ -405,11 +408,29 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('머리의 [계획]은 01 계획을 열고, 닫으면 02 홈으로 돌아온다', (tester) async {
-        // docs/decisions.md 2026-11-19 ''아침 브리핑'을 '계획'으로 부르고 02 홈에서도 연다'.
+      testWidgets('상단 바의 브리핑 버튼은 오늘의 브리핑 시트를 열고, [계획 세우기]가 01 계획을 연다', (
+        tester,
+      ) async {
+        // docs/screens.md '상단 바'·'오늘의 브리핑'.
         final (app, _) = await pumpHome(tester, textScale: textScale);
 
-        await tapText(tester, '계획');
+        await tester.tap(briefingButton());
+        await tester.pumpAndSettle();
+        expect(find.byType(TodayBriefingSheet), findsOneWidget);
+        expect(find.byType(BriefingScreen), findsNothing);
+        for (final label in ['남은 일정', '가장 급한 일', '다음 일정', '빈 시간']) {
+          expect(find.text(label), findsOneWidget);
+        }
+
+        // [확인]은 닫고 02 홈에 남는다.
+        await tapText(tester, TodayBriefingSheet.okLabel);
+        expect(find.byType(TodayBriefingSheet), findsNothing);
+        expect(app.router.state.uri.path, Routes.today);
+
+        await tester.tap(briefingButton());
+        await tester.pumpAndSettle();
+        await tapText(tester, TodayBriefingSheet.planLabel);
+        expect(find.byType(TodayBriefingSheet), findsNothing);
         expect(find.byType(BriefingScreen), findsOneWidget);
         expect(app.router.state.uri.path, Routes.briefing);
         // push로 열어 02 홈이 아래에 남는다(go로 열면 하단 탭 셸이 내려감).
@@ -474,8 +495,8 @@ void main() {
         await tapText(tester, '했어요');
         expect(find.text('기록했어요'), findsOneWidget);
 
-        await tapTab(tester, '나');
-        await tapTab(tester, '오늘');
+        await openMe(tester);
+        await tapTab(tester, '데일리');
 
         expect(find.text('기록했어요'), findsNothing);
         await toTop(tester);

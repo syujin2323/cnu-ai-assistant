@@ -36,7 +36,9 @@ void main() {
   test('백그라운드 연결로 새 버전 파일을 열면 newerDatabase다', () async {
     final file = await _tempDatabaseFile();
     final writer = AppDatabase(NativeDatabase(file, enableMigrations: false));
-    await writer.customStatement('PRAGMA user_version = 2');
+    await writer.customStatement(
+      'PRAGMA user_version = ${writer.schemaVersion + 1}',
+    );
     await writer.close();
 
     final db = AppDatabase(NativeDatabase.createBackgroundConnection(file));

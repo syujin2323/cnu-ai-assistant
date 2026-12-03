@@ -37,6 +37,7 @@ import 'package:cnu_ai_assistant/features/assistant/widgets/card_parts.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/change_cards.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/direct_add_form.dart';
 import 'package:cnu_ai_assistant/features/assistant/widgets/rule_cards.dart';
+import 'package:cnu_ai_assistant/features/assistant/widgets/task_request_cards.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,6 +154,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       context,
       ref.read(motionLevelProvider),
       pendingText: quote,
+      agent: ref.read(agentClientProvider).isOpen,
     );
     if (!mounted || !yes) return;
     final controller = ref.read(assistantControllerProvider.notifier);
@@ -194,17 +196,23 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     if (sentence.isEmpty) return;
     final controller = ref.read(assistantControllerProvider.notifier);
     if (ref.read(assistantControllerProvider).sending) return;
-    if (await controller.gate() == AiGate.needsConsent) {
+    final gate = await controller.gate();
+    if (gate == AiGate.needsConsent || gate == AiGate.needsReconsent) {
       if (!mounted) return;
       FocusScope.of(context).unfocus();
+      final again = gate == AiGate.needsReconsent;
       final yes = await showAiConsentSheet(
         context,
         ref.read(motionLevelProvider),
         pendingText: sentence,
+        agent: ref.read(agentClientProvider).isOpen,
+        again: again,
       );
       if (!mounted) return;
       if (!yes) {
         if (text == null) _input.clear();
+        // 새 문구에 동의하지 않으면 AI를 끈 것으로 본다(직접 추가 폼으로 감).
+        if (again) unawaited(controller.turnAiOff());
         controller.decline(sentence);
         _openForm(notice: DirectAddNotice.aiOff, quote: sentence);
         return;
@@ -256,7 +264,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
           AiGate.closed => DirectAddNotice.closed,
           AiGate.needsConsent || AiGate.declined => DirectAddNotice.aiOff,
           AiGate.limitReached => DirectAddNotice.limit,
-          AiGate.open || null => null,
+          // 다시 물을 사람은 대화에서 보낼 때 새 문구로 묻는다.
+          AiGate.open || AiGate.needsReconsent || null => null,
         },
         quote: _rootQuote,
         ruleMode: _ruleMode,
@@ -344,6 +353,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
   }) => switch (message) {
     UserMessage(:final text) => UserBubble(text),
     WaitingMessage() => const WaitingBubble(),
+    AssistantText(:final text) => SayLine(text),
+    TaskRequestCard() => TaskRequestCardView(card: message),
+    TaskPickCard() => TaskPickCardView(card: message, ruleMode: _ruleMode),
+    WeekListCard() => WeekListCardView(card: message),
     EventCard(:final say) => _withSay(
       say,
       EventCardView(

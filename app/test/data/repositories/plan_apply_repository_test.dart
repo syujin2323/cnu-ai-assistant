@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/home_notices.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:drift/drift.dart'
     show TableUpdateQuery, Value, driftRuntimeOptions;
@@ -262,5 +263,99 @@ void main() {
     );
     expect(result, isA<Err<bool>>());
     expect((result as Err).error, isA<StorageError>());
+  });
+
+  group('02 홈 알림 카드', () {
+    Future<bool> applyNotices(NoticeScan scan, {DateTime? when}) async => _ok(
+      await repository.apply(
+        suggestions: const [],
+        doneTaskIds: const {},
+        now: when ?? now,
+        dayBoundaryMin: Defaults.dayBoundaryMin,
+        notices: scan,
+      ),
+    );
+
+    test('새 카드를 넣고 같은 열쇠는 다시 넣지 않으며, 뺄 확정 블록을 지운다', () async {
+      final confirmed = await block(
+        task1,
+        at(monday + 1, 9),
+        at(monday + 1, 10),
+        PlanBlockStatus.confirmed,
+      );
+      final done = await block(
+        task1,
+        at(monday, 9),
+        at(monday, 10),
+        PlanBlockStatus.done,
+      );
+      final scan = NoticeScan(
+        notices: [
+          NoticeDraft(
+            key: 'overlap:$confirmed',
+            kind: HomeNoticeKind.eventOverlap,
+            taskId: task1,
+            blockId: confirmed,
+            title: '회의',
+          ),
+        ],
+        dropBlockIds: {confirmed, done},
+      );
+      expect(await applyNotices(scan), isTrue);
+      final notices = await db.select(db.homeNotices).get();
+      expect(notices.single.key, 'overlap:$confirmed');
+      expect(notices.single.title, '회의');
+      // 확정 블록만 지운다.
+      expect((await statuses()).keys, [done]);
+
+      // 다시 써도 바뀌는 것이 없다.
+      expect(await applyNotices(scan), isFalse);
+      expect(await db.select(db.homeNotices).get(), hasLength(1));
+    });
+
+    test('남은 시간을 더하고 카드를 닫으며, 그날이 끝난 쉬는 시간을 지운다', () async {
+      final id = await db
+          .into(db.homeNotices)
+          .insert(
+            HomeNoticesCompanion.insert(
+              key: 'done:$task1',
+              kind: HomeNoticeKind.askDone,
+              taskId: task1,
+              createdAt: at(monday - 1, 20),
+            ),
+          );
+      await db
+          .into(db.restMarks)
+          .insert(
+            RestMarksCompanion.insert(
+              startAt: at(monday - 1, 20),
+              endAt: at(monday - 1, 21),
+              createdAt: at(monday - 1, 19),
+            ),
+          );
+      final today = await db
+          .into(db.restMarks)
+          .insert(
+            RestMarksCompanion.insert(
+              startAt: at(monday, 20),
+              endAt: at(monday, 21),
+              createdAt: at(monday, 14),
+            ),
+          );
+      expect(
+        await applyNotices(NoticeScan(extraMin: {task1: 30}, resolveIds: {id})),
+        isTrue,
+      );
+      final task = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals(task1))).getSingle();
+      expect(task.extraMin, 30);
+      final notice = await db.select(db.homeNotices).getSingle();
+      expect(notice.resolvedAt, now);
+      expect(
+        [for (final r in await db.select(db.restMarks).get()) r.id],
+        [today],
+      );
+    });
   });
 }

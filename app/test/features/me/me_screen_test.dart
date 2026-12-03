@@ -85,7 +85,7 @@ Future<TestApp> pumpMe(
   );
   await seed(app.db);
   await tester.pumpAndSettle();
-  await tapTab(tester, '나');
+  await openMe(tester);
   expect(find.byType(MeScreen), findsOneWidget);
   return app;
 }

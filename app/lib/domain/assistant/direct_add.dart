@@ -104,6 +104,8 @@ final class DirectAddDraft {
     this.place = '',
     this.prep = '',
     this.fixedKind,
+    this.importance,
+    this.difficulty,
   });
 
   /// 새 폼의 처음 값. [at]이 있으면 그 날짜·시각(빈 시간에서 연 06 AI 비서)부터 한 시간이다. 없으면 오늘 지금
@@ -215,6 +217,11 @@ final class DirectAddDraft {
   final String? courseName;
   final TaskKind? taskKind;
 
+  /// 할 일의 중요도·난이도 칩(고르지 않으면 null이고 종류·제목 낱말로 정함, docs/decisions.md 2026-12-03 '난이도·
+  /// 중요도는 종류와 제목 낱말 표로 정한다').
+  final TaskLevel? importance;
+  final TaskLevel? difficulty;
+
   /// 일정의 알림(분 전, 값만 저장). 고르지 않았거나 '없음'이면 null이다.
   final int? reminderMinutes;
 
@@ -256,6 +263,8 @@ final class DirectAddDraft {
     String? place,
     String? prep,
     FixedBlockKind? Function()? fixedKind,
+    TaskLevel? Function()? importance,
+    TaskLevel? Function()? difficulty,
   }) => DirectAddDraft(
     kind: kind ?? this.kind,
     title: title ?? this.title,
@@ -280,6 +289,8 @@ final class DirectAddDraft {
     place: place ?? this.place,
     prep: prep ?? this.prep,
     fixedKind: fixedKind == null ? this.fixedKind : fixedKind(),
+    importance: importance == null ? this.importance : importance(),
+    difficulty: difficulty == null ? this.difficulty : difficulty(),
   );
 
   /// 저장할 일정 초안(일정·반복 일정). 장소·준비물은 비면 null이고, 시간 미정이거나 반복 일정이면 알림을 두지

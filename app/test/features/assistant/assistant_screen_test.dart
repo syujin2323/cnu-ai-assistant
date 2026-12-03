@@ -2151,6 +2151,31 @@ void main() {
       await app.dispose(tester);
     });
 
+    testWidgets('폼에서 고른 중요도·난이도를 할 일에 저장하고, 다시 누르면 자동으로 돌린다', (tester) async {
+      final (app, _) = await _open(
+        tester,
+        args: const AssistantArgs(form: DirectAddKind.task),
+      );
+      await tester.enterText(title(), '독서 모임 발제문');
+      await tester.pump();
+      final importanceHigh = find.text('높음').first;
+      await scrollTo(tester, importanceHigh);
+      await tester.tap(importanceHigh);
+      await tester.pumpAndSettle();
+      final difficultyLow = find.text('낮음').last;
+      await scrollTo(tester, difficultyLow);
+      await tester.tap(difficultyLow);
+      await tester.pumpAndSettle();
+      await tester.tap(difficultyLow);
+      await tester.pumpAndSettle();
+      await tapText(tester, '할 일에 추가');
+
+      final task = (await app.db.select(app.db.tasks).get()).single;
+      expect(task.importance, TaskLevel.high);
+      expect(task.difficulty, isNull);
+      await app.dispose(tester);
+    });
+
     testWidgets('저장 띠의 [캘린더 보기]는 그날 일간을 연다', (tester) async {
       final (app, _) = await _open(
         tester,

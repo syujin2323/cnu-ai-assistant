@@ -549,7 +549,7 @@ void main() {
       expect(inSheet(find.text('자료구조 · 과제')), findsOneWidget);
       expect(inSheet(find.text('연결 리스트 과제')), findsOneWidget);
       expect(inSheet(find.text('내일 23:59 마감')), findsOneWidget);
-      expect(inSheet(find.text('과제 기본 예상 시간이에요. 맞게 골라 주세요')), findsOneWidget);
+      expect(inSheet(find.text('과제 · 난이도 보통 기본값 1시간')), findsOneWidget);
       expect(inSheet(find.text('아직 놓인 시간이 없어요')), findsOneWidget);
       expect(inSheet(find.text('끝내기')), findsOneWidget);
       expect(inSheet(find.text('숨기기')), findsOneWidget);
@@ -558,7 +558,7 @@ void main() {
       await tester.pumpAndSettle();
       expect((await _task(app, '연결 리스트 과제')).estimateMin, 120);
       // 고른 값이면 안내를 두지 않는다. 시트는 연 채로 둔다.
-      expect(inSheet(find.text('과제 기본 예상 시간이에요. 맞게 골라 주세요')), findsNothing);
+      expect(inSheet(find.text('과제 · 난이도 보통 기본값 1시간')), findsNothing);
       expect(find.byType(TaskSheet), findsOneWidget);
       await app.dispose(tester);
     });
