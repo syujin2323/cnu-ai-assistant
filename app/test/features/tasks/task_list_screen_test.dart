@@ -3,6 +3,8 @@
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
@@ -170,6 +172,47 @@ void main() {
     // 시간표가 없으면 제안을 만들지 않는다.
     expect(find.text('시간표를 받으면 빈 시간에 놓아요'), findsNWidgets(3));
     await app.dispose(tester);
+  });
+
+  group('비교 문구', () {
+    // 이번 주 월요일은 11월 16일이다. 최근 4주(10월 19일–11월 9일)는 80%, 그 전 4주(9월 21일–10월 12일)는 50%.
+    Future<void> records(TestApp app) async {
+      final weeks = [
+        for (var i = 1; i <= 8; i++)
+          WeekRecord(
+            monday: DateTime(2026, 11, 16 - 7 * i),
+            quotaMin: 100,
+            doneMin: i <= 4 ? 80 : 50,
+          ),
+      ];
+      final saved = await SettingsRepository(app.db)
+          .write(SettingKeys.weekRecords, weeks);
+      expect(saved, isA<Ok<void>>());
+    }
+
+    const text = '지난 4주 동안 이번 주 할 일을 80% 끝냈어요. 그 전 4주보다 30% 높아요.';
+
+    testWidgets('좋아졌으면 주간 할 일 탭 위에 보이고 전체 할 일에는 없다', (tester) async {
+      final app = await _open(tester);
+      await records(app);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('전체 할 일 5개'));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+      await app.dispose(tester);
+    });
+
+    testWidgets("10 나의 '기록 비교 문구 보기'를 끄면 보이지 않는다", (tester) async {
+      final app = await _open(tester);
+      await records(app);
+      await SettingsRepository(app.db)
+          .write(SettingKeys.showRecordComparison, false);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+      await app.dispose(tester);
+    });
   });
 
   testWidgets('전체 할 일은 마감 없음 묶음을 맨 아래에 두고, 주소의 탭도 바꾼다', (tester) async {
