@@ -78,6 +78,12 @@ Future<(TestApp, ({int a, int book}))> _open(WidgetTester tester) async {
   return (app, ids);
 }
 
+/// [title] 줄을 왼쪽으로 민다.
+Future<void> _swipe(WidgetTester tester, String title) async {
+  await tester.drag(find.text(title), const Offset(-600, 0));
+  await tester.pumpAndSettle();
+}
+
 Future<Map<int, bool>> _pins(TestApp app) async =>
     switch (await WeekPinRepository(app.db).read('2026-11-16')) {
       Ok(:final value) => value,
@@ -85,6 +91,23 @@ Future<Map<int, bool>> _pins(TestApp app) async =>
     };
 
 void main() {
+  testWidgets('필수가 아닌 할 일은 묻지 않고 빼고, 줄은 제자리로 돌아온다', (tester) async {
+    final (app, ids) = await _open(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일')));
+    await tester.pumpAndSettle();
+    await _swipe(tester, '책 정리');
+    await tapText(tester, '넣기');
+    await tester.tap(find.bySemanticsLabel(RegExp('^주간 할 일')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('직접 넣음'), findsOneWidget);
+
+    await _swipe(tester, '책 정리');
+    expect(find.text(weekRemoveRequiredText), findsNothing);
+    expect(await _pins(app), {ids.book: false});
+    expect(find.text('책 정리를 이번 주 할 일에서 뺐어요'), findsOneWidget);
+    await app.dispose(tester);
+  });
+
   testWidgets('주간 할 일 맨 위에 합계 막대를, 줄에 이번 주 분량과 필수를 보인다', (tester) async {
     final (app, _) = await _open(tester);
     expect(find.textContaining(RegExp(r'^이번 주 .+ / 빈 시간 ')), findsOneWidget);
@@ -92,11 +115,9 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('필수를 길게 눌러 빼면 한 번 더 묻고, 빼면 되돌릴 수 있다', (tester) async {
+  testWidgets('필수를 밀어 빼면 한 번 더 묻고, 빼면 되돌릴 수 있다', (tester) async {
     final (app, ids) = await _open(tester);
-    await tester.longPress(find.text('과제 A'));
-    await tester.pumpAndSettle();
-    await tapText(tester, '이번 주에서 빼기');
+    await _swipe(tester, '과제 A');
     expect(find.text(weekRemoveRequiredText), findsOneWidget);
     await tapText(tester, '빼기');
     expect(await _pins(app), {ids.a: false});
@@ -109,21 +130,17 @@ void main() {
 
   testWidgets('취소하면 빼지 않는다', (tester) async {
     final (app, _) = await _open(tester);
-    await tester.longPress(find.text('과제 A'));
-    await tester.pumpAndSettle();
-    await tapText(tester, '이번 주에서 빼기');
+    await _swipe(tester, '과제 A');
     await tapText(tester, '취소');
     expect(await _pins(app), isEmpty);
     await app.dispose(tester);
   });
 
-  testWidgets('전체 할 일에서 주간에 없는 할 일을 길게 눌러 넣으면 밀리는 것을 보이고 넣는다', (tester) async {
+  testWidgets('전체 할 일에서 주간에 없는 할 일을 밀어 넣으면 밀리는 것을 보이고 넣는다', (tester) async {
     final (app, ids) = await _open(tester);
     await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일')));
     await tester.pumpAndSettle();
-    await tester.longPress(find.text('책 정리'));
-    await tester.pumpAndSettle();
-    await tapText(tester, '이번 주에 넣기');
+    await _swipe(tester, '책 정리');
     expect(find.textContaining('넣'), findsWidgets);
     await tapText(tester, '넣기');
     expect(await _pins(app), {ids.book: true});

@@ -49,6 +49,7 @@ import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -376,15 +377,13 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
             onCheck: () => _check(row),
             onOpen: () => unawaited(openTaskSheet(context, ref, row.taskId)),
             onPin: switch (content.week) {
-              final week? => () => unawaited(
-                openWeekPinSheet(
-                  context,
-                  ref,
-                  taskId: row.taskId,
-                  title: row.title,
-                  monday: week.monday,
-                  entry: row.week,
-                ),
+              final week? => () => changeWeekPin(
+                context,
+                ref,
+                taskId: row.taskId,
+                title: row.title,
+                monday: week.monday,
+                entry: row.week,
               ),
               null => null,
             },
@@ -1065,8 +1064,9 @@ class _TaskRowTile extends StatelessWidget {
   /// 줄을 눌렀을 때(작은 할 일 시트). 체크한 줄은 누를 수 없다.
   final VoidCallback onOpen;
 
-  /// 줄을 길게 눌렀을 때(이번 주에 넣기·빼기). 주간 리스트가 아직 없으면 null이다.
-  final VoidCallback? onPin;
+  /// 줄을 왼쪽으로 밀었을 때(주간 리스트에 있으면 빼기, 없으면 넣기). 주간 리스트가 아직 없으면 null이다. 밀린 줄은
+  /// 이 일이 끝나면 제자리로 돌아온다.
+  final Future<void> Function()? onPin;
 
   @override
   Widget build(BuildContext context) {
@@ -1112,11 +1112,10 @@ class _TaskRowTile extends StatelessWidget {
           color: colors.ink2,
         ),
     ];
-    return Stack(
+    final tile = Stack(
       children: [
         InkWell(
           onTap: checked ? null : onOpen,
-          onLongPress: checked ? null : onPin,
           child: Padding(
             // 오른쪽은 화살표 자리를 비운다(최종 프로토타입).
             padding: const EdgeInsets.fromLTRB(6, 15, AppSpace.screen + 22, 16),
@@ -1222,6 +1221,40 @@ class _TaskRowTile extends StatelessWidget {
           child: SizedBox(height: 1, child: ColoredBox(color: colors.edge)),
         ),
       ],
+    );
+    final pin = onPin;
+    if (pin == null || checked) return tile;
+    final action = weekPinActionText(include: row.week == null);
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: action): () => unawaited(pin()),
+      },
+      child: Dismissible(
+        key: ValueKey('week-pin-${row.taskId}'),
+        direction: DismissDirection.endToStart,
+        // 밀면 넣기·빼기를 하고 줄은 제자리로 돌린다(목록은 재계산 뒤 바뀜).
+        confirmDismiss: (_) async {
+          await pin();
+          return false;
+        },
+        background: ColoredBox(
+          color: row.week == null ? colors.tint : colors.edge,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpace.screen),
+              child: Text(
+                action,
+                style: AppText.small.copyWith(
+                  fontWeight: AppText.semibold,
+                  color: row.week == null ? colors.accent : colors.ink2,
+                ),
+              ),
+            ),
+          ),
+        ),
+        child: ColoredBox(color: colors.bg, child: tile),
+      ),
     );
   }
 }
