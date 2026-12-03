@@ -44,6 +44,7 @@ import 'package:cnu_ai_assistant/domain/fixed_block_templates.dart';
 import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/models/parse_result.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/parse_checks.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
 import 'package:cnu_ai_assistant/domain/planner/rule_conflicts.dart';
@@ -452,31 +453,51 @@ class AssistantController extends Notifier<AssistantState> {
     );
   }
 
-  /// 주간 넣기 제안이면 넣었을 때 이번 주에서 밀리는 할 일과 분(기획 답변 C-5). 미리 계산하지 못했거나 넣기가 아니면
-  /// null이다.
-  Future<List<({int taskId, int minutes})>?> _weekAddPushed(
-    AgentToolCall call,
-  ) async {
+  /// 주간 넣기·빼기 제안이면 저장하지 않고 미리 계산한 것: 넣기면 넣었을 때 이번 주에서 밀리는 할 일과 분(기획 답변
+  /// C-5), 빼기면 미루면 과부하 문구(M-6). 미리 계산하지 못했거나 주간 넣기·빼기가 아니면 둘 다 null이다.
+  Future<({List<({int taskId, int minutes})>? pushed, String? overload})>
+  _weekPreview(
+    AgentToolCall call, {
+    required DateTime now,
+    required int dayBoundaryMin,
+  }) async {
+    const none = (pushed: null, overload: null);
     final taskId = call.input['task_id'];
-    if (call.name != AgentTaskTools.weekList ||
-        call.input['action'] != 'add' ||
-        taskId is! int) {
-      return null;
-    }
+    if (call.name != AgentTaskTools.weekList || taskId is! int) return none;
+    // 카드와 같은 기준이다(`taskRequestMessages`: 'add'가 아니면 빼기).
+    final add = call.input['action'] == 'add';
     switch (await ref
         .read(planRecalculatorProvider)
-        .previewWeekPin(taskId, true)) {
+        .previewWeekPin(taskId, add)) {
       case Ok(value: final preview?):
-        return pushedByPin(preview.before, preview.after, addedTaskId: taskId);
+        return add
+            ? (
+                pushed: pushedByPin(
+                  preview.before,
+                  preview.after,
+                  addedTaskId: taskId,
+                ),
+                overload: null,
+              )
+            : (
+                pushed: null,
+                overload: deferOverloadText(
+                  action: DeferAction.remove,
+                  before: preview.beforeDays,
+                  after: preview.afterDays,
+                  now: now,
+                  dayBoundaryMin: dayBoundaryMin,
+                ),
+              );
       case Ok():
-        return null;
+        return none;
       case Err(:final error):
         appLog(
           'assistant_week_preview_failed',
           area: 'assistant',
           data: errorLogData(error),
         );
-        return null;
+        return none;
     }
   }
 
@@ -621,13 +642,18 @@ class AssistantController extends Notifier<AssistantState> {
       }
       for (final call in shown) {
         final parse = call.parse;
+        final weekPreview = parse == null
+            ? await _weekPreview(call, now: now, dayBoundaryMin: boundary)
+            : null;
+        if (!ref.mounted) return null;
         final cards = parse != null
             ? _replyTo(parse, now: now, ruleMode: ruleMode)
             : AgentTaskTools.all.contains(call.name)
             ? taskRequestMessages(
                 call.name,
                 call.input,
-                weekPushed: await _weekAddPushed(call),
+                weekPushed: weekPreview?.pushed,
+                weekOverload: weekPreview?.overload,
                 callId: call.id,
                 tasks: tasks,
                 courses: courses,

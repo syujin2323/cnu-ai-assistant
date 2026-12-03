@@ -33,6 +33,7 @@ final class MoveChoice {
     required this.when,
     required this.why,
     required this.cta,
+    this.overload,
   });
 
   final SlotOption option;
@@ -45,6 +46,10 @@ final class MoveChoice {
 
   /// 이 후보를 골랐을 때 버튼('14:00으로 옮기기').
   final String cta;
+
+  /// 이 후보로 옮기면 과부하가 되는 날이 생길 때의 미루면 과부하 문구('옮기면 목요일 계획이 4시간 30분이 돼요.',
+  /// 기획 답변 M-6). 없으면 null이다.
+  final String? overload;
 }
 
 /// 옮기기 시트에 보일 것.
@@ -70,6 +75,8 @@ final class MoveSheetContent {
 }
 
 /// [block]의 옮기기 시트. [options]는 `suggestSlots`의 결과다. [courseName]은 그 할 일의 과목 이름이다.
+/// [overloads]는 [options] 순서의 미루면 과부하 문구다(`PlanRecalculator.previewMoves`의 결과로
+/// `deferOverloadText`가 만듦). 비었거나 짧으면 나머지 후보는 문구가 없다.
 MoveSheetContent moveSheetContent({
   required PlanBlock block,
   required TaskEntry entry,
@@ -77,6 +84,7 @@ MoveSheetContent moveSheetContent({
   String? courseName,
   required DateTime now,
   required int dayBoundaryMin,
+  List<String?> overloads = const [],
 }) {
   final task = entry.task;
   return MoveSheetContent(
@@ -91,7 +99,7 @@ MoveSheetContent moveSheetContent({
       ),
     ].join(' · '),
     choices: [
-      for (final option in options)
+      for (final (i, option) in options.indexed)
         MoveChoice(
           option: option,
           when:
@@ -99,6 +107,7 @@ MoveSheetContent moveSheetContent({
               '${_range(option.span)}',
           why: _why(option, courseName),
           cta: '${withJosa(_hhmm(option.span.start), Josa.euroRo)} 옮기기',
+          overload: i < overloads.length ? overloads[i] : null,
         ),
     ],
     noneText: task.dueAt == null
