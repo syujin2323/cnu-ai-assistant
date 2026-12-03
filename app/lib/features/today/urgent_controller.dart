@@ -2,8 +2,8 @@
 //
 // 할 일을 넣은 곳(직접 추가 폼은 저장 직후, LMS는 동기화 뒤, 06 AI 비서는 저장 뒤)이 [UrgentController.check]를 부르면
 // 재배치안을 계산해 카드를 띄운다. [반영]은 [UrgentController.apply], [취소]는 [UrgentController.cancel]이다. 취소하면
-// 할 일은 그대로이고 배치 엔진이 남은 빈 자리에만 제안으로 놓는다(모자라면 시간 부족 카드). 02 홈 카드 화면은 아직
-// 없다(화면 담당).
+// 할 일은 그대로이고 배치 엔진이 남은 빈 자리에만 제안으로 놓는다(모자라면 시간 부족 카드). 02 홈은
+// `widgets/urgent_card.dart`로 그린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';

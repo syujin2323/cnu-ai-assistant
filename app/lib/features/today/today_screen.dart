@@ -37,6 +37,9 @@ import 'package:cnu_ai_assistant/features/today/recommend_controller.dart';
 import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
 import 'package:cnu_ai_assistant/features/today/shortage_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
+import 'package:cnu_ai_assistant/features/today/urgent_actions.dart';
+import 'package:cnu_ai_assistant/features/today/urgent_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/urgent_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/recommend_card.dart';
@@ -171,41 +174,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         const SizedBox(height: AppSpace.s12),
         Rise(
           delay: const Duration(milliseconds: 150),
-          child: switch (_topCard(
-            homeTopCard(
-              feedback: homeFeedback(
-                now: home.now,
-                blocks: home.blocks,
-                free: home.free,
-                answer: answer,
-              ),
-              notices: ref.watch(homeNoticesProvider).value ?? const [],
-              tasks: ref.watch(taskEntriesProvider).value ?? const [],
-              now: home.now,
-              dayBoundaryMin: home.dayBoundaryMin,
+          // 긴급 과업 재배치안은 방금 넣은 할 일에 대한 답을 기다리므로 다른 카드보다 먼저 보인다.
+          child: switch (ref.watch(urgentProvider)) {
+            final UrgentState urgent => UrgentCardView(
+              card: urgent.card,
+              onApply: () => applyUrgent(ref),
+              onCancel: ref.read(urgentProvider.notifier).cancel,
             ),
-            ref.watch(recommendProvider),
-          )) {
-            (_, final Recommendation card) => RecommendCardView(
-              card: card,
-              onAccept: () => acceptRecommendation(ref),
-              onDecline: ref.read(recommendProvider.notifier).decline,
-            ),
-            (final NoticeCard card, _) => _noticeCard(context, card),
-            (FeedbackTopCard(:final feedback), _) => FeedbackCard(
-              feedback: feedback,
-              now: home.now,
-              dayBoundaryMin: home.dayBoundaryMin,
-              actions: FeedbackActions(
-                onDid: (block) => answers.answer(block, did: true),
-                onDidNot: (block) => answers.answer(block, did: false),
-                onUndo: answers.undo,
-                onRetry: answers.retry,
-                onSkipRetry: answers.skipRetry,
-                onDismiss: answers.dismiss,
-                onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
-              ),
-            ),
+            null => _topCardView(context, home, answer, answers),
           },
         ),
         const SizedBox(height: AppSpace.s8),
@@ -259,6 +235,49 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ],
     );
   }
+
+  /// 맨 위 카드 자리(알림 카드·조기 완료 추천·피드백 카드 가운데 하나).
+  Widget _topCardView(
+    BuildContext context,
+    TodayHome home,
+    HomeAnswer? answer,
+    HomeAnswerController answers,
+  ) => switch (_topCard(
+    homeTopCard(
+      feedback: homeFeedback(
+        now: home.now,
+        blocks: home.blocks,
+        free: home.free,
+        answer: answer,
+      ),
+      notices: ref.watch(homeNoticesProvider).value ?? const [],
+      tasks: ref.watch(taskEntriesProvider).value ?? const [],
+      now: home.now,
+      dayBoundaryMin: home.dayBoundaryMin,
+    ),
+    ref.watch(recommendProvider),
+  )) {
+    (_, final Recommendation card) => RecommendCardView(
+      card: card,
+      onAccept: () => acceptRecommendation(ref),
+      onDecline: ref.read(recommendProvider.notifier).decline,
+    ),
+    (final NoticeCard card, _) => _noticeCard(context, card),
+    (FeedbackTopCard(:final feedback), _) => FeedbackCard(
+      feedback: feedback,
+      now: home.now,
+      dayBoundaryMin: home.dayBoundaryMin,
+      actions: FeedbackActions(
+        onDid: (block) => answers.answer(block, did: true),
+        onDidNot: (block) => answers.answer(block, did: false),
+        onUndo: answers.undo,
+        onRetry: answers.retry,
+        onSkipRetry: answers.skipRetry,
+        onDismiss: answers.dismiss,
+        onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
+      ),
+    ),
+  };
 
   /// 맨 위 카드와, 그 자리에 대신 보일 조기 완료 추천. 추천은 '다 끝났어요?' 다음, 제출 확인 앞이다(일정 겹침·마감
   /// 앞당김·피드백 카드 1–3번·다 끝났어요?가 먼저). 추천을 보이지 않으면 둘째 값이 null이다.
