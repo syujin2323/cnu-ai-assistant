@@ -106,7 +106,7 @@ cnu-ai-assistant/
 
 ## 화면 이동
 
-- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '할 일', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 브리핑·설정 버튼)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
+- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '할 일', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 브리핑·설정 버튼. 브리핑 버튼은 '오늘의 브리핑' 시트를 열고 01 계획(`/briefing`)은 그 시트의 [계획 세우기]가 push로 엶. decisions.md 2026-12-03)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
 
 | 경로 | 화면 | 위치 |
 |---|---|---|
@@ -143,7 +143,7 @@ cnu-ai-assistant/
 | 폴더 | 화면 (캔버스 번호) |
 |---|---|
 | `features/onboarding/` | 14 온보딩, 데모 모드 진입 |
-| `features/briefing/` | 01 계획 |
+| `features/briefing/` | 01 계획, '오늘의 브리핑' 시트 |
 | `features/today/` | 02 홈, 09 일간, 이번 주 돌아보기(`week_review_screen.dart`, 02 홈의 이번 주 카드 `widgets/week_review_card.dart`) |
 | `features/calendar/` | 11 주간, 08 월간 |
 | `features/tasks/` | 03 할 일, 04 할 일 상세(재설계 예정) |
@@ -354,6 +354,7 @@ cnu-ai-assistant/
 
 - 논리적 하루에 그날 브리핑을 아직 본 것으로 기록하지 않았으면 01 계획을 먼저 보여 줍니다(`briefingOpenedTodayProvider`). 01 계획이 화면에 뜨는 순간 그날 행의 `briefings.openedAt`을 적고(`markBriefingSeenProvider`, 이미 있으면 처음 시각을 둠. 01을 띄운 채 하루가 바뀌어 앱으로 돌아오면 새 날도 적고 그날로 다시 그림), 어느 길로 떠나든 그날은 다시 자동으로 띄우지 않습니다(decisions.md 2026-11-13 '아침 브리핑은 뜨는 순간 본 것으로 기록한다'). 적을 DB와 시각은 화면이 뜬 순간에 정하고, 그사이 데모를 끝내기 시작했거나 모드가 바뀌었으면 적지 않습니다(데모에서 본 것이 실제 DB에 적히거나 비운 데모 DB에 남지 않게). 본 것·확정한 것을 읽고 쓰는 곳은 `data/repositories/briefing_repository.dart`의 `BriefingRepository`(`isSeen`·`markSeen`·`markConfirmed`, Result) 하나입니다(90일 지난 행은 `RetentionRepository`가, 데모를 끝낼 때는 `DemoRepository.clearAll`이 지웁니다). 설정이나 기록을 읽지 못하면 본 것으로 보고 `/today`로 보내고, 적지 못하면 기록만 남깁니다(다음에 열 때 다시 뜸).
 - 브리핑은 AI를 쓰지 않고, 열 때 폰 DB(그날과 전날의 블록, 할 일, 규칙)와 배치 엔진의 마지막 결과(급한 순서와 할 일마다의 근거, `planControllerProvider`)로 계산합니다. 무엇을 보일지(어제 못 한 일, 오늘 할 일 ①–④)는 `domain/briefing.dart`의 `briefingContent`가 정하고, `features/briefing/briefing_controller.dart`의 `briefingDataProvider`(논리적 하루마다)가 내놓습니다.
+- 상단 바 브리핑 버튼이 여는 '오늘의 브리핑' 시트는 01 계획과 다른 화면입니다(decisions.md 2026-12-03). 네 줄(남은 일정, 가장 급한 일, 다음 일정, 빈 시간)은 `domain/today_briefing.dart`의 `todayBriefing`이 02 홈과 같은 값(`todayHomeProvider`의 시간표 항목·빈 시간·머리 숫자, 다음 일정은 `pickNextItem`)과 할 일 목록으로 계산하고, 시트와 provider(`todayBriefingProvider`)·여는 함수(`openTodayBriefingSheet`)는 `features/briefing/today_briefing_sheet.dart`입니다. 열어도 그날 01 계획을 본 것으로 적지 않습니다.
 - 체크는 `briefingSelectionProvider`가 들고 화면을 떠나면 버립니다(확정하지 않은 체크는 저장하지 않음). 처음에는 전에 브리핑에서 확정한 것만 체크된 채이고, 체크할 때 `domain/planner/suggest_slots.dart`의 `briefingSlot`이 오늘 자리를 찾습니다(아래 '도메인 기본값과 배치 엔진' 4단계).
 - 'N개 확정하기'·'확정한 할 일 빼기'는 `PlanBlockRepository.confirmFromBriefing`으로 오늘 시작 전인 자동 확정 블록과 브리핑 확정 블록을 지우고 고른 것을 확정 블록으로 쓰고(브리핑에서 확정한 표시, 한 번에 되돌리기), `briefings.confirmedAt`(처음 확정한 시각. 다시 확정해도 바꾸지 않음)과 `editCount`(확정하기 전에 체크를 켜고 끈 횟수를 확정할 때마다 더함)를 적습니다. 제안 자리 그대로 확정하면 그 근거를 쓰고, 다른 자리면 엔진이 그 할 일에 낸 여유도·급한 순번과 새 자리의 빈 시간 길이·고른 이유로 근거를 새로 만듭니다(`briefingDraft`. 엔진 근거가 없거나 마감이 없으면 `manual`·근거 없음). 체크가 전과 같으면('오늘 시작하기') 아무것도 쓰지 않습니다(`briefingAction`).
 - 화면 구성은 [screens.md](screens.md) '01 계획'에 있습니다. 브리핑 알림은 재설계 예정입니다.

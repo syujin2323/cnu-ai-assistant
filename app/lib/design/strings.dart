@@ -30,7 +30,7 @@ abstract final class AppStrings {
 
   // 상단 바 버튼의 이름(접근성 이름과 툴팁). docs/screens.md '상단 바'.
 
-  /// 01 계획을 연다.
+  /// '오늘의 브리핑' 시트를 연다.
   static const String openBriefing = '브리핑';
 
   /// 10 나를 연다.

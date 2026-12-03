@@ -39,6 +39,7 @@ import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
+import 'package:cnu_ai_assistant/features/briefing/today_briefing_sheet.dart';
 import 'package:cnu_ai_assistant/features/calendar/month_screen.dart';
 import 'package:cnu_ai_assistant/features/calendar/week_screen.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
@@ -633,8 +634,12 @@ class _TabShell extends ConsumerWidget {
             bottom: false,
             child: AppTopBar(
               dateText: topBarDateText(today),
-              // push라야 닫을 때 지금 탭으로 돌아온다.
-              onBriefing: () => context.push(Routes.briefing),
+              // 오늘의 브리핑 시트. [계획 세우기]는 01 계획을 push로 열어 닫을 때 지금 탭으로 돌아온다.
+              onBriefing: () => openTodayBriefingSheet(
+                context,
+                ref,
+                onPlan: () => context.push(Routes.briefing),
+              ),
               onSettings: () => shell.goBranch(_tabs.length),
             ),
           ),
