@@ -128,6 +128,29 @@ void main() {
     expect(result.benefit, '마감 여유가 45분 늘어요');
   });
 
+  test('줄어드는 블록이 있는 날이 그날 한도를 넘고 있었으면 그날 계획이 줄어든다고 보인다(Y-6 셋째)', () {
+    // 목요일(10일) 확정 블록을 45분 줄인다. 마감이 72시간 밖이라 마감 여유 이점은 없다.
+    Recommendation run({required int plannedMin}) => recommend(
+      tasks: [task(1, due: at(20, 23, 59))],
+      blocks: [block(8, 1, at(10, 9), 90)],
+      plan: PlanResult(
+        blocks: const [],
+        shortages: const [],
+        ranked: const [],
+        week: planWith([1]).week,
+        days: [
+          DayLoad(
+            date: DateTime(2026, 12, 10),
+            plannedMin: plannedMin,
+            limitMin: 240,
+          ),
+        ],
+      ),
+    )!;
+    expect(run(plannedMin: 300).benefit, '목요일 계획이 45분 줄어요');
+    expect(run(plannedMin: 240).benefit, isNull);
+  });
+
   test('남은 시간보다 긴 일은 그만큼만 권하고, 후보는 주간 리스트 → 엔진 순서 → 마감 없는 일 순서다', () {
     final short = recommend(
       tasks: [task(3, estimate: 30)],
