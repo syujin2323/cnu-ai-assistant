@@ -14,6 +14,12 @@
 // 누르면: 할 일 블록 → [DayTimeline.onBlockTap](근거 시트), 블록의 체크 → [DayTimeline.onBlockCheck], 수업·일정 →
 // [DayTimeline.onItemTap](일정 정보 시트), 빈 시간 → [DayTimeline.onFreeTap](빈 시간에 놓기 시트). 넘기지 않은 쪽은
 // 누를 수 없다.
+// 끌어 옮기기([DayTimeline.onBlockDrop], 02 홈): 안 끝난 확정 블록을 길게 누르면 들리고, 손가락을 따라 위아래로
+// 움직이며 왼쪽에 놓일 시각(5분 단위)을 보인다. 화면 위아래 끝 가까이 끌면 목록이 그쪽으로 스크롤된다. 놓으면 그
+// 시각을 부르는 쪽에 넘기고 카드는 제자리로 돌아간다(판정과 저장은 부르는 쪽, 저장되면 새 자리로 다시 그림).
+// 블록 모양은 그대로이고 손잡이는 두지 않는다. 읽기 도구는 근거 시트의 [옮기기]로 옮긴다.
+
+import 'dart:async';
 
 import 'package:cnu_ai_assistant/design/course_colors.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
@@ -24,16 +30,18 @@ import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/dashed_border.dart';
 import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/drag_move.dart';
 import 'package:cnu_ai_assistant/domain/models/fixed_block.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/text/task_kind_text.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 /// 세로 하루 시간표.
-class DayTimeline extends StatelessWidget {
+class DayTimeline extends StatefulWidget {
   const DayTimeline({
     super.key,
     required this.layout,
@@ -45,6 +53,7 @@ class DayTimeline extends StatelessWidget {
     this.onBlockTap,
     this.onBlockCheck,
     this.onFreeTap,
+    this.onBlockDrop,
   });
 
   /// 자리 계산 결과([layoutDayTimeline]).
@@ -67,12 +76,128 @@ class DayTimeline extends StatelessWidget {
   final ValueChanged<BlockItem>? onBlockCheck;
   final ValueChanged<TimeSpan>? onFreeTap;
 
+  /// 끌어 놓은 할 일 블록과 놓은 시작 시각(5분 단위로 맞추기 전). 넘기지 않으면 끌 수 없다.
+  final void Function(BlockItem item, DateTime start)? onBlockDrop;
+
   /// 왼쪽 시 칸의 너비(카드는 그 오른쪽부터).
   static const double hourColumn = 48;
 
   @override
+  State<DayTimeline> createState() => _DayTimelineState();
+}
+
+class _DayTimelineState extends State<DayTimeline> {
+  /// 끄는 카드의 [TimelineLayout.entries] 순번. 끌지 않으면 null이다.
+  int? _dragIndex;
+
+  /// 끄는 카드가 처음 자리에서 움직인 거리(pt). 끄는 동안 목록이 스크롤된 만큼을 더한다.
+  double _dragDy = 0;
+
+  /// 손가락이 처음 자리에서 움직인 거리(목록 스크롤 제외).
+  double _fingerDy = 0;
+
+  /// 끌기를 시작할 때 목록의 스크롤 위치.
+  double _scrollStart = 0;
+
+  /// 화면 끝 가까이 끌 때 목록을 스크롤하는 타이머.
+  Timer? _autoScroll;
+
+  /// 마지막 손가락 위치(화면 좌표).
+  Offset? _finger;
+
+  /// 끌 때 스크롤하는 끝 영역의 높이와 한 번(16ms)에 움직이는 거리.
+  static const double _edge = 56;
+  static const double _scrollStep = 8;
+
+  DayTimeline get _w => widget;
+
+  @override
+  void dispose() {
+    _autoScroll?.cancel();
+    super.dispose();
+  }
+
+  ScrollPosition? get _scroll => Scrollable.maybeOf(context)?.position;
+
+  void _dragStart(int index) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dragIndex = index;
+      _dragDy = 0;
+      _fingerDy = 0;
+      _scrollStart = _scroll?.pixels ?? 0;
+    });
+    _autoScroll?.cancel();
+    _autoScroll = Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) => _tickScroll(),
+    );
+  }
+
+  void _dragMove(LongPressMoveUpdateDetails details) {
+    _finger = details.globalPosition;
+    _fingerDy = details.offsetFromOrigin.dy;
+    _updateDy();
+  }
+
+  void _updateDy() {
+    final scrolled = (_scroll?.pixels ?? _scrollStart) - _scrollStart;
+    setState(() => _dragDy = _fingerDy + scrolled);
+  }
+
+  /// 손가락이 목록의 위나 아래 끝 가까이 있으면 그쪽으로 조금 스크롤한다.
+  void _tickScroll() {
+    final finger = _finger;
+    final scrollable = Scrollable.maybeOf(context);
+    if (finger == null || scrollable == null) return;
+    final box = scrollable.context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final local = box.globalToLocal(finger).dy;
+    final position = scrollable.position;
+    final double step;
+    if (local < _edge) {
+      step = -_scrollStep;
+    } else if (local > box.size.height - _edge) {
+      step = _scrollStep;
+    } else {
+      return;
+    }
+    final next = (position.pixels + step).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (next == position.pixels) return;
+    position.jumpTo(next);
+    _updateDy();
+  }
+
+  void _dragEnd(BlockItem item) {
+    final start = _dropStart(item);
+    _dragReset();
+    _w.onBlockDrop?.call(item, start);
+  }
+
+  void _dragReset() {
+    _autoScroll?.cancel();
+    _autoScroll = null;
+    _finger = null;
+    setState(() {
+      _dragIndex = null;
+      _dragDy = 0;
+    });
+  }
+
+  /// 지금 끄는 자리의 시작 시각(맞추기 전).
+  DateTime _dropStart(BlockItem item) => item.block.startAt.add(
+    Duration(seconds: (_dragDy / TimelineMetrics.hourHeight * 3600).round()),
+  );
+
+  @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final layout = _w.layout;
+    final dragIndex = _dragIndex;
+    final dragEntry = dragIndex == null ? null : layout.entries[dragIndex];
     return SizedBox(
       height: layout.height,
       child: Stack(
@@ -103,61 +228,122 @@ class DayTimeline extends StatelessWidget {
                 ),
               ),
           for (var i = 0; i < layout.entries.length; i++)
-            Positioned(
-              left: hourColumn,
-              right: 0,
-              top: layout.entries[i].top,
-              height: layout.entries[i].height,
-              child: Rise(
-                style: RiseStyle.homeCard,
-                delay:
-                    Duration(milliseconds: 140) +
-                    AppMotion.staggerListHomeCard * i,
-                child: _entry(layout.entries[i]),
-              ),
-            ),
+            if (i != dragIndex) _positioned(i),
           if (layout.nowTop case final top?)
             Positioned(
+              key: const ValueKey('now-line'),
               left: 0,
               right: 0,
               top: top - 10,
               height: 20,
-              child: _NowLine(now: now),
+              child: _NowLine(now: _w.now),
+            ),
+          // 끄는 카드는 다른 카드 위에 그린다.
+          if (dragIndex != null) _positioned(dragIndex),
+          if (dragEntry case TimelineCard(item: final BlockItem item))
+            Positioned(
+              key: const ValueKey('drag-time'),
+              left: 0,
+              top: dragEntry.top + _dragDy - 10,
+              height: 20,
+              child: _TimePill(
+                time: snapDragStart(_dropStart(item)),
+                color: colors.accent,
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _entry(TimelineEntry entry) => switch (entry) {
-    TimelineCard() => _ItemCard(
-      card: entry,
-      title: _title(entry.item),
-      now: now,
-      dayBoundaryMin: dayBoundaryMin,
-      onTap: switch (entry.item) {
-        final BlockItem item when onBlockTap != null => () => onBlockTap!(item),
-        BlockItem() => null,
-        final item when onItemTap != null => () => onItemTap!(item),
-        _ => null,
-      },
-      onCheck: entry.item is BlockItem && onBlockCheck != null
-          ? () => onBlockCheck!(entry.item as BlockItem)
-          : null,
+  /// [index]번 카드. 순서를 바꿔 그려도(끄는 카드는 맨 위) 카드 상태가 섞이지 않게 순번을 키로 둔다.
+  Widget _positioned(int index) {
+    final entry = _w.layout.entries[index];
+    final dragging = index == _dragIndex;
+    // 끄는 동안 그림자만 더한다. 위젯 모양(DecoratedBox → Rise)은 늘 같게 두어, 들 때 카드와 그 안의 끌기
+    // 인식기가 새로 만들어져 끌기가 끊기지 않게 한다.
+    return Positioned(
+      key: ValueKey(index),
+      left: DayTimeline.hourColumn,
+      right: 0,
+      top: entry.top + (dragging ? _dragDy : 0),
+      height: entry.height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.timetableBlock),
+          boxShadow: [
+            if (dragging)
+              BoxShadow(
+                color: AppColors.of(context).ink.withValues(alpha: 0.18),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+          ],
+        ),
+        child: Rise(
+          style: RiseStyle.homeCard,
+          delay:
+              const Duration(milliseconds: 140) +
+              AppMotion.staggerListHomeCard * index,
+          child: _entry(entry, index),
+        ),
+      ),
+    );
+  }
+
+  Widget _entry(TimelineEntry entry, int index) => switch (entry) {
+    TimelineCard() => _draggable(
+      entry,
+      index,
+      _ItemCard(
+        card: entry,
+        title: _title(entry.item),
+        now: _w.now,
+        dayBoundaryMin: _w.dayBoundaryMin,
+        onTap: switch (entry.item) {
+          final BlockItem item when _w.onBlockTap != null =>
+            () => _w.onBlockTap!(item),
+          BlockItem() => null,
+          final item when _w.onItemTap != null => () => _w.onItemTap!(item),
+          _ => null,
+        },
+        onCheck: entry.item is BlockItem && _w.onBlockCheck != null
+            ? () => _w.onBlockCheck!(entry.item as BlockItem)
+            : null,
+      ),
     ),
     TimelineSoft(:final item) => _SoftCard(item: item),
     TimelineFree(:final span) => _FreeCard(
       span: span,
-      onTap: onFreeTap == null ? null : () => onFreeTap!(span),
+      onTap: _w.onFreeTap == null ? null : () => _w.onFreeTap!(span),
     ),
     TimelineSlot(:final span) =>
-      onFreeTap == null
+      _w.onFreeTap == null
           ? const SizedBox.shrink()
-          : _SlotButton(span: span, onTap: () => onFreeTap!(span)),
+          : _SlotButton(span: span, onTap: () => _w.onFreeTap!(span)),
   };
 
+  /// 끌 수 있는 카드(안 끝난 확정 블록이고 [DayTimeline.onBlockDrop]이 있음)면 길게 눌러 끌게 감싼다.
+  Widget _draggable(TimelineCard card, int index, Widget child) {
+    final item = card.item;
+    if (_w.onBlockDrop == null ||
+        item is! BlockItem ||
+        !canDragBlock(item.block)) {
+      return child;
+    }
+    return GestureDetector(
+      onLongPressStart: (_) => _dragStart(index),
+      onLongPressMoveUpdate: _dragMove,
+      onLongPressEnd: (_) => _dragEnd(item),
+      onLongPressCancel: () {
+        if (_dragIndex != null) _dragReset();
+      },
+      child: child,
+    );
+  }
+
   String _title(DayItem item) => switch (item) {
-    ClassItem(:final slot) => courseNames[slot.courseId] ?? '수업',
+    ClassItem(:final slot) => _w.courseNames[slot.courseId] ?? '수업',
     EventItem(:final event) => event.title,
     FixedItem(:final block) => block.name,
     BlockItem(:final entry) => entry?.task.title ?? '할 일',
@@ -698,6 +884,44 @@ class _FreeCard extends StatelessWidget {
                 minHeight: 0,
                 maxHeight: double.infinity,
                 child: row,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 끄는 카드가 놓일 시각의 알약(시 칸 위, 지금 선의 시각 알약과 같은 꼴).
+class _TimePill extends StatelessWidget {
+  const _TimePill({required this.time, required this.color});
+
+  final DateTime time;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              hhmmText(time.hour * 60 + time.minute),
+              maxLines: 1,
+              style: AppText.caption.copyWith(
+                fontSize: 11,
+                height: 1,
+                fontWeight: AppText.semibold,
+                color: colors.onStrong,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

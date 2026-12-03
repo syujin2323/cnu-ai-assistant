@@ -704,20 +704,24 @@ void main() {
       expect(await db.select(db.undoLog).getSingleOrNull(), isNull);
     });
 
-    test('다시 남은 일로 돌리면 끝낸 시각을 지우고, 되돌리면 끝낸 상태로 돌아간다', () async {
+    test('다시 남은 일로 돌리면 끝낸 시각과 걸린 시간을 지우고, 되돌리면 끝낸 상태로 돌아간다', () async {
       final id = await addTask();
       expect(_ok(await repository.complete(id, now: now)), isTrue);
+      expect(_ok(await repository.setActualMin(id, 40, now: now)), isTrue);
       final later = now.add(const Duration(minutes: 1));
       expect(_ok(await repository.reopen(id, now: later)), isTrue);
       final reopened = (await taskById(id))!;
       expect(reopened.status, TaskStatus.todo);
       expect(reopened.completedAt, isNull);
+      expect(reopened.actualMin, isNull);
+      expect(reopened.actualAt, isNull);
       expect(_ok(await repository.reopen(id, now: later)), isFalse);
 
       expect(_ok(await undo.undoLast(now: later)), isTrue);
       final task = (await taskById(id))!;
       expect(task.status, TaskStatus.done);
       expect(task.completedAt, now);
+      expect(task.actualMin, 40);
     });
   });
 
