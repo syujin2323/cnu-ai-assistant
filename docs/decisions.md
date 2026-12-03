@@ -1446,3 +1446,10 @@
 - 이유: 프로토타입 검색 칸의 안내 문구가 '일정, 할 일 검색'이다. 과목 이름은 학생이 할 일을 찾을 때 가장 먼저 떠올리는 말이고, 따로 저장할 것이 없다. 검색어를 저장하지 않으면 폰 DB 표를 늘리지 않아도 된다. 결과 화면을 새로 만들지 않고 있는 시트를 열면 할 일 상세(재설계 예정)를 건드리지 않는다.
 - 다른 후보: 수업·고정 일정도 찾기, 최근 검색어 저장하기, 결과를 누르면 그 날짜의 09 일간 열기.
 - 영향: screens.md '하단 탭과 AI 비서 버튼'·'상단 바'·새 절 '검색', architecture.md '화면 이동'·'화면과 기능 폴더', `app/lib/domain/search.dart`, `app/lib/features/search/search_screen.dart`, `app/lib/data/repositories/event_repository.dart`(`watchAll`), `app/lib/app/providers.dart`(`allEventsProvider`), `app/lib/app/router.dart`(`Routes.search`), `app/lib/design/widgets/app_top_bar.dart`, `app/lib/design/icons.dart`·`icon_svgs.dart`(`search`), `app/lib/design/strings.dart`(`openSearch`).
+
+## 2026-12-03 02 홈 끌어 옮기기는 블록을 길게 눌러 든다
+
+- 결정: 02 홈 오늘 시간표의 끌어 옮기기는 안 끝난 확정 블록을 길게 눌러 든다. 블록에 손잡이를 그리지 않고, 손잡이를 누르자마자 드는 동작도 두지 않는다(관리자 결정). 09 일간에는 이번에 넣지 않는다(관리자 결정). 놓을 수 있는지는 끄는 블록을 뺀 일정으로 다시 계산한 배치 엔진의 빈 시간에 통째로 드는지로 보고, 안 되면 이유 하나(지난 시간, 마감 뒤, 하루 창 밖, 수업, 고정 일정, 일정, 다른 할 일, 이동, 식사, 피할 시간 순서)를 토스트로 보인다.
+- 이유: 새 프로토타입에서는 화면 흐름과 기능만 가져오고 디자인은 지금 앱의 것을 그대로 쓴다(관리자 결정). 지금 블록에는 손잡이가 없다. 판정을 배치 엔진의 빈 시간으로 하면 놓은 블록이 재계산과 다른 화면의 빈 시간과 어긋나지 않는다.
+- 다른 후보: 블록 오른쪽에 손잡이 아이콘을 더해 누르자마자 들기(이전 screens.md), 09 일간에도 함께 넣기.
+- 영향: screens.md '02 홈', architecture.md '화면과 기능 폴더', `app/lib/domain/drag_move.dart`, `app/lib/design/widgets/day_timeline.dart`(`onBlockDrop`), `app/lib/features/today/block_actions.dart`(`dropDraggedBlock`), `app/lib/features/today/today_screen.dart`.
