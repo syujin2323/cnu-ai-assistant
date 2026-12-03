@@ -149,7 +149,11 @@ enum AppIconName {
   discussion(IconSvgs.discussion),
 
   /// 내 규칙(조절 막대).
-  rule(IconSvgs.rule);
+  rule(IconSvgs.rule),
+
+  /// 설정(톱니바퀴). 상단 바의 설정 버튼.
+  settings(IconSvgs.settings),
+  search(IconSvgs.search);
 
   const AppIconName(this.svg);
 

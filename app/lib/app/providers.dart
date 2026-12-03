@@ -52,6 +52,7 @@ import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/class_slot_entry.dart';
 import 'package:cnu_ai_assistant/domain/models/course.dart';
+import 'package:cnu_ai_assistant/domain/models/event.dart';
 import 'package:cnu_ai_assistant/domain/models/fixed_block.dart';
 import 'package:cnu_ai_assistant/domain/models/lms_session_state.dart';
 import 'package:cnu_ai_assistant/domain/models/rule.dart';
@@ -302,6 +303,11 @@ final lmsItemChangeRepositoryProvider = Provider<LmsItemChangeRepository>(
 /// 일정 저장소(`events` 표). 지금 모드의 폰 DB를 본다.
 final eventRepositoryProvider = Provider<EventRepository>(
   (ref) => EventRepository(ref.watch(databaseProvider)),
+);
+
+/// 모든 일정(시작 순서). 검색 화면이 쓴다.
+final allEventsProvider = StreamProvider<List<Event>>(
+  (ref) => ref.watch(eventRepositoryProvider).watchAll(),
 );
 
 /// 고정 일정 저장소(`fixed_blocks` 표). 지금 모드의 폰 DB를 본다.

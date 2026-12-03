@@ -3,6 +3,7 @@
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/task_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -195,5 +196,17 @@ void main() {
     expect(sheet(lms(1)).levels!.text, '중요도 보통 · 난이도 보통');
     expect(sheet(personal(2)).levels!.text, '중요도 낮음 · 난이도 보통');
     expect(sheet(lms(3, kind: TaskKind.video)).levels!.text, '중요도 보통');
+  });
+
+  test('중요도·난이도를 고른 뒤의 토스트', () {
+    expect(
+      taskLevelToast(TaskLevelAxis.importance, TaskLevel.high),
+      '중요도를 높음으로 바꿨어요',
+    );
+    expect(
+      taskLevelToast(TaskLevelAxis.difficulty, TaskLevel.low),
+      '난이도를 낮음으로 바꿨어요',
+    );
+    expect(taskLevelToast(TaskLevelAxis.importance, null), '중요도를 자동으로 돌렸어요');
   });
 }
