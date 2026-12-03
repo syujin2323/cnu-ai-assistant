@@ -1,7 +1,7 @@
 // 작은 할 일 시트. docs/screens.md '할 일 시트'.
 //
 // 근거 시트(`design/widgets/block_sheet.dart`) 모양으로 머리·제목·마감, 예상 시간 칩과 '[{말한 값}으로 두기]',
-// 중요도·난이도 칩, 이 할 일의 블록, [끝내기]와 [지우기]·[숨기기]를 그린다. 보일 것은 `domain/task_sheet.dart`의
+// 중요도·난이도 칩, 이 할 일의 블록, [빈 시간에 놓기], [끝내기]와 [지우기]·[숨기기]를 그린다. 보일 것은 `domain/task_sheet.dart`의
 // [TaskSheetContent]이다. 예상 시간 칩·'말한 값으로 두기'·중요도·난이도는 시트를 닫지 않고 콜백
 // ([TaskSheet.onEstimate]·[TaskSheet.onKeepSaid]·[TaskSheet.onLevel])을 부르며, 그 밖의 동작은 고른 것
 // ([TaskSheetAction])을 돌려주며 닫는다. 중요도·난이도 칩을 누르면 그 아래에 낮음·보통·높음·자동을 펼친다.
@@ -34,6 +34,11 @@ final class TaskSheetRemove extends TaskSheetAction {
   const TaskSheetRemove();
 }
 
+/// [빈 시간에 놓기](노션 명세 할 일 상세의 '배치 버튼'): 놓을 자리를 고르는 시트를 연다.
+final class TaskSheetPlace extends TaskSheetAction {
+  const TaskSheetPlace();
+}
+
 /// 블록 줄을 눌러 근거 시트를 연다.
 final class TaskSheetOpenBlock extends TaskSheetAction {
   const TaskSheetOpenBlock(this.block);
@@ -50,7 +55,11 @@ class TaskSheet extends StatefulWidget {
     required this.onEstimate,
     required this.onKeepSaid,
     required this.onLevel,
+    this.canPlace = false,
   });
+
+  /// [빈 시간에 놓기]를 두는지(남은 할 일이고 남은 작업 시간이 있을 때).
+  final bool canPlace;
 
   /// 할 일 종류(머리의 아이콘).
   final TaskKind kind;
@@ -220,6 +229,21 @@ class _TaskSheetState extends State<TaskSheet> {
             )
           else
             for (final line in content.blocks) _BlockRow(line: line),
+          if (widget.canPlace) ...[
+            const SizedBox(height: AppSpace.s4),
+            Press(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pop(const TaskSheetPlace()),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: size,
+                  foregroundColor: colors.accent,
+                ),
+                icon: AppIcon(AppIconName.plus, size: 16, color: colors.accent),
+                label: const Text('빈 시간에 놓기'),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.s16),
           if (content.remaining) ...[
             Press(
