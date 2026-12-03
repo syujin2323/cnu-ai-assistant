@@ -16,6 +16,7 @@
 // 문구다.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -37,6 +38,7 @@ import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/models/sync_run.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
+import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/task_list.dart';
 import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
@@ -45,11 +47,13 @@ import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/record_comparison_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
+import 'package:cnu_ai_assistant/features/tasks/week_pin_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -310,6 +314,14 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                       child: _Comparison(text: text),
                     ),
                   ),
+              if (_tab == TaskListTab.weekly)
+                if (value.week case final week?)
+                  _padded(
+                    Rise(
+                      delay: const Duration(milliseconds: 120),
+                      child: _WeekBar(week: week),
+                    ),
+                  ),
               _padded(
                 Rise(
                   delay: const Duration(milliseconds: 140),
@@ -350,6 +362,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                 _padded(
                   _EmptyState(
                     empty: empty,
+                    weekPlanned: value.week != null,
                     otherCount: value.otherCount,
                     status: status,
                     onAdd: () => _openAdd(context),
@@ -417,6 +430,17 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                 _pending.containsKey(row.taskId) || _gone.contains(row.taskId),
             onCheck: () => _check(row),
             onOpen: () => unawaited(openTaskSheet(context, ref, row.taskId)),
+            onPin: switch (content.week) {
+              final week? => () => changeWeekPin(
+                context,
+                ref,
+                taskId: row.taskId,
+                title: row.title,
+                monday: week.monday,
+                entry: row.week,
+              ),
+              null => null,
+            },
           ),
         ),
     ],
@@ -1031,6 +1055,87 @@ class _Comparison extends StatelessWidget {
   }
 }
 
+/// 주간 할 일 맨 위 막대: '이번 주 {합계} / 빈 시간 {가용}'과 막대, 완료한 시간. 막대는 빈 시간을 길이로 두고
+/// 합계를 칠하며(넘으면 끝까지 경고색) 그 안에 완료한 시간을 진하게 칠한다.
+class _WeekBar extends StatelessWidget {
+  const _WeekBar({required this.week});
+
+  final WeekPlan week;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final over = week.quotaMin > week.availableMin;
+    final whole = math.max(1, math.max(week.quotaMin, week.availableMin));
+    final done = weekDoneText(week);
+    return Semantics(
+      container: true,
+      label: [weekBarText(week), ?done].join(', '),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    weekBarText(week),
+                    style: AppText.small.copyWith(
+                      fontWeight: AppText.semibold,
+                      color: over ? colors.alert : colors.ink,
+                    ),
+                  ),
+                ),
+                if (done != null)
+                  Text(
+                    done,
+                    style: AppText.caption.copyWith(color: colors.muted),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.s4 + 2),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 6,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    double width(int minutes) =>
+                        constraints.maxWidth * math.min(1, minutes / whole);
+                    return Stack(
+                      children: [
+                        Positioned.fill(child: ColoredBox(color: colors.edge)),
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: width(week.quotaMin),
+                          child: ColoredBox(
+                            color: over ? colors.alert : colors.tint,
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: width(math.min(week.doneMin, week.quotaMin)),
+                          child: ColoredBox(color: colors.accent),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 할 일 한 줄: 동그라미, 머리, 제목, 마감과 덧줄(마감 변경·영상 길이·계획·안내).
 class _TaskRowTile extends StatelessWidget {
   const _TaskRowTile({
@@ -1038,6 +1143,7 @@ class _TaskRowTile extends StatelessWidget {
     required this.checked,
     required this.onCheck,
     required this.onOpen,
+    this.onPin,
   });
 
   final TaskRow row;
@@ -1049,11 +1155,22 @@ class _TaskRowTile extends StatelessWidget {
   /// 줄을 눌렀을 때(작은 할 일 시트). 체크한 줄은 누를 수 없다.
   final VoidCallback onOpen;
 
+  /// 줄을 왼쪽으로 밀었을 때(주간 리스트에 있으면 빼기, 없으면 넣기). 주간 리스트가 아직 없으면 null이다. 밀린 줄은
+  /// 이 일이 끝나면 제자리로 돌아온다.
+  final Future<void> Function()? onPin;
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final task = row.entry.task;
     final lines = <Widget>[
+      if (row.week case final week?)
+        _Line(
+          icon: AppIcon(AppIconName.flag, size: 13, color: colors.accent),
+          text: weekRowText(week),
+          color: week.required ? colors.accent : colors.ink2,
+          bold: week.required,
+        ),
       if (row.dueChange case final change?)
         _Line(
           icon: AppIcon(AppIconName.clock, size: 13, color: colors.accent),
@@ -1086,7 +1203,7 @@ class _TaskRowTile extends StatelessWidget {
           color: colors.ink2,
         ),
     ];
-    return Stack(
+    final tile = Stack(
       children: [
         InkWell(
           onTap: checked ? null : onOpen,
@@ -1195,6 +1312,40 @@ class _TaskRowTile extends StatelessWidget {
           child: SizedBox(height: 1, child: ColoredBox(color: colors.edge)),
         ),
       ],
+    );
+    final pin = onPin;
+    if (pin == null || checked) return tile;
+    final action = weekPinActionText(include: row.week == null);
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: action): () => unawaited(pin()),
+      },
+      child: Dismissible(
+        key: ValueKey('week-pin-${row.taskId}'),
+        direction: DismissDirection.endToStart,
+        // 밀면 넣기·빼기를 하고 줄은 제자리로 돌린다(목록은 재계산 뒤 바뀜).
+        confirmDismiss: (_) async {
+          await pin();
+          return false;
+        },
+        background: ColoredBox(
+          color: row.week == null ? colors.tint : colors.edge,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpace.screen),
+              child: Text(
+                action,
+                style: AppText.small.copyWith(
+                  fontWeight: AppText.semibold,
+                  color: row.week == null ? colors.accent : colors.ink2,
+                ),
+              ),
+            ),
+          ),
+        ),
+        child: ColoredBox(color: colors.bg, child: tile),
+      ),
     );
   }
 }
@@ -1510,6 +1661,7 @@ class _DoneRowTile extends StatelessWidget {
 class _EmptyState extends ConsumerWidget {
   const _EmptyState({
     required this.empty,
+    required this.weekPlanned,
     required this.otherCount,
     required this.status,
     required this.onAdd,
@@ -1518,6 +1670,9 @@ class _EmptyState extends ConsumerWidget {
   });
 
   final TaskListEmpty empty;
+
+  /// 배치 엔진이 주간 리스트를 만들었는지(주간 탭의 빈 화면 문구가 바뀜).
+  final bool weekPlanned;
   final int otherCount;
   final LmsStatus? status;
   final VoidCallback onAdd;
@@ -1534,6 +1689,11 @@ class _EmptyState extends ConsumerWidget {
     final today = logicalDate(now, dayBoundaryMin: boundary);
     final weekEnd = DateTime(today.year, today.month, today.day + 7);
     final (title, lines, button) = switch (empty) {
+      TaskListEmpty.notThisWeek when weekPlanned => (
+        '이번 주에 잡을 할 일이 없어요',
+        ['나머지 할 일 $otherCount개는 전체 할 일에 있어요'],
+        _EmptyButton(label: '전체 할 일 보기', onTap: onAll),
+      ),
       TaskListEmpty.notThisWeek => (
         '7일 안에 마감인 할 일이 없어요',
         [
