@@ -168,7 +168,7 @@ void main() {
     final block =
         await (db.select(db.planBlocks)
               ..where((b) => b.status.equalsValue(PlanBlockStatus.confirmed))
-              ..where((b) => b.startAt.equals(DateTime(2026, 11, 13, 13))))
+              ..where((b) => b.startAt.equalsValue(DateTime(2026, 11, 13, 13))))
             .getSingle();
     // 월요일(11-16)에 하루 최대 공부량(데모 규칙 4시간)만큼 확정 블록을 둔다.
     await db
