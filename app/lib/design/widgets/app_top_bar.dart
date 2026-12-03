@@ -1,0 +1,67 @@
+// 상단 바. docs/screens.md '상단 바', docs/architecture.md '화면 이동'.
+//
+// 하단 탭의 첫 화면들(02 홈, 03 할 일, 11 주간, 08 월간) 위에 고정으로 둔다. 왼쪽에 오늘 날짜와 요일, 오른쪽에
+// 브리핑(01 계획)과 설정(10 나) 버튼이다. 검색 버튼은 검색 PR에서 더한다. 누르는 동작은 부르는 쪽(하단 탭 셸)이
+// 정한다.
+
+import 'package:cnu_ai_assistant/design/icons.dart';
+import 'package:cnu_ai_assistant/design/strings.dart';
+import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// 하단 탭 화면 위에 고정된 상단 바. 버튼은 누를 영역이 48pt 이상이다.
+class AppTopBar extends StatelessWidget {
+  const AppTopBar({
+    super.key,
+    required this.dateText,
+    required this.onBriefing,
+    required this.onSettings,
+  });
+
+  /// 오늘 날짜와 요일('12월 2일 수요일').
+  final String dateText;
+
+  /// 브리핑 버튼을 눌렀을 때.
+  final VoidCallback onBriefing;
+
+  /// 설정 버튼을 눌렀을 때.
+  final VoidCallback onSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.screen,
+        AppSpace.s8,
+        AppSpace.s8,
+        0,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                dateText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.heading,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: AppStrings.openBriefing,
+            onPressed: onBriefing,
+            icon: AppIcon(AppIconName.doc, color: colors.ink),
+          ),
+          IconButton(
+            tooltip: AppStrings.openSettings,
+            onPressed: onSettings,
+            icon: AppIcon(AppIconName.settings, color: colors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
