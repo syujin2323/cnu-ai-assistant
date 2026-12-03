@@ -428,7 +428,9 @@ void main() {
 
         expect(find.text('기록했어요'), findsNothing);
         await toTop(tester);
-        expect(find.text('다음 할 일'), findsOneWidget);
+        // 예상(과제 기본 1시간)만큼 한 블록에 답했으므로 재계산이 '다 끝났어요?' 알림을 만들고, 그 카드가 피드백
+        // 카드의 '다음 할 일'보다 먼저 보인다(docs/screens.md '02 홈' 알림 카드 순서).
+        expect(find.text('과제 1 다 끝났어요?'), findsOneWidget);
         expect(await statusOf(app.db, ids.past), PlanBlockStatus.done);
         expect(await app.db.select(app.db.undoLog).get(), isEmpty);
 
@@ -448,7 +450,9 @@ void main() {
 
         expect(find.text('기록했어요'), findsNothing);
         await toTop(tester);
-        expect(find.text('다음 할 일'), findsOneWidget);
+        // 예상(과제 기본 1시간)만큼 한 블록에 답했으므로 재계산이 '다 끝났어요?' 알림을 만들고, 그 카드가 피드백
+        // 카드의 '다음 할 일'보다 먼저 보인다(docs/screens.md '02 홈' 알림 카드 순서).
+        expect(find.text('과제 1 다 끝났어요?'), findsOneWidget);
 
         await app.dispose(tester);
       });

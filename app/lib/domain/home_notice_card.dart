@@ -3,7 +3,7 @@
 //
 // 02 홈은 카드를 하나만 보인다. 여러 카드가 함께 맞으면 일정 겹침 → 마감 앞당김 → 지금 피드백 카드의 1–3번(방금 한
 // 답, 끝났는데 답 없음) → 다 끝났어요? → (조기 완료 추천, 추천 PR) → 제출 확인 → LMS에서 사라짐 → 세 번 못 함 → 지금
-// 피드백 카드의 4–7번 순서다. 화면은 아직 이 함수를 쓰지 않는다(화면 담당). 문구는 디자인 전 임시 문구다.
+// 피드백 카드의 4–7번 순서다. 02 홈(`features/today/today_screen.dart`)이 부른다. 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/domain/home_feedback.dart';
 import 'package:cnu_ai_assistant/domain/models/home_notice.dart';

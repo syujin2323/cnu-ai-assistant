@@ -25,8 +25,13 @@ import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
+import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
+import 'package:cnu_ai_assistant/domain/task_took.dart';
+import 'package:cnu_ai_assistant/features/today/home_notice_actions.dart';
+import 'package:cnu_ai_assistant/features/today/home_notice_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_review_card.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,25 +178,34 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         const SizedBox(height: AppSpace.s12),
         Rise(
           delay: const Duration(milliseconds: 150),
-          child: FeedbackCard(
+          child: switch (homeTopCard(
             feedback: homeFeedback(
               now: home.now,
               blocks: home.blocks,
               free: home.free,
               answer: answer,
             ),
+            notices: ref.watch(homeNoticesProvider).value ?? const [],
+            tasks: ref.watch(taskEntriesProvider).value ?? const [],
             now: home.now,
             dayBoundaryMin: home.dayBoundaryMin,
-            actions: FeedbackActions(
-              onDid: (block) => answers.answer(block, did: true),
-              onDidNot: (block) => answers.answer(block, did: false),
-              onUndo: answers.undo,
-              onRetry: answers.retry,
-              onSkipRetry: answers.skipRetry,
-              onDismiss: answers.dismiss,
-              onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
+          )) {
+            final NoticeCard card => _noticeCard(context, card),
+            FeedbackTopCard(:final feedback) => FeedbackCard(
+              feedback: feedback,
+              now: home.now,
+              dayBoundaryMin: home.dayBoundaryMin,
+              actions: FeedbackActions(
+                onDid: (block) => answers.answer(block, did: true),
+                onDidNot: (block) => answers.answer(block, did: false),
+                onUndo: answers.undo,
+                onRetry: answers.retry,
+                onSkipRetry: answers.skipRetry,
+                onDismiss: answers.dismiss,
+                onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
+              ),
             ),
-          ),
+          },
         ),
         const SizedBox(height: AppSpace.s8),
         Semantics(
@@ -240,6 +254,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 02 홈 알림 카드. 버튼과 칩은 `home_notice_actions.dart`가 저장한다.
+  Widget _noticeCard(BuildContext context, NoticeCard card) {
+    final entry = ref
+        .watch(taskEntriesProvider)
+        .value
+        ?.where((entry) => entry.task.id == card.notice.taskId)
+        .firstOrNull;
+    final config = ref.watch(plannerConfigProvider);
+    return NoticeCardView(
+      key: ValueKey('notice-${card.notice.id}'),
+      card: card,
+      partialChoices: entry == null || config == null
+          ? const []
+          : partialGoalChoices(entry, config),
+      estimate: entry == null || config == null
+          ? null
+          : tookEstimate(entry, config),
+      onAction: (action) => runNoticeAction(context, ref, card, action),
+      onMinutes: (kind, minutes) =>
+          answerNoticeMinutes(ref, card, kind, minutes),
     );
   }
 }

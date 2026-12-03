@@ -1,7 +1,7 @@
 // 02 홈 알림 카드. docs/screens.md '02 홈', `domain/home_notice_card.dart`.
 //
-// 화면은 아직 없다(docs/decisions.md 2026-12-03 '06 밖의 화면은 화면 담당이 만들고 …'). 화면은 [homeNoticesProvider]와
-// 지금의 피드백 카드로 `homeTopCard`를 불러 하나를 그리고, 버튼(`NoticeAction`)에 맞는 저장소 동작을 부른 뒤
+// 02 홈(`today_screen.dart`)이 [homeNoticesProvider]와 지금의 피드백 카드로 `homeTopCard`를 불러 하나를 그리고
+// (`widgets/notice_card.dart`), 버튼(`NoticeAction`)에 맞는 저장소 동작을 부른 뒤(`home_notice_actions.dart`)
 // `HomeNoticeRepository.resolve`로 카드를 닫는다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
