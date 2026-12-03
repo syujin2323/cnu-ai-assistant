@@ -153,6 +153,37 @@ Future<void> openTaskSheet(
               toast.show(AppStrings.saveFailed);
             }
           }()),
+          onKeepSaid: () => unawaited(() async {
+            if (await tasks.setEstimateExact(taskId, true, now: clock.now())
+                case Err(:final error)) {
+              appLog(
+                'task_estimate_exact_failed',
+                area: 'tasks',
+                data: errorLogData(error),
+              );
+              toast.show(AppStrings.saveFailed);
+            }
+          }()),
+          onLevel: (axis, level) => unawaited(() async {
+            switch (await tasks.setLevel(
+              taskId,
+              axis,
+              level,
+              now: clock.now(),
+            )) {
+              case Ok(value: true):
+                toast.show(taskLevelToast(axis, level), undoable: true);
+              case Ok():
+                break;
+              case Err(:final error):
+                appLog(
+                  'task_level_failed',
+                  area: 'tasks',
+                  data: errorLogData(error),
+                );
+                toast.show(AppStrings.saveFailed);
+            }
+          }()),
         );
       },
     ),

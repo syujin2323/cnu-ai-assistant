@@ -1,8 +1,10 @@
 // 작은 할 일 시트. docs/screens.md '할 일 시트'.
 //
-// 근거 시트(`design/widgets/block_sheet.dart`) 모양으로 머리·제목·마감, 예상 시간 칩, 이 할 일의 블록, [끝내기]와
-// [지우기]·[숨기기]를 그린다. 보일 것은 `domain/task_sheet.dart`의 [TaskSheetContent]이고, 예상 시간 칩은 시트를
-// 닫지 않고 [TaskSheet.onEstimate]를 부르며, 그 밖의 동작은 고른 것([TaskSheetAction])을 돌려주며 닫는다.
+// 근거 시트(`design/widgets/block_sheet.dart`) 모양으로 머리·제목·마감, 예상 시간 칩과 '[{말한 값}으로 두기]',
+// 중요도·난이도 칩, 이 할 일의 블록, [끝내기]와 [지우기]·[숨기기]를 그린다. 보일 것은 `domain/task_sheet.dart`의
+// [TaskSheetContent]이다. 예상 시간 칩·'말한 값으로 두기'·중요도·난이도는 시트를 닫지 않고 콜백
+// ([TaskSheet.onEstimate]·[TaskSheet.onKeepSaid]·[TaskSheet.onLevel])을 부르며, 그 밖의 동작은 고른 것
+// ([TaskSheetAction])을 돌려주며 닫는다. 중요도·난이도 칩을 누르면 그 아래에 낮음·보통·높음·자동을 펼친다.
 // 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/design/icons.dart';
@@ -11,6 +13,7 @@ import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/dashed_border.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task.dart';
+import 'package:cnu_ai_assistant/domain/task_levels.dart';
 import 'package:cnu_ai_assistant/domain/task_sheet.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
@@ -39,12 +42,14 @@ final class TaskSheetOpenBlock extends TaskSheetAction {
 }
 
 /// 작은 할 일 시트.
-class TaskSheet extends StatelessWidget {
+class TaskSheet extends StatefulWidget {
   const TaskSheet({
     super.key,
     required this.kind,
     required this.content,
     required this.onEstimate,
+    required this.onKeepSaid,
+    required this.onLevel,
   });
 
   /// 할 일 종류(머리의 아이콘).
@@ -54,8 +59,33 @@ class TaskSheet extends StatelessWidget {
   /// 예상 시간 칩을 골랐을 때(분). 시트는 닫지 않는다.
   final ValueChanged<int> onEstimate;
 
+  /// '[{말한 값}으로 두기]'를 눌렀을 때. 시트는 닫지 않는다.
+  final VoidCallback onKeepSaid;
+
+  /// 중요도·난이도를 골랐을 때(null은 자동). 시트는 닫지 않는다.
+  final void Function(TaskLevelAxis axis, TaskLevel? level) onLevel;
+
+  @override
+  State<TaskSheet> createState() => _TaskSheetState();
+}
+
+class _TaskSheetState extends State<TaskSheet> {
+  /// 고르는 줄을 펼친 축. 펼치지 않았으면 null이다.
+  TaskLevelAxis? _open;
+
+  void _toggle(TaskLevelAxis axis) =>
+      setState(() => _open = _open == axis ? null : axis);
+
+  void _pick(TaskLevelAxis axis, TaskLevel? level) {
+    setState(() => _open = null);
+    widget.onLevel(axis, level);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final content = widget.content;
+    final kind = widget.kind;
+    final onEstimate = widget.onEstimate;
     final colors = AppColors.of(context);
     const size = Size.fromHeight(AppSize.minTouch);
     final estimate = content.estimate;
@@ -120,6 +150,61 @@ class TaskSheet extends StatelessWidget {
             if (content.estimateNote case final note?) ...[
               const SizedBox(height: AppSpace.s8),
               Text(note, style: AppText.caption.copyWith(color: colors.muted)),
+            ],
+            if (content.keepSaidMin case final said?)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: widget.onKeepSaid,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, AppSize.minTouch),
+                    padding: EdgeInsets.zero,
+                    foregroundColor: colors.accent,
+                    textStyle: AppText.small.copyWith(
+                      fontWeight: AppText.semibold,
+                    ),
+                  ),
+                  child: Text('${durationText(said)}으로 두기'),
+                ),
+              ),
+          ],
+          if (content.levels case final levels?) ...[
+            const SizedBox(height: AppSpace.s16),
+            _Label('중요도·난이도'),
+            const SizedBox(height: AppSpace.s8),
+            Wrap(
+              spacing: AppSpace.s8,
+              runSpacing: AppSpace.s8,
+              children: [
+                _LevelChip(
+                  label: '중요도 ${taskLevelText(levels.importance)}',
+                  open: _open == TaskLevelAxis.importance,
+                  onTap: () => _toggle(TaskLevelAxis.importance),
+                ),
+                if (levels.difficulty case final difficulty?)
+                  _LevelChip(
+                    label: '난이도 ${taskLevelText(difficulty)}',
+                    open: _open == TaskLevelAxis.difficulty,
+                    onTap: () => _toggle(TaskLevelAxis.difficulty),
+                  ),
+              ],
+            ),
+            if (_open case final axis?) ...[
+              const SizedBox(height: AppSpace.s8),
+              _LevelChoices(
+                axis: axis,
+                current: switch (axis) {
+                  TaskLevelAxis.importance =>
+                    levels.importanceFrom == LevelSource.user
+                        ? levels.importance
+                        : null,
+                  TaskLevelAxis.difficulty =>
+                    levels.difficultyFrom == LevelSource.user
+                        ? levels.difficulty
+                        : null,
+                },
+                onPick: (level) => _pick(axis, level),
+              ),
             ],
           ],
           const SizedBox(height: AppSpace.s16),
@@ -187,15 +272,19 @@ class _Label extends StatelessWidget {
   );
 }
 
-/// 예상 시간 칩 하나. 고른 값은 진하게 칠한다.
+/// 예상 시간 칩 하나(중요도·난이도를 고르는 칩도 같은 모양). 고른 값은 진하게 칠한다.
 class _EstimateChip extends StatelessWidget {
   const _EstimateChip({
     required this.label,
+    this.semanticsLabel,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+
+  /// 읽어 줄 글. 없으면 '예상 {label}'이다.
+  final String? semanticsLabel;
   final bool selected;
   final VoidCallback onTap;
 
@@ -206,7 +295,7 @@ class _EstimateChip extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      label: '예상 $label',
+      label: semanticsLabel ?? '예상 $label',
       excludeSemantics: true,
       child: Press(
         child: Material(
@@ -240,6 +329,95 @@ class _EstimateChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 중요도·난이도 칩 하나('중요도 높음'). 누르면 고르는 줄을 펼치거나 접는다.
+class _LevelChip extends StatelessWidget {
+  const _LevelChip({
+    required this.label,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Semantics(
+      container: true,
+      button: true,
+      expanded: open,
+      label: label,
+      excludeSemantics: true,
+      child: Press(
+        child: Material(
+          color: colors.surface,
+          shape: StadiumBorder(
+            side: BorderSide(color: open ? colors.strong : colors.edge),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSize.minTouch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    style: AppText.body.copyWith(
+                      fontSize: 14,
+                      fontWeight: AppText.semibold,
+                      color: colors.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 펼친 고르는 줄: 낮음·보통·높음과 자동. [current]는 사용자가 정한 값이고, 정하지 않았으면 null(자동)이다.
+class _LevelChoices extends StatelessWidget {
+  const _LevelChoices({
+    required this.axis,
+    required this.current,
+    required this.onPick,
+  });
+
+  final TaskLevelAxis axis;
+  final TaskLevel? current;
+  final ValueChanged<TaskLevel?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = switch (axis) {
+      TaskLevelAxis.importance => '중요도',
+      TaskLevelAxis.difficulty => '난이도',
+    };
+    return Wrap(
+      spacing: AppSpace.s8,
+      runSpacing: AppSpace.s8,
+      children: [
+        for (final level in [...TaskLevel.values, null])
+          _EstimateChip(
+            label: level == null ? '자동' : taskLevelText(level),
+            semanticsLabel:
+                '$name ${level == null ? '자동' : taskLevelText(level)} 고르기',
+            selected: level == current,
+            onTap: () => onPick(level),
+          ),
+      ],
     );
   }
 }

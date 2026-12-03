@@ -21,6 +21,18 @@ List<int> taskSheetEstimateChoices(int? current) => {
   ?current,
 }.toList()..sort();
 
+/// 중요도·난이도를 고른 뒤의 토스트('중요도를 높음으로 바꿨어요', 자동이면 '중요도를 자동으로 돌렸어요'). 디자인 전
+/// 임시 문구다.
+String taskLevelToast(TaskLevelAxis axis, TaskLevel? level) {
+  final name = switch (axis) {
+    TaskLevelAxis.importance => '중요도',
+    TaskLevelAxis.difficulty => '난이도',
+  };
+  return level == null
+      ? '$name를 자동으로 돌렸어요'
+      : '$name를 ${taskLevelText(level)}으로 바꿨어요';
+}
+
 /// 블록 줄의 모양.
 enum TaskSheetBlockKind {
   /// 지금 하는 중인 확정 블록.
@@ -91,7 +103,7 @@ final class TaskSheetContent {
   final String? estimateNote;
 
   /// 보정 계수를 곱한 예상 시간이면 사용자가 말한 값(분). 화면은 '[{말한 값}으로 두기]' 버튼을 두고 누르면
-  /// `TaskRepository.setEstimateExact`를 부른다(화면은 아직 없음). 곱하지 않았으면 null이다.
+  /// `TaskRepository.setEstimateExact`를 부른다. 곱하지 않았으면 null이다.
   final int? keepSaidMin;
 
   /// 이 할 일의 앞으로의 확정·제안 블록(시작 순서).
@@ -104,8 +116,8 @@ final class TaskSheetContent {
   final bool remaining;
 
   /// 중요도·난이도(칩 '중요도 높음 · 난이도 보통'은 [TaskLevels.text]). 고르는 칩은 낮음·보통·높음과 '자동'이고
-  /// 고르면 `TaskRepository.setLevel`을 부른다. 난이도가 없는 영상은 [TaskLevels.difficulty]가 null이다. 화면은
-  /// 아직 그리지 않는다(docs/screens.md '할 일 시트').
+  /// 고르면 `TaskRepository.setLevel`을 부른다. 난이도가 없는 영상은 [TaskLevels.difficulty]가 null이다
+  /// (docs/screens.md '할 일 시트').
   final TaskLevels? levels;
 }
 
