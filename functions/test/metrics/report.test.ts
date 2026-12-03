@@ -34,9 +34,18 @@ describe("isMetricsRequest", () => {
     expect(isMetricsRequest(withField("later", "ignored"))).toBe(true);
   });
 
-  it("needs every field", () => {
+  it("needs every field but the four optional counts", () => {
+    const optional = new Set([
+      "suggestionsAnswered",
+      "suggestionsConfirmed",
+      "estimatesChecked",
+      "estimatesWithin30",
+    ]);
     for (const name of Object.keys(sampleReport())) {
-      expect(isMetricsRequest(without(name)), name).toBe(false);
+      expect(isMetricsRequest(without(name)), name).toBe(optional.has(name));
+    }
+    for (const name of optional) {
+      expect(isMetricsRequest(withField(name, 1001)), name).toBe(false);
     }
     const attempts = { ...sampleReport().syncAttempts } as Record<
       string,
@@ -93,6 +102,28 @@ describe("reportOf", () => {
   });
 });
 
+describe("reportOf (예전 앱)", () => {
+  it("새 숫자 넷을 보내지 않은 예전 앱의 보고는 0으로 본다", () => {
+    const {
+      suggestionsAnswered: _a,
+      suggestionsConfirmed: _b,
+      estimatesChecked: _c,
+      estimatesWithin30: _d,
+      ...old
+    } = sampleReport();
+    void [_a, _b, _c, _d];
+    expect(isMetricsRequest(old)).toBe(true);
+    expect(reportOf(old as MetricsReport)).toEqual(
+      sampleReport({
+        suggestionsAnswered: 0,
+        suggestionsConfirmed: 0,
+        estimatesChecked: 0,
+        estimatesWithin30: 0,
+      }),
+    );
+  });
+});
+
 describe("isAcceptedReportDate", () => {
   it("takes days from a week before to a day after today in Seoul", () => {
     const now = new Date("2026-11-20T01:00:00Z"); // 2026-11-20 10:00 KST
@@ -146,6 +177,10 @@ describe("metricsIncrements", () => {
       planConfirmed: 1,
       editsBeforeConfirm: 2,
       missedDeadlines: 1,
+      suggestionsAnswered: 5,
+      suggestionsConfirmed: 3,
+      estimatesChecked: 2,
+      estimatesWithin30: 1,
       syncAttempts: {
         login: 0,
         open: 3,

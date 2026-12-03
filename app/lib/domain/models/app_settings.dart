@@ -11,12 +11,14 @@ import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/lms_session_state.dart';
 import 'package:cnu_ai_assistant/domain/models/value_codec.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 
 /// `settings` 표의 키 이름.
 abstract final class SettingKeys {
   static const dayBoundaryMin = 'dayBoundaryMin';
   static const aiEnabled = 'aiEnabled';
   static const aiConsentAt = 'aiConsentAt';
+  static const aiConsentVersion = 'aiConsentVersion';
   static const aiLimitReachedOn = 'aiLimitReachedOn';
   static const privacyConsentAt = 'privacyConsentAt';
   static const metricsEnabled = 'metricsEnabled';
@@ -32,12 +34,15 @@ abstract final class SettingKeys {
   static const showTravelMeal = 'showTravelMeal';
   static const onboardingSkipped = 'onboardingSkipped';
   static const installedAt = 'installedAt';
+  static const weekRecords = 'weekRecords';
+  static const showRecordComparison = 'showRecordComparison';
 
   /// 모든 키. docs/architecture.md '폰 DB'의 목록과 같은 순서다.
   static const List<String> all = [
     dayBoundaryMin,
     aiEnabled,
     aiConsentAt,
+    aiConsentVersion,
     aiLimitReachedOn,
     privacyConsentAt,
     metricsEnabled,
@@ -53,6 +58,8 @@ abstract final class SettingKeys {
     showTravelMeal,
     onboardingSkipped,
     installedAt,
+    weekRecords,
+    showRecordComparison,
   ];
 }
 
@@ -62,6 +69,7 @@ class AppSettings {
     required this.dayBoundaryMin,
     required this.aiEnabled,
     required this.aiConsentAt,
+    required this.aiConsentVersion,
     required this.aiLimitReachedOn,
     required this.privacyConsentAt,
     required this.metricsEnabled,
@@ -77,6 +85,8 @@ class AppSettings {
     required this.showTravelMeal,
     required this.onboardingSkipped,
     required this.installedAt,
+    required this.weekRecords,
+    required this.showRecordComparison,
   });
 
   /// 표가 비어 있을 때의 값. docs/architecture.md '폰 DB'의 키별 기본값이다.
@@ -84,6 +94,7 @@ class AppSettings {
     dayBoundaryMin: Defaults.dayBoundaryMin,
     aiEnabled: false,
     aiConsentAt: null,
+    aiConsentVersion: null,
     aiLimitReachedOn: null,
     privacyConsentAt: null,
     metricsEnabled: true,
@@ -99,6 +110,8 @@ class AppSettings {
     showTravelMeal: true,
     onboardingSkipped: [],
     installedAt: null,
+    weekRecords: [],
+    showRecordComparison: true,
   );
 
   /// `settings` 표의 값(키별로 JSON을 풀어 둔 값)으로 만든다.
@@ -112,6 +125,9 @@ class AppSettings {
       aiEnabled: _boolOrNull(values[SettingKeys.aiEnabled]) ?? d.aiEnabled,
       aiConsentAt:
           tryDecodeDateTime(values[SettingKeys.aiConsentAt]) ?? d.aiConsentAt,
+      aiConsentVersion:
+          _positiveIntOrNull(values[SettingKeys.aiConsentVersion]) ??
+          d.aiConsentVersion,
       aiLimitReachedOn:
           _isoDateOrNull(values[SettingKeys.aiLimitReachedOn]) ??
           d.aiLimitReachedOn,
@@ -157,6 +173,11 @@ class AppSettings {
           d.onboardingSkipped,
       installedAt:
           tryDecodeDateTime(values[SettingKeys.installedAt]) ?? d.installedAt,
+      weekRecords:
+          _weekRecordsOrNull(values[SettingKeys.weekRecords]) ?? d.weekRecords,
+      showRecordComparison:
+          _boolOrNull(values[SettingKeys.showRecordComparison]) ??
+          d.showRecordComparison,
     );
   }
 
@@ -172,6 +193,11 @@ class AppSettings {
 
   /// AI 사용에 동의한 시각.
   final DateTime? aiConsentAt;
+
+  /// 동의한 AI 사용 동의 문구의 판. null이면 1판(판을 적기 전의 동의)이다. 2판은 AI 비서 에이전트가 보내는
+  /// 항목(할 일·일정의 제목 등)을 적은 문구이고, `agent_open`이 켜진 뒤 1판 동의자는 06에 들어올 때 다시
+  /// 묻는다(docs/decisions.md 2026-12-03 'AI 비서를 도구를 쓰는 에이전트로 바꾼다').
+  final int? aiConsentVersion;
 
   /// `/v1/parse`에서 429(`install_limit`, 설치당 하루 한도를 다 씀)를 받은 한국 달력 날짜(`YYYY-MM-DD`). 그날은
   /// 문장을 보내지 않고 10 나 › AI가 '오늘 사용량을 다 썼어요'를 보인다(docs/decisions.md 2026-11-15 '오늘 AI
@@ -233,6 +259,14 @@ class AppSettings {
   /// 설치 표식. 첫 실행 때 보안 저장소를 비운 뒤 적는다(docs/lms.md '쿠키 금고').
   final DateTime? installedAt;
 
+  /// 이번 주와 지난 주들의 주간 리스트 기록(분량과 한 시간, 오래된 주부터 9주까지). 재계산이 이번 주 값을 바꿔
+  /// 적고, 03 주간 탭의 비교 문구(기획 답변 M-1)가 읽는다(domain/motivation.dart).
+  final List<WeekRecord> weekRecords;
+
+  /// 10 나의 '기록 비교 문구 보기'(기본 켬, 기획 답변 M-14). 끄면 비교 문구를 보이지 않는다. 추천 카드와 과부하
+  /// 숫자는 기능이라 이 스위치로 끄지 않는다.
+  final bool showRecordComparison;
+
   /// [key]에 쓸 Dart 값을 `settings` 표의 JSON 값으로 바꾼다.
   ///
   /// 값의 형은 그 키의 필드와 같아야 한다. 예를 들어 `lmsSessionState`에는
@@ -246,7 +280,12 @@ class AppSettings {
       SettingKeys.metricsEnabled ||
       SettingKeys.lmsCredentialRejected ||
       SettingKeys.dueTodayTimeSensitive ||
-      SettingKeys.showTravelMeal => _require<bool>(key, value),
+      SettingKeys.showTravelMeal ||
+      SettingKeys.showRecordComparison => _require<bool>(key, value),
+      SettingKeys.weekRecords => [
+        for (final record in _require<List<WeekRecord>>(key, value))
+          record.toJson(),
+      ],
       SettingKeys.aiConsentAt ||
       SettingKeys.privacyConsentAt ||
       SettingKeys.lmsLastSuccessAt ||
@@ -254,6 +293,8 @@ class AppSettings {
       SettingKeys.lmsTimetableImportedAt ||
       SettingKeys.installedAt =>
         value == null ? null : encodeDateTime(_require<DateTime>(key, value)),
+      SettingKeys.aiConsentVersion =>
+        value == null ? null : _requirePositiveInt(key, value),
       SettingKeys.aiLimitReachedOn || SettingKeys.metricsLastSentOn =>
         value == null ? null : _requireIsoDate(key, value),
       SettingKeys.lmsSessionState => snakeName(
@@ -275,6 +316,7 @@ class AppSettings {
     SettingKeys.dayBoundaryMin => dayBoundaryMin,
     SettingKeys.aiEnabled => aiEnabled,
     SettingKeys.aiConsentAt => aiConsentAt,
+    SettingKeys.aiConsentVersion => aiConsentVersion,
     SettingKeys.aiLimitReachedOn => aiLimitReachedOn,
     SettingKeys.privacyConsentAt => privacyConsentAt,
     SettingKeys.metricsEnabled => metricsEnabled,
@@ -290,6 +332,8 @@ class AppSettings {
     SettingKeys.showTravelMeal => showTravelMeal,
     SettingKeys.onboardingSkipped => onboardingSkipped,
     SettingKeys.installedAt => installedAt,
+    SettingKeys.weekRecords => weekRecords,
+    SettingKeys.showRecordComparison => showRecordComparison,
     _ => throw ArgumentError.value(key, 'key', 'Unknown settings key'),
   };
 
@@ -298,6 +342,7 @@ class AppSettings {
     int? dayBoundaryMin,
     bool? aiEnabled,
     Object? aiConsentAt = _keep,
+    Object? aiConsentVersion = _keep,
     Object? aiLimitReachedOn = _keep,
     Object? privacyConsentAt = _keep,
     bool? metricsEnabled,
@@ -313,6 +358,8 @@ class AppSettings {
     bool? showTravelMeal,
     List<int>? onboardingSkipped,
     Object? installedAt = _keep,
+    List<WeekRecord>? weekRecords,
+    bool? showRecordComparison,
   }) {
     return AppSettings(
       dayBoundaryMin: dayBoundaryMin ?? this.dayBoundaryMin,
@@ -320,6 +367,9 @@ class AppSettings {
       aiConsentAt: identical(aiConsentAt, _keep)
           ? this.aiConsentAt
           : aiConsentAt as DateTime?,
+      aiConsentVersion: identical(aiConsentVersion, _keep)
+          ? this.aiConsentVersion
+          : aiConsentVersion as int?,
       aiLimitReachedOn: identical(aiLimitReachedOn, _keep)
           ? this.aiLimitReachedOn
           : aiLimitReachedOn as String?,
@@ -351,6 +401,8 @@ class AppSettings {
       installedAt: identical(installedAt, _keep)
           ? this.installedAt
           : installedAt as DateTime?,
+      weekRecords: weekRecords ?? this.weekRecords,
+      showRecordComparison: showRecordComparison ?? this.showRecordComparison,
     );
   }
 
@@ -360,6 +412,7 @@ class AppSettings {
       other.dayBoundaryMin == dayBoundaryMin &&
       other.aiEnabled == aiEnabled &&
       other.aiConsentAt == aiConsentAt &&
+      other.aiConsentVersion == aiConsentVersion &&
       other.aiLimitReachedOn == aiLimitReachedOn &&
       other.privacyConsentAt == privacyConsentAt &&
       other.metricsEnabled == metricsEnabled &&
@@ -374,13 +427,16 @@ class AppSettings {
       other.dueTodayTimeSensitive == dueTodayTimeSensitive &&
       other.showTravelMeal == showTravelMeal &&
       _sameInts(other.onboardingSkipped, onboardingSkipped) &&
-      other.installedAt == installedAt;
+      other.installedAt == installedAt &&
+      _sameRecords(other.weekRecords, weekRecords) &&
+      other.showRecordComparison == showRecordComparison;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     dayBoundaryMin,
     aiEnabled,
     aiConsentAt,
+    aiConsentVersion,
     aiLimitReachedOn,
     privacyConsentAt,
     metricsEnabled,
@@ -396,7 +452,9 @@ class AppSettings {
     showTravelMeal,
     Object.hashAll(onboardingSkipped),
     installedAt,
-  );
+    Object.hashAll(weekRecords),
+    showRecordComparison,
+  ]);
 
   @override
   String toString() => 'AppSettings(${toValues()})';
@@ -405,6 +463,15 @@ class AppSettings {
 const Object _keep = Object();
 
 bool? _boolOrNull(Object? value) => value is bool ? value : null;
+
+int? _positiveIntOrNull(Object? value) =>
+    value is int && value > 0 ? value : null;
+
+int _requirePositiveInt(String key, Object? value) {
+  final number = _require<int>(key, value);
+  if (number <= 0) throw ArgumentError.value(number, key, 'Expected > 0');
+  return number;
+}
 
 int? _minuteOfDayOrNull(Object? value) =>
     value is int && value >= 0 && value < 1440 ? value : null;
@@ -495,6 +562,26 @@ String _requireIsoDate(String key, Object? value) {
     throw ArgumentError.value(text, key, 'Expected YYYY-MM-DD');
   }
   return text;
+}
+
+/// 주간 리스트 기록을 읽는다. 목록이 아니면 null(기본값)이고, 꼴이 틀린 항목과 같은 주의 앞 항목은 버리고 오래된
+/// 주부터 둔다(쓰기는 엄격하게, 읽기는 너그럽게).
+List<WeekRecord>? _weekRecordsOrNull(Object? value) {
+  if (value is! List) return null;
+  var records = <WeekRecord>[];
+  for (final item in value) {
+    final record = WeekRecord.tryFromJson(item);
+    if (record != null) records = withWeekRecord(records, record);
+  }
+  return List<WeekRecord>.unmodifiable(records);
+}
+
+bool _sameRecords(List<WeekRecord> a, List<WeekRecord> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 bool _sameInts(List<int> a, List<int> b) {

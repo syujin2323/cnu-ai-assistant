@@ -63,14 +63,21 @@ class ServerApi {
   /// 본문의 `error.code`를 담은 [ApiError]다.
   ///
   /// 데모 모드에서는 보내지 않는다. [inDemo]가 true인 요청(06 AI 비서의 `/v1/parse`)만 데모에서도 보낸다.
+  /// [timeout]을 주면 [totalTimeout]과 둘 가운데 짧은 쪽이 이 요청의 상한이다(06 AI 비서 에이전트가 말 한 번의
+  /// 남은 시간을 넘김).
   Future<Result<Object?>> postJson(
     String path,
     Map<String, Object?> body, {
     bool inDemo = false,
+    Duration? timeout,
   }) async {
     if (demo && !inDemo) return const Err(ApiError(null, 'demo'));
+    final limit = timeout != null && timeout < totalTimeout
+        ? timeout
+        : totalTimeout;
+    if (limit <= Duration.zero) return const Err(ApiError(null, 'timeout'));
     final cancel = CancelToken();
-    final timer = Timer(totalTimeout, () => cancel.cancel('timeout'));
+    final timer = Timer(limit, () => cancel.cancel('timeout'));
     try {
       final response = await _dio.post<Object?>(
         path,

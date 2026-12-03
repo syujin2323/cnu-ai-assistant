@@ -56,6 +56,7 @@ void main() {
       expect(settings.dayBoundaryMin, 240);
       expect(settings.aiEnabled, isFalse);
       expect(settings.aiConsentAt, isNull);
+      expect(settings.aiConsentVersion, isNull);
       expect(settings.aiLimitReachedOn, isNull);
       expect(settings.privacyConsentAt, isNull);
       expect(settings.metricsEnabled, isTrue);
@@ -70,6 +71,8 @@ void main() {
       expect(settings.showTravelMeal, isTrue);
       expect(settings.onboardingSkipped, isEmpty);
       expect(settings.installedAt, isNull);
+      expect(settings.weekRecords, isEmpty);
+      expect(settings.showRecordComparison, isTrue);
       expect(settings, AppSettings.defaults);
     });
 
@@ -78,6 +81,7 @@ void main() {
         'dayBoundaryMin': 240,
         'aiEnabled': false,
         'aiConsentAt': null,
+        'aiConsentVersion': null,
         'aiLimitReachedOn': null,
         'privacyConsentAt': null,
         'metricsEnabled': true,
@@ -93,6 +97,8 @@ void main() {
         'showTravelMeal': true,
         'onboardingSkipped': <int>[],
         'installedAt': null,
+        'weekRecords': <Object?>[],
+        'showRecordComparison': true,
       });
       expect(SettingKeys.all, AppSettings.defaults.toValues().keys.toList());
     });

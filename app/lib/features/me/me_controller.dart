@@ -81,9 +81,15 @@ final weeklyTaskCountProvider = Provider<int?>((ref) {
   );
   if (tasks == null || boundary == null) return null;
   final now = ref.watch(minuteClockProvider);
+  final week = ref.watch(planControllerProvider)?.week;
   return tasks
       .where(
-        (entry) => inWeeklyTasks(entry, now: now, dayBoundaryMin: boundary),
+        (entry) => inWeeklyTasks(
+          entry,
+          now: now,
+          dayBoundaryMin: boundary,
+          week: week,
+        ),
       )
       .length;
 });

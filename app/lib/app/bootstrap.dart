@@ -21,6 +21,7 @@ import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/app/crash_reports.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/features/today/lms_urgent_watcher.dart';
 import 'package:cnu_ai_assistant/app/startup.dart';
 import 'package:cnu_ai_assistant/app/startup_failure.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
@@ -173,6 +174,8 @@ Future<void> fetchRemoteConfigAfterLaunch(ProviderContainer container) async {
     container.read(remoteConfigFetchProvider).markDone();
     // 앱 열기·쓰는 동안 계기의 LMS 동기화는 Remote Config를 받은 뒤에 시작한다(docs/lms.md '원격 스위치').
     container.read(lmsAutoSyncProvider).start();
+    // LMS에서 새로 받은 할 일이 마감 48시간 안이라 빈 자리만으로 다 놓을 수 없으면 02 홈에 재배치안을 띄운다.
+    container.read(lmsUrgentWatcherProvider);
     // 사용 지표는 켠 사람만 보내고, 앱을 켤 때와 돌아올 때 지난 날의 숫자를 보낸다(data/metrics_reporter.dart).
     container.read(metricsAutoSendProvider).start();
     // 켤 때마다 등록해 작업 설정을 맞춘다. 던지지 않고, 화면은 기다리지 않는다(platform/background.dart).

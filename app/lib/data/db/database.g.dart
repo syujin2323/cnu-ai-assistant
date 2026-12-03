@@ -71,6 +71,15 @@ class $CoursesTable extends Courses with TableInfo<$CoursesTable, Course> {
         requiredDuringInsert: false,
       ).withConverter<DateTime?>($CoursesTable.$converterlastSeenAtn);
   @override
+  late final GeneratedColumnWithTypeConverter<TaskLevel?, String> importance =
+      GeneratedColumn<String>(
+        'importance',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<TaskLevel?>($CoursesTable.$converterimportancen);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     remoteId,
@@ -78,6 +87,7 @@ class $CoursesTable extends Courses with TableInfo<$CoursesTable, Course> {
     name,
     color,
     lastSeenAt,
+    importance,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -159,6 +169,12 @@ class $CoursesTable extends Courses with TableInfo<$CoursesTable, Course> {
           data['${effectivePrefix}last_seen_at'],
         ),
       ),
+      importance: $CoursesTable.$converterimportancen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}importance'],
+        ),
+      ),
     );
   }
 
@@ -171,6 +187,10 @@ class $CoursesTable extends Courses with TableInfo<$CoursesTable, Course> {
       const KstDateTimeConverter();
   static TypeConverter<DateTime?, DateTime?> $converterlastSeenAtn =
       NullAwareTypeConverter.wrap($converterlastSeenAt);
+  static TypeConverter<TaskLevel, String> $converterimportance =
+      const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal);
+  static TypeConverter<TaskLevel?, String?> $converterimportancen =
+      NullAwareTypeConverter.wrap($converterimportance);
 }
 
 class CoursesCompanion extends UpdateCompanion<Course> {
@@ -180,6 +200,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
   final Value<String> name;
   final Value<int?> color;
   final Value<DateTime?> lastSeenAt;
+  final Value<TaskLevel?> importance;
   const CoursesCompanion({
     this.id = const Value.absent(),
     this.remoteId = const Value.absent(),
@@ -187,6 +208,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
     this.name = const Value.absent(),
     this.color = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
+    this.importance = const Value.absent(),
   });
   CoursesCompanion.insert({
     this.id = const Value.absent(),
@@ -195,6 +217,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
     required String name,
     this.color = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
+    this.importance = const Value.absent(),
   }) : name = Value(name);
   static Insertable<Course> custom({
     Expression<int>? id,
@@ -203,6 +226,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
     Expression<String>? name,
     Expression<int>? color,
     Expression<DateTime>? lastSeenAt,
+    Expression<String>? importance,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -211,6 +235,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
       if (name != null) 'name': name,
       if (color != null) 'color': color,
       if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
+      if (importance != null) 'importance': importance,
     });
   }
 
@@ -221,6 +246,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
     Value<String>? name,
     Value<int?>? color,
     Value<DateTime?>? lastSeenAt,
+    Value<TaskLevel?>? importance,
   }) {
     return CoursesCompanion(
       id: id ?? this.id,
@@ -229,6 +255,7 @@ class CoursesCompanion extends UpdateCompanion<Course> {
       name: name ?? this.name,
       color: color ?? this.color,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      importance: importance ?? this.importance,
     );
   }
 
@@ -255,6 +282,11 @@ class CoursesCompanion extends UpdateCompanion<Course> {
         $CoursesTable.$converterlastSeenAtn.toSql(lastSeenAt.value),
       );
     }
+    if (importance.present) {
+      map['importance'] = Variable<String>(
+        $CoursesTable.$converterimportancen.toSql(importance.value),
+      );
+    }
     return map;
   }
 
@@ -266,7 +298,8 @@ class CoursesCompanion extends UpdateCompanion<Course> {
           ..write('semester: $semester, ')
           ..write('name: $name, ')
           ..write('color: $color, ')
-          ..write('lastSeenAt: $lastSeenAt')
+          ..write('lastSeenAt: $lastSeenAt, ')
+          ..write('importance: $importance')
           ..write(')'))
         .toString();
   }
@@ -3000,6 +3033,72 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     requiredDuringInsert: false,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<TaskLevel?, String> importance =
+      GeneratedColumn<String>(
+        'importance',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<TaskLevel?>($TasksTable.$converterimportancen);
+  @override
+  late final GeneratedColumnWithTypeConverter<TaskLevel?, String> difficulty =
+      GeneratedColumn<String>(
+        'difficulty',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<TaskLevel?>($TasksTable.$converterdifficultyn);
+  static const VerificationMeta _estimateExactMeta = const VerificationMeta(
+    'estimateExact',
+  );
+  @override
+  late final GeneratedColumn<bool> estimateExact = GeneratedColumn<bool>(
+    'estimate_exact',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("estimate_exact" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _extraMinMeta = const VerificationMeta(
+    'extraMin',
+  );
+  @override
+  late final GeneratedColumn<int> extraMin = GeneratedColumn<int>(
+    'extra_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _urgentMeta = const VerificationMeta('urgent');
+  @override
+  late final GeneratedColumn<bool> urgent = GeneratedColumn<bool>(
+    'urgent',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("urgent" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> actualAt =
+      GeneratedColumn<DateTime>(
+        'actual_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($TasksTable.$converteractualAtn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     title,
@@ -3017,6 +3116,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     partialGoalMin,
     nightWindowFrom,
     deferredUntil,
+    importance,
+    difficulty,
+    estimateExact,
+    extraMin,
+    urgent,
+    actualAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3112,6 +3217,27 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         ),
       );
     }
+    if (data.containsKey('estimate_exact')) {
+      context.handle(
+        _estimateExactMeta,
+        estimateExact.isAcceptableOrUnknown(
+          data['estimate_exact']!,
+          _estimateExactMeta,
+        ),
+      );
+    }
+    if (data.containsKey('extra_min')) {
+      context.handle(
+        _extraMinMeta,
+        extraMin.isAcceptableOrUnknown(data['extra_min']!, _extraMinMeta),
+      );
+    }
+    if (data.containsKey('urgent')) {
+      context.handle(
+        _urgentMeta,
+        urgent.isAcceptableOrUnknown(data['urgent']!, _urgentMeta),
+      );
+    }
     return context;
   }
 
@@ -3195,6 +3321,36 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}deferred_until'],
       ),
+      importance: $TasksTable.$converterimportancen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}importance'],
+        ),
+      ),
+      difficulty: $TasksTable.$converterdifficultyn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}difficulty'],
+        ),
+      ),
+      estimateExact: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}estimate_exact'],
+      )!,
+      extraMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}extra_min'],
+      ),
+      urgent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}urgent'],
+      )!,
+      actualAt: $TasksTable.$converteractualAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}actual_at'],
+        ),
+      ),
     );
   }
 
@@ -3220,6 +3376,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       const KstDateTimeConverter();
   static TypeConverter<DateTime?, DateTime?> $convertercompletedAtn =
       NullAwareTypeConverter.wrap($convertercompletedAt);
+  static TypeConverter<TaskLevel, String> $converterimportance =
+      const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal);
+  static TypeConverter<TaskLevel?, String?> $converterimportancen =
+      NullAwareTypeConverter.wrap($converterimportance);
+  static TypeConverter<TaskLevel, String> $converterdifficulty =
+      const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal);
+  static TypeConverter<TaskLevel?, String?> $converterdifficultyn =
+      NullAwareTypeConverter.wrap($converterdifficulty);
+  static TypeConverter<DateTime, DateTime> $converteractualAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converteractualAtn =
+      NullAwareTypeConverter.wrap($converteractualAt);
 }
 
 class TasksCompanion extends UpdateCompanion<Task> {
@@ -3239,6 +3407,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<int?> partialGoalMin;
   final Value<String?> nightWindowFrom;
   final Value<String?> deferredUntil;
+  final Value<TaskLevel?> importance;
+  final Value<TaskLevel?> difficulty;
+  final Value<bool> estimateExact;
+  final Value<int?> extraMin;
+  final Value<bool> urgent;
+  final Value<DateTime?> actualAt;
   const TasksCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
@@ -3256,6 +3430,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.partialGoalMin = const Value.absent(),
     this.nightWindowFrom = const Value.absent(),
     this.deferredUntil = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.estimateExact = const Value.absent(),
+    this.extraMin = const Value.absent(),
+    this.urgent = const Value.absent(),
+    this.actualAt = const Value.absent(),
   });
   TasksCompanion.insert({
     this.id = const Value.absent(),
@@ -3274,6 +3454,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.partialGoalMin = const Value.absent(),
     this.nightWindowFrom = const Value.absent(),
     this.deferredUntil = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.estimateExact = const Value.absent(),
+    this.extraMin = const Value.absent(),
+    this.urgent = const Value.absent(),
+    this.actualAt = const Value.absent(),
   }) : title = Value(title),
        kind = Value(kind),
        dueTimeUnknown = Value(dueTimeUnknown),
@@ -3295,6 +3481,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<int>? partialGoalMin,
     Expression<String>? nightWindowFrom,
     Expression<String>? deferredUntil,
+    Expression<String>? importance,
+    Expression<String>? difficulty,
+    Expression<bool>? estimateExact,
+    Expression<int>? extraMin,
+    Expression<bool>? urgent,
+    Expression<DateTime>? actualAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3313,6 +3505,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (partialGoalMin != null) 'partial_goal_min': partialGoalMin,
       if (nightWindowFrom != null) 'night_window_from': nightWindowFrom,
       if (deferredUntil != null) 'deferred_until': deferredUntil,
+      if (importance != null) 'importance': importance,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (estimateExact != null) 'estimate_exact': estimateExact,
+      if (extraMin != null) 'extra_min': extraMin,
+      if (urgent != null) 'urgent': urgent,
+      if (actualAt != null) 'actual_at': actualAt,
     });
   }
 
@@ -3333,6 +3531,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<int?>? partialGoalMin,
     Value<String?>? nightWindowFrom,
     Value<String?>? deferredUntil,
+    Value<TaskLevel?>? importance,
+    Value<TaskLevel?>? difficulty,
+    Value<bool>? estimateExact,
+    Value<int?>? extraMin,
+    Value<bool>? urgent,
+    Value<DateTime?>? actualAt,
   }) {
     return TasksCompanion(
       id: id ?? this.id,
@@ -3351,6 +3555,12 @@ class TasksCompanion extends UpdateCompanion<Task> {
       partialGoalMin: partialGoalMin ?? this.partialGoalMin,
       nightWindowFrom: nightWindowFrom ?? this.nightWindowFrom,
       deferredUntil: deferredUntil ?? this.deferredUntil,
+      importance: importance ?? this.importance,
+      difficulty: difficulty ?? this.difficulty,
+      estimateExact: estimateExact ?? this.estimateExact,
+      extraMin: extraMin ?? this.extraMin,
+      urgent: urgent ?? this.urgent,
+      actualAt: actualAt ?? this.actualAt,
     );
   }
 
@@ -3415,6 +3625,30 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (deferredUntil.present) {
       map['deferred_until'] = Variable<String>(deferredUntil.value);
     }
+    if (importance.present) {
+      map['importance'] = Variable<String>(
+        $TasksTable.$converterimportancen.toSql(importance.value),
+      );
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(
+        $TasksTable.$converterdifficultyn.toSql(difficulty.value),
+      );
+    }
+    if (estimateExact.present) {
+      map['estimate_exact'] = Variable<bool>(estimateExact.value);
+    }
+    if (extraMin.present) {
+      map['extra_min'] = Variable<int>(extraMin.value);
+    }
+    if (urgent.present) {
+      map['urgent'] = Variable<bool>(urgent.value);
+    }
+    if (actualAt.present) {
+      map['actual_at'] = Variable<DateTime>(
+        $TasksTable.$converteractualAtn.toSql(actualAt.value),
+      );
+    }
     return map;
   }
 
@@ -3436,7 +3670,13 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('actualMin: $actualMin, ')
           ..write('partialGoalMin: $partialGoalMin, ')
           ..write('nightWindowFrom: $nightWindowFrom, ')
-          ..write('deferredUntil: $deferredUntil')
+          ..write('deferredUntil: $deferredUntil, ')
+          ..write('importance: $importance, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('estimateExact: $estimateExact, ')
+          ..write('extraMin: $extraMin, ')
+          ..write('urgent: $urgent, ')
+          ..write('actualAt: $actualAt')
           ..write(')'))
         .toString();
   }
@@ -5762,6 +6002,1166 @@ class UndoLogCompanion extends UpdateCompanion<UndoLogEntry> {
   }
 }
 
+class $TaskLevelDefaultsTable extends TaskLevelDefaults
+    with TableInfo<$TaskLevelDefaultsTable, TaskLevelDefault> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TaskLevelDefaultsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _courseIdMeta = const VerificationMeta(
+    'courseId',
+  );
+  @override
+  late final GeneratedColumn<int> courseId = GeneratedColumn<int>(
+    'course_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES courses (id)',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<TaskKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<TaskKind>($TaskLevelDefaultsTable.$converterkind);
+  @override
+  late final GeneratedColumnWithTypeConverter<TaskLevel?, String> importance =
+      GeneratedColumn<String>(
+        'importance',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<TaskLevel?>(
+        $TaskLevelDefaultsTable.$converterimportancen,
+      );
+  @override
+  late final GeneratedColumnWithTypeConverter<TaskLevel?, String> difficulty =
+      GeneratedColumn<String>(
+        'difficulty',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<TaskLevel?>(
+        $TaskLevelDefaultsTable.$converterdifficultyn,
+      );
+  static const VerificationMeta _sinceTaskIdMeta = const VerificationMeta(
+    'sinceTaskId',
+  );
+  @override
+  late final GeneratedColumn<int> sinceTaskId = GeneratedColumn<int>(
+    'since_task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> updatedAt =
+      GeneratedColumn<DateTime>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($TaskLevelDefaultsTable.$converterupdatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    courseId,
+    kind,
+    importance,
+    difficulty,
+    sinceTaskId,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'task_level_defaults';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TaskLevelDefault> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('course_id')) {
+      context.handle(
+        _courseIdMeta,
+        courseId.isAcceptableOrUnknown(data['course_id']!, _courseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courseIdMeta);
+    }
+    if (data.containsKey('since_task_id')) {
+      context.handle(
+        _sinceTaskIdMeta,
+        sinceTaskId.isAcceptableOrUnknown(
+          data['since_task_id']!,
+          _sinceTaskIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sinceTaskIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {courseId, kind},
+  ];
+  @override
+  TaskLevelDefault map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TaskLevelDefault(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      courseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}course_id'],
+      )!,
+      kind: $TaskLevelDefaultsTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      importance: $TaskLevelDefaultsTable.$converterimportancen.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}importance'],
+        ),
+      ),
+      difficulty: $TaskLevelDefaultsTable.$converterdifficultyn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}difficulty'],
+        ),
+      ),
+      sinceTaskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}since_task_id'],
+      )!,
+      updatedAt: $TaskLevelDefaultsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $TaskLevelDefaultsTable createAlias(String alias) {
+    return $TaskLevelDefaultsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<TaskKind, String> $converterkind = const EnumConverter(
+    TaskKind.values,
+    fallback: TaskKind.material,
+  );
+  static TypeConverter<TaskLevel, String> $converterimportance =
+      const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal);
+  static TypeConverter<TaskLevel?, String?> $converterimportancen =
+      NullAwareTypeConverter.wrap($converterimportance);
+  static TypeConverter<TaskLevel, String> $converterdifficulty =
+      const EnumConverter(TaskLevel.values, fallback: TaskLevel.normal);
+  static TypeConverter<TaskLevel?, String?> $converterdifficultyn =
+      NullAwareTypeConverter.wrap($converterdifficulty);
+  static TypeConverter<DateTime, DateTime> $converterupdatedAt =
+      const KstDateTimeConverter();
+}
+
+class TaskLevelDefaultsCompanion extends UpdateCompanion<TaskLevelDefault> {
+  final Value<int> id;
+  final Value<int> courseId;
+  final Value<TaskKind> kind;
+  final Value<TaskLevel?> importance;
+  final Value<TaskLevel?> difficulty;
+  final Value<int> sinceTaskId;
+  final Value<DateTime> updatedAt;
+  const TaskLevelDefaultsCompanion({
+    this.id = const Value.absent(),
+    this.courseId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.importance = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    this.sinceTaskId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  TaskLevelDefaultsCompanion.insert({
+    this.id = const Value.absent(),
+    required int courseId,
+    required TaskKind kind,
+    this.importance = const Value.absent(),
+    this.difficulty = const Value.absent(),
+    required int sinceTaskId,
+    required DateTime updatedAt,
+  }) : courseId = Value(courseId),
+       kind = Value(kind),
+       sinceTaskId = Value(sinceTaskId),
+       updatedAt = Value(updatedAt);
+  static Insertable<TaskLevelDefault> custom({
+    Expression<int>? id,
+    Expression<int>? courseId,
+    Expression<String>? kind,
+    Expression<String>? importance,
+    Expression<String>? difficulty,
+    Expression<int>? sinceTaskId,
+    Expression<DateTime>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (courseId != null) 'course_id': courseId,
+      if (kind != null) 'kind': kind,
+      if (importance != null) 'importance': importance,
+      if (difficulty != null) 'difficulty': difficulty,
+      if (sinceTaskId != null) 'since_task_id': sinceTaskId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  TaskLevelDefaultsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? courseId,
+    Value<TaskKind>? kind,
+    Value<TaskLevel?>? importance,
+    Value<TaskLevel?>? difficulty,
+    Value<int>? sinceTaskId,
+    Value<DateTime>? updatedAt,
+  }) {
+    return TaskLevelDefaultsCompanion(
+      id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
+      kind: kind ?? this.kind,
+      importance: importance ?? this.importance,
+      difficulty: difficulty ?? this.difficulty,
+      sinceTaskId: sinceTaskId ?? this.sinceTaskId,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (courseId.present) {
+      map['course_id'] = Variable<int>(courseId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $TaskLevelDefaultsTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (importance.present) {
+      map['importance'] = Variable<String>(
+        $TaskLevelDefaultsTable.$converterimportancen.toSql(importance.value),
+      );
+    }
+    if (difficulty.present) {
+      map['difficulty'] = Variable<String>(
+        $TaskLevelDefaultsTable.$converterdifficultyn.toSql(difficulty.value),
+      );
+    }
+    if (sinceTaskId.present) {
+      map['since_task_id'] = Variable<int>(sinceTaskId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(
+        $TaskLevelDefaultsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskLevelDefaultsCompanion(')
+          ..write('id: $id, ')
+          ..write('courseId: $courseId, ')
+          ..write('kind: $kind, ')
+          ..write('importance: $importance, ')
+          ..write('difficulty: $difficulty, ')
+          ..write('sinceTaskId: $sinceTaskId, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WeekPinsTable extends WeekPins with TableInfo<$WeekPinsTable, WeekPin> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WeekPinsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _weekStartMeta = const VerificationMeta(
+    'weekStart',
+  );
+  @override
+  late final GeneratedColumn<String> weekStart = GeneratedColumn<String>(
+    'week_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<int> taskId = GeneratedColumn<int>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _includeMeta = const VerificationMeta(
+    'include',
+  );
+  @override
+  late final GeneratedColumn<bool> include = GeneratedColumn<bool>(
+    'include',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("include" IN (0, 1))',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($WeekPinsTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    weekStart,
+    taskId,
+    include,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'week_pins';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeekPin> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('week_start')) {
+      context.handle(
+        _weekStartMeta,
+        weekStart.isAcceptableOrUnknown(data['week_start']!, _weekStartMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekStartMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('include')) {
+      context.handle(
+        _includeMeta,
+        include.isAcceptableOrUnknown(data['include']!, _includeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_includeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {weekStart, taskId},
+  ];
+  @override
+  WeekPin map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeekPin(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      weekStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}week_start'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}task_id'],
+      )!,
+      include: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}include'],
+      )!,
+      createdAt: $WeekPinsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $WeekPinsTable createAlias(String alias) {
+    return $WeekPinsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+}
+
+class WeekPinsCompanion extends UpdateCompanion<WeekPin> {
+  final Value<int> id;
+  final Value<String> weekStart;
+  final Value<int> taskId;
+  final Value<bool> include;
+  final Value<DateTime> createdAt;
+  const WeekPinsCompanion({
+    this.id = const Value.absent(),
+    this.weekStart = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.include = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  WeekPinsCompanion.insert({
+    this.id = const Value.absent(),
+    required String weekStart,
+    required int taskId,
+    required bool include,
+    required DateTime createdAt,
+  }) : weekStart = Value(weekStart),
+       taskId = Value(taskId),
+       include = Value(include),
+       createdAt = Value(createdAt);
+  static Insertable<WeekPin> custom({
+    Expression<int>? id,
+    Expression<String>? weekStart,
+    Expression<int>? taskId,
+    Expression<bool>? include,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (weekStart != null) 'week_start': weekStart,
+      if (taskId != null) 'task_id': taskId,
+      if (include != null) 'include': include,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  WeekPinsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? weekStart,
+    Value<int>? taskId,
+    Value<bool>? include,
+    Value<DateTime>? createdAt,
+  }) {
+    return WeekPinsCompanion(
+      id: id ?? this.id,
+      weekStart: weekStart ?? this.weekStart,
+      taskId: taskId ?? this.taskId,
+      include: include ?? this.include,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (weekStart.present) {
+      map['week_start'] = Variable<String>(weekStart.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<int>(taskId.value);
+    }
+    if (include.present) {
+      map['include'] = Variable<bool>(include.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $WeekPinsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeekPinsCompanion(')
+          ..write('id: $id, ')
+          ..write('weekStart: $weekStart, ')
+          ..write('taskId: $taskId, ')
+          ..write('include: $include, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HomeNoticesTable extends HomeNotices
+    with TableInfo<$HomeNoticesTable, HomeNotice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HomeNoticesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<HomeNoticeKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<HomeNoticeKind>($HomeNoticesTable.$converterkind);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<int> taskId = GeneratedColumn<int>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _blockIdMeta = const VerificationMeta(
+    'blockId',
+  );
+  @override
+  late final GeneratedColumn<int> blockId = GeneratedColumn<int>(
+    'block_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> startAt =
+      GeneratedColumn<DateTime>(
+        'start_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterstartAtn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> endAt =
+      GeneratedColumn<DateTime>(
+        'end_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterendAtn);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($HomeNoticesTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, DateTime> resolvedAt =
+      GeneratedColumn<DateTime>(
+        'resolved_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($HomeNoticesTable.$converterresolvedAtn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    key,
+    kind,
+    taskId,
+    blockId,
+    startAt,
+    endAt,
+    title,
+    createdAt,
+    resolvedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'home_notices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HomeNotice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('block_id')) {
+      context.handle(
+        _blockIdMeta,
+        blockId.isAcceptableOrUnknown(data['block_id']!, _blockIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HomeNotice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HomeNotice(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      kind: $HomeNoticesTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}task_id'],
+      )!,
+      blockId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}block_id'],
+      ),
+      startAt: $HomeNoticesTable.$converterstartAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}start_at'],
+        ),
+      ),
+      endAt: $HomeNoticesTable.$converterendAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}end_at'],
+        ),
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      createdAt: $HomeNoticesTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      resolvedAt: $HomeNoticesTable.$converterresolvedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}resolved_at'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  $HomeNoticesTable createAlias(String alias) {
+    return $HomeNoticesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<HomeNoticeKind, String> $converterkind =
+      const EnumConverter(
+        HomeNoticeKind.values,
+        fallback: HomeNoticeKind.unknown,
+      );
+  static TypeConverter<DateTime, DateTime> $converterstartAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterstartAtn =
+      NullAwareTypeConverter.wrap($converterstartAt);
+  static TypeConverter<DateTime, DateTime> $converterendAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterendAtn =
+      NullAwareTypeConverter.wrap($converterendAt);
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $converterresolvedAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime?, DateTime?> $converterresolvedAtn =
+      NullAwareTypeConverter.wrap($converterresolvedAt);
+}
+
+class HomeNoticesCompanion extends UpdateCompanion<HomeNotice> {
+  final Value<int> id;
+  final Value<String> key;
+  final Value<HomeNoticeKind> kind;
+  final Value<int> taskId;
+  final Value<int?> blockId;
+  final Value<DateTime?> startAt;
+  final Value<DateTime?> endAt;
+  final Value<String?> title;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> resolvedAt;
+  const HomeNoticesCompanion({
+    this.id = const Value.absent(),
+    this.key = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.blockId = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.title = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.resolvedAt = const Value.absent(),
+  });
+  HomeNoticesCompanion.insert({
+    this.id = const Value.absent(),
+    required String key,
+    required HomeNoticeKind kind,
+    required int taskId,
+    this.blockId = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.title = const Value.absent(),
+    required DateTime createdAt,
+    this.resolvedAt = const Value.absent(),
+  }) : key = Value(key),
+       kind = Value(kind),
+       taskId = Value(taskId),
+       createdAt = Value(createdAt);
+  static Insertable<HomeNotice> custom({
+    Expression<int>? id,
+    Expression<String>? key,
+    Expression<String>? kind,
+    Expression<int>? taskId,
+    Expression<int>? blockId,
+    Expression<DateTime>? startAt,
+    Expression<DateTime>? endAt,
+    Expression<String>? title,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? resolvedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (key != null) 'key': key,
+      if (kind != null) 'kind': kind,
+      if (taskId != null) 'task_id': taskId,
+      if (blockId != null) 'block_id': blockId,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+      if (title != null) 'title': title,
+      if (createdAt != null) 'created_at': createdAt,
+      if (resolvedAt != null) 'resolved_at': resolvedAt,
+    });
+  }
+
+  HomeNoticesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? key,
+    Value<HomeNoticeKind>? kind,
+    Value<int>? taskId,
+    Value<int?>? blockId,
+    Value<DateTime?>? startAt,
+    Value<DateTime?>? endAt,
+    Value<String?>? title,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? resolvedAt,
+  }) {
+    return HomeNoticesCompanion(
+      id: id ?? this.id,
+      key: key ?? this.key,
+      kind: kind ?? this.kind,
+      taskId: taskId ?? this.taskId,
+      blockId: blockId ?? this.blockId,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+      title: title ?? this.title,
+      createdAt: createdAt ?? this.createdAt,
+      resolvedAt: resolvedAt ?? this.resolvedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $HomeNoticesTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<int>(taskId.value);
+    }
+    if (blockId.present) {
+      map['block_id'] = Variable<int>(blockId.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterstartAtn.toSql(startAt.value),
+      );
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterendAtn.toSql(endAt.value),
+      );
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (resolvedAt.present) {
+      map['resolved_at'] = Variable<DateTime>(
+        $HomeNoticesTable.$converterresolvedAtn.toSql(resolvedAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeNoticesCompanion(')
+          ..write('id: $id, ')
+          ..write('key: $key, ')
+          ..write('kind: $kind, ')
+          ..write('taskId: $taskId, ')
+          ..write('blockId: $blockId, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('title: $title, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('resolvedAt: $resolvedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $RestMarksTable extends RestMarks
+    with TableInfo<$RestMarksTable, RestMark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RestMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> startAt =
+      GeneratedColumn<DateTime>(
+        'start_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$converterstartAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> endAt =
+      GeneratedColumn<DateTime>(
+        'end_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$converterendAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, DateTime> createdAt =
+      GeneratedColumn<DateTime>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($RestMarksTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [id, startAt, endAt, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'rest_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RestMark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RestMark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RestMark(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      startAt: $RestMarksTable.$converterstartAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}start_at'],
+        )!,
+      ),
+      endAt: $RestMarksTable.$converterendAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}end_at'],
+        )!,
+      ),
+      createdAt: $RestMarksTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $RestMarksTable createAlias(String alias) {
+    return $RestMarksTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<DateTime, DateTime> $converterstartAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $converterendAt =
+      const KstDateTimeConverter();
+  static TypeConverter<DateTime, DateTime> $convertercreatedAt =
+      const KstDateTimeConverter();
+}
+
+class RestMarksCompanion extends UpdateCompanion<RestMark> {
+  final Value<int> id;
+  final Value<DateTime> startAt;
+  final Value<DateTime> endAt;
+  final Value<DateTime> createdAt;
+  const RestMarksCompanion({
+    this.id = const Value.absent(),
+    this.startAt = const Value.absent(),
+    this.endAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  RestMarksCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime startAt,
+    required DateTime endAt,
+    required DateTime createdAt,
+  }) : startAt = Value(startAt),
+       endAt = Value(endAt),
+       createdAt = Value(createdAt);
+  static Insertable<RestMark> custom({
+    Expression<int>? id,
+    Expression<DateTime>? startAt,
+    Expression<DateTime>? endAt,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (startAt != null) 'start_at': startAt,
+      if (endAt != null) 'end_at': endAt,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  RestMarksCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? startAt,
+    Value<DateTime>? endAt,
+    Value<DateTime>? createdAt,
+  }) {
+    return RestMarksCompanion(
+      id: id ?? this.id,
+      startAt: startAt ?? this.startAt,
+      endAt: endAt ?? this.endAt,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (startAt.present) {
+      map['start_at'] = Variable<DateTime>(
+        $RestMarksTable.$converterstartAt.toSql(startAt.value),
+      );
+    }
+    if (endAt.present) {
+      map['end_at'] = Variable<DateTime>(
+        $RestMarksTable.$converterendAt.toSql(endAt.value),
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(
+        $RestMarksTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RestMarksCompanion(')
+          ..write('id: $id, ')
+          ..write('startAt: $startAt, ')
+          ..write('endAt: $endAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5782,6 +7182,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncLeasesTable syncLeases = $SyncLeasesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $UndoLogTable undoLog = $UndoLogTable(this);
+  late final $TaskLevelDefaultsTable taskLevelDefaults =
+      $TaskLevelDefaultsTable(this);
+  late final $WeekPinsTable weekPins = $WeekPinsTable(this);
+  late final $HomeNoticesTable homeNotices = $HomeNoticesTable(this);
+  late final $RestMarksTable restMarks = $RestMarksTable(this);
   late final Index classExceptionsSlotDate = Index(
     'class_exceptions_slot_date',
     'CREATE INDEX IF NOT EXISTS class_exceptions_slot_date ON class_exceptions (class_slot_id, date)',
@@ -5810,6 +7215,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncLeases,
     settings,
     undoLog,
+    taskLevelDefaults,
+    weekPins,
+    homeNotices,
+    restMarks,
     classExceptionsSlotDate,
     planBlocksTaskId,
   ];
@@ -5825,6 +7234,7 @@ typedef $$CoursesTableCreateCompanionBuilder = CoursesCompanion Function({
   required String name,
   Value<int?> color,
   Value<DateTime?> lastSeenAt,
+  Value<TaskLevel?> importance,
 });
 typedef $$CoursesTableUpdateCompanionBuilder = CoursesCompanion Function({
   Value<int> id,
@@ -5833,6 +7243,7 @@ typedef $$CoursesTableUpdateCompanionBuilder = CoursesCompanion Function({
   Value<String> name,
   Value<int?> color,
   Value<DateTime?> lastSeenAt,
+  Value<TaskLevel?> importance,
 });
 
 final class $$CoursesTableReferences
@@ -5894,6 +7305,27 @@ final class $$CoursesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$TaskLevelDefaultsTable, List<TaskLevelDefault>>
+  _taskLevelDefaultsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.taskLevelDefaults,
+        aliasName: 'courses__id__task_level_defaults__course_id',
+      );
+
+  $$TaskLevelDefaultsTableProcessedTableManager get taskLevelDefaultsRefs {
+    final manager = $$TaskLevelDefaultsTableTableManager(
+      $_db,
+      $_db.taskLevelDefaults,
+    ).filter((f) => f.courseId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _taskLevelDefaultsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CoursesTableFilterComposer
@@ -5933,6 +7365,12 @@ class $$CoursesTableFilterComposer
   ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime>
   get lastSeenAt => $composableBuilder(
     column: $table.lastSeenAt,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TaskLevel?, TaskLevel, String>
+  get importance => $composableBuilder(
+    column: $table.importance,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
@@ -6010,6 +7448,31 @@ class $$CoursesTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> taskLevelDefaultsRefs(
+    Expression<bool> Function($$TaskLevelDefaultsTableFilterComposer f) f,
+  ) {
+    final $$TaskLevelDefaultsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskLevelDefaults,
+      getReferencedColumn: (t) => t.courseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskLevelDefaultsTableFilterComposer(
+            $db: $db,
+            $table: $db.taskLevelDefaults,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$CoursesTableOrderingComposer
@@ -6050,6 +7513,11 @@ class $$CoursesTableOrderingComposer
     column: $table.lastSeenAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CoursesTableAnnotationComposer
@@ -6079,6 +7547,12 @@ class $$CoursesTableAnnotationComposer
   GeneratedColumnWithTypeConverter<DateTime?, DateTime> get lastSeenAt =>
       $composableBuilder(
         column: $table.lastSeenAt,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<TaskLevel?, String> get importance =>
+      $composableBuilder(
+        column: $table.importance,
         builder: (column) => column,
       );
 
@@ -6156,6 +7630,32 @@ class $$CoursesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> taskLevelDefaultsRefs<T extends Object>(
+    Expression<T> Function($$TaskLevelDefaultsTableAnnotationComposer a) f,
+  ) {
+    final $$TaskLevelDefaultsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.taskLevelDefaults,
+          getReferencedColumn: (t) => t.courseId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$TaskLevelDefaultsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.taskLevelDefaults,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CoursesTableTableManager
@@ -6175,6 +7675,7 @@ class $$CoursesTableTableManager
             bool classSlotsRefs,
             bool lmsItemsRefs,
             bool tasksRefs,
+            bool taskLevelDefaultsRefs,
           })
         > {
   $$CoursesTableTableManager(_$AppDatabase db, $CoursesTable table)
@@ -6196,6 +7697,7 @@ class $$CoursesTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<int?> color = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<TaskLevel?> importance = const Value.absent(),
               }) => CoursesCompanion(
                 id: id,
                 remoteId: remoteId,
@@ -6203,6 +7705,7 @@ class $$CoursesTableTableManager
                 name: name,
                 color: color,
                 lastSeenAt: lastSeenAt,
+                importance: importance,
               ),
           createCompanionCallback:
               ({
@@ -6212,6 +7715,7 @@ class $$CoursesTableTableManager
                 required String name,
                 Value<int?> color = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<TaskLevel?> importance = const Value.absent(),
               }) => CoursesCompanion.insert(
                 id: id,
                 remoteId: remoteId,
@@ -6219,6 +7723,7 @@ class $$CoursesTableTableManager
                 name: name,
                 color: color,
                 lastSeenAt: lastSeenAt,
+                importance: importance,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6233,6 +7738,7 @@ class $$CoursesTableTableManager
                 classSlotsRefs = false,
                 lmsItemsRefs = false,
                 tasksRefs = false,
+                taskLevelDefaultsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -6240,6 +7746,7 @@ class $$CoursesTableTableManager
                     if (classSlotsRefs) db.classSlots,
                     if (lmsItemsRefs) db.lmsItems,
                     if (tasksRefs) db.tasks,
+                    if (taskLevelDefaultsRefs) db.taskLevelDefaults,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -6300,6 +7807,26 @@ class $$CoursesTableTableManager
                           referencedColumn: 'course_id',
                           typedResults: items,
                         ),
+                      if (taskLevelDefaultsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Course,
+                          $CoursesTable,
+                          TaskLevelDefault,
+                          $TaskLevelDefaultsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CoursesTableReferences
+                              ._taskLevelDefaultsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CoursesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).taskLevelDefaultsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'course_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6324,6 +7851,7 @@ typedef $$CoursesTableProcessedTableManager =
         bool classSlotsRefs,
         bool lmsItemsRefs,
         bool tasksRefs,
+        bool taskLevelDefaultsRefs,
       })
     >;
 typedef $$ClassSlotsTableCreateCompanionBuilder = ClassSlotsCompanion Function({
@@ -8640,6 +10168,12 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<int?> partialGoalMin,
   Value<String?> nightWindowFrom,
   Value<String?> deferredUntil,
+  Value<TaskLevel?> importance,
+  Value<TaskLevel?> difficulty,
+  Value<bool> estimateExact,
+  Value<int?> extraMin,
+  Value<bool> urgent,
+  Value<DateTime?> actualAt,
 });
 typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<int> id,
@@ -8658,6 +10192,12 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<int?> partialGoalMin,
   Value<String?> nightWindowFrom,
   Value<String?> deferredUntil,
+  Value<TaskLevel?> importance,
+  Value<TaskLevel?> difficulty,
+  Value<bool> estimateExact,
+  Value<int?> extraMin,
+  Value<bool> urgent,
+  Value<DateTime?> actualAt,
 });
 
 final class $$TasksTableReferences
@@ -8799,6 +10339,39 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
     column: $table.deferredUntil,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<TaskLevel?, TaskLevel, String>
+  get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TaskLevel?, TaskLevel, String>
+  get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get estimateExact => $composableBuilder(
+    column: $table.estimateExact,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get extraMin => $composableBuilder(
+    column: $table.extraMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get urgent => $composableBuilder(
+    column: $table.urgent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get actualAt =>
+      $composableBuilder(
+        column: $table.actualAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   $$LmsItemsTableFilterComposer get lmsKey {
     final $$LmsItemsTableFilterComposer composer = $composerBuilder(
@@ -8951,6 +10524,36 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get estimateExact => $composableBuilder(
+    column: $table.estimateExact,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get extraMin => $composableBuilder(
+    column: $table.extraMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get urgent => $composableBuilder(
+    column: $table.urgent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get actualAt => $composableBuilder(
+    column: $table.actualAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$LmsItemsTableOrderingComposer get lmsKey {
     final $$LmsItemsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9061,6 +10664,32 @@ class $$TasksTableAnnotationComposer
     column: $table.deferredUntil,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<TaskLevel?, String> get importance =>
+      $composableBuilder(
+        column: $table.importance,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<TaskLevel?, String> get difficulty =>
+      $composableBuilder(
+        column: $table.difficulty,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<bool> get estimateExact => $composableBuilder(
+    column: $table.estimateExact,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get extraMin =>
+      $composableBuilder(column: $table.extraMin, builder: (column) => column);
+
+  GeneratedColumn<bool> get urgent =>
+      $composableBuilder(column: $table.urgent, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get actualAt =>
+      $composableBuilder(column: $table.actualAt, builder: (column) => column);
 
   $$LmsItemsTableAnnotationComposer get lmsKey {
     final $$LmsItemsTableAnnotationComposer composer = $composerBuilder(
@@ -9182,6 +10811,12 @@ class $$TasksTableTableManager
                 Value<int?> partialGoalMin = const Value.absent(),
                 Value<String?> nightWindowFrom = const Value.absent(),
                 Value<String?> deferredUntil = const Value.absent(),
+                Value<TaskLevel?> importance = const Value.absent(),
+                Value<TaskLevel?> difficulty = const Value.absent(),
+                Value<bool> estimateExact = const Value.absent(),
+                Value<int?> extraMin = const Value.absent(),
+                Value<bool> urgent = const Value.absent(),
+                Value<DateTime?> actualAt = const Value.absent(),
               }) => TasksCompanion(
                 id: id,
                 title: title,
@@ -9199,6 +10834,12 @@ class $$TasksTableTableManager
                 partialGoalMin: partialGoalMin,
                 nightWindowFrom: nightWindowFrom,
                 deferredUntil: deferredUntil,
+                importance: importance,
+                difficulty: difficulty,
+                estimateExact: estimateExact,
+                extraMin: extraMin,
+                urgent: urgent,
+                actualAt: actualAt,
               ),
           createCompanionCallback:
               ({
@@ -9218,6 +10859,12 @@ class $$TasksTableTableManager
                 Value<int?> partialGoalMin = const Value.absent(),
                 Value<String?> nightWindowFrom = const Value.absent(),
                 Value<String?> deferredUntil = const Value.absent(),
+                Value<TaskLevel?> importance = const Value.absent(),
+                Value<TaskLevel?> difficulty = const Value.absent(),
+                Value<bool> estimateExact = const Value.absent(),
+                Value<int?> extraMin = const Value.absent(),
+                Value<bool> urgent = const Value.absent(),
+                Value<DateTime?> actualAt = const Value.absent(),
               }) => TasksCompanion.insert(
                 id: id,
                 title: title,
@@ -9235,6 +10882,12 @@ class $$TasksTableTableManager
                 partialGoalMin: partialGoalMin,
                 nightWindowFrom: nightWindowFrom,
                 deferredUntil: deferredUntil,
+                importance: importance,
+                difficulty: difficulty,
+                estimateExact: estimateExact,
+                extraMin: extraMin,
+                urgent: urgent,
+                actualAt: actualAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -11274,6 +12927,1060 @@ typedef $$UndoLogTableProcessedTableManager =
       UndoLogEntry,
       PrefetchHooks Function()
     >;
+typedef $$TaskLevelDefaultsTableCreateCompanionBuilder =
+    TaskLevelDefaultsCompanion Function({
+      Value<int> id,
+      required int courseId,
+      required TaskKind kind,
+      Value<TaskLevel?> importance,
+      Value<TaskLevel?> difficulty,
+      required int sinceTaskId,
+      required DateTime updatedAt,
+    });
+typedef $$TaskLevelDefaultsTableUpdateCompanionBuilder =
+    TaskLevelDefaultsCompanion Function({
+      Value<int> id,
+      Value<int> courseId,
+      Value<TaskKind> kind,
+      Value<TaskLevel?> importance,
+      Value<TaskLevel?> difficulty,
+      Value<int> sinceTaskId,
+      Value<DateTime> updatedAt,
+    });
+
+final class $$TaskLevelDefaultsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $TaskLevelDefaultsTable,
+          TaskLevelDefault
+        > {
+  $$TaskLevelDefaultsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CoursesTable _courseIdTable(_$AppDatabase db) =>
+      db.courses.createAlias('task_level_defaults__course_id__courses__id');
+
+  $$CoursesTableProcessedTableManager get courseId {
+    final $_column = $_itemColumn<int>('course_id')!;
+
+    final manager = $$CoursesTableTableManager(
+      $_db,
+      $_db.courses,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_courseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TaskLevelDefaultsTableFilterComposer
+    extends Composer<_$AppDatabase, $TaskLevelDefaultsTable> {
+  $$TaskLevelDefaultsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TaskKind, TaskKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<TaskLevel?, TaskLevel, String>
+  get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TaskLevel?, TaskLevel, String>
+  get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get sinceTaskId => $composableBuilder(
+    column: $table.sinceTaskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get updatedAt =>
+      $composableBuilder(
+        column: $table.updatedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  $$CoursesTableFilterComposer get courseId {
+    final $$CoursesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.courseId,
+      referencedTable: $db.courses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CoursesTableFilterComposer(
+            $db: $db,
+            $table: $db.courses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskLevelDefaultsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TaskLevelDefaultsTable> {
+  $$TaskLevelDefaultsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get importance => $composableBuilder(
+    column: $table.importance,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get difficulty => $composableBuilder(
+    column: $table.difficulty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sinceTaskId => $composableBuilder(
+    column: $table.sinceTaskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CoursesTableOrderingComposer get courseId {
+    final $$CoursesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.courseId,
+      referencedTable: $db.courses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CoursesTableOrderingComposer(
+            $db: $db,
+            $table: $db.courses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskLevelDefaultsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TaskLevelDefaultsTable> {
+  $$TaskLevelDefaultsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TaskKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TaskLevel?, String> get importance =>
+      $composableBuilder(
+        column: $table.importance,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<TaskLevel?, String> get difficulty =>
+      $composableBuilder(
+        column: $table.difficulty,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<int> get sinceTaskId => $composableBuilder(
+    column: $table.sinceTaskId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$CoursesTableAnnotationComposer get courseId {
+    final $$CoursesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.courseId,
+      referencedTable: $db.courses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CoursesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.courses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskLevelDefaultsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TaskLevelDefaultsTable,
+          TaskLevelDefault,
+          $$TaskLevelDefaultsTableFilterComposer,
+          $$TaskLevelDefaultsTableOrderingComposer,
+          $$TaskLevelDefaultsTableAnnotationComposer,
+          $$TaskLevelDefaultsTableCreateCompanionBuilder,
+          $$TaskLevelDefaultsTableUpdateCompanionBuilder,
+          (TaskLevelDefault, $$TaskLevelDefaultsTableReferences),
+          TaskLevelDefault,
+          PrefetchHooks Function({bool courseId})
+        > {
+  $$TaskLevelDefaultsTableTableManager(
+    _$AppDatabase db,
+    $TaskLevelDefaultsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TaskLevelDefaultsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TaskLevelDefaultsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TaskLevelDefaultsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> courseId = const Value.absent(),
+                Value<TaskKind> kind = const Value.absent(),
+                Value<TaskLevel?> importance = const Value.absent(),
+                Value<TaskLevel?> difficulty = const Value.absent(),
+                Value<int> sinceTaskId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+              }) => TaskLevelDefaultsCompanion(
+                id: id,
+                courseId: courseId,
+                kind: kind,
+                importance: importance,
+                difficulty: difficulty,
+                sinceTaskId: sinceTaskId,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int courseId,
+                required TaskKind kind,
+                Value<TaskLevel?> importance = const Value.absent(),
+                Value<TaskLevel?> difficulty = const Value.absent(),
+                required int sinceTaskId,
+                required DateTime updatedAt,
+              }) => TaskLevelDefaultsCompanion.insert(
+                id: id,
+                courseId: courseId,
+                kind: kind,
+                importance: importance,
+                difficulty: difficulty,
+                sinceTaskId: sinceTaskId,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TaskLevelDefaultsTable, TaskLevelDefault>(table),
+                  $$TaskLevelDefaultsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({courseId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (courseId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.courseId,
+                        referencedTable: $$TaskLevelDefaultsTableReferences
+                            ._courseIdTable(db),
+                        referencedColumn: $$TaskLevelDefaultsTableReferences
+                            ._courseIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TaskLevelDefaultsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TaskLevelDefaultsTable,
+      TaskLevelDefault,
+      $$TaskLevelDefaultsTableFilterComposer,
+      $$TaskLevelDefaultsTableOrderingComposer,
+      $$TaskLevelDefaultsTableAnnotationComposer,
+      $$TaskLevelDefaultsTableCreateCompanionBuilder,
+      $$TaskLevelDefaultsTableUpdateCompanionBuilder,
+      (TaskLevelDefault, $$TaskLevelDefaultsTableReferences),
+      TaskLevelDefault,
+      PrefetchHooks Function({bool courseId})
+    >;
+typedef $$WeekPinsTableCreateCompanionBuilder = WeekPinsCompanion Function({
+  Value<int> id,
+  required String weekStart,
+  required int taskId,
+  required bool include,
+  required DateTime createdAt,
+});
+typedef $$WeekPinsTableUpdateCompanionBuilder = WeekPinsCompanion Function({
+  Value<int> id,
+  Value<String> weekStart,
+  Value<int> taskId,
+  Value<bool> include,
+  Value<DateTime> createdAt,
+});
+
+class $$WeekPinsTableFilterComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get include => $composableBuilder(
+    column: $table.include,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$WeekPinsTableOrderingComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get weekStart => $composableBuilder(
+    column: $table.weekStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get include => $composableBuilder(
+    column: $table.include,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WeekPinsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WeekPinsTable> {
+  $$WeekPinsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get weekStart =>
+      $composableBuilder(column: $table.weekStart, builder: (column) => column);
+
+  GeneratedColumn<int> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<bool> get include =>
+      $composableBuilder(column: $table.include, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$WeekPinsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WeekPinsTable,
+          WeekPin,
+          $$WeekPinsTableFilterComposer,
+          $$WeekPinsTableOrderingComposer,
+          $$WeekPinsTableAnnotationComposer,
+          $$WeekPinsTableCreateCompanionBuilder,
+          $$WeekPinsTableUpdateCompanionBuilder,
+          (WeekPin, BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>),
+          WeekPin,
+          PrefetchHooks Function()
+        > {
+  $$WeekPinsTableTableManager(_$AppDatabase db, $WeekPinsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WeekPinsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WeekPinsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WeekPinsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> weekStart = const Value.absent(),
+                Value<int> taskId = const Value.absent(),
+                Value<bool> include = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => WeekPinsCompanion(
+                id: id,
+                weekStart: weekStart,
+                taskId: taskId,
+                include: include,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String weekStart,
+                required int taskId,
+                required bool include,
+                required DateTime createdAt,
+              }) => WeekPinsCompanion.insert(
+                id: id,
+                weekStart: weekStart,
+                taskId: taskId,
+                include: include,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WeekPinsTable, WeekPin>(table),
+                  BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WeekPinsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WeekPinsTable,
+      WeekPin,
+      $$WeekPinsTableFilterComposer,
+      $$WeekPinsTableOrderingComposer,
+      $$WeekPinsTableAnnotationComposer,
+      $$WeekPinsTableCreateCompanionBuilder,
+      $$WeekPinsTableUpdateCompanionBuilder,
+      (WeekPin, BaseReferences<_$AppDatabase, $WeekPinsTable, WeekPin>),
+      WeekPin,
+      PrefetchHooks Function()
+    >;
+typedef $$HomeNoticesTableCreateCompanionBuilder =
+    HomeNoticesCompanion Function({
+      Value<int> id,
+      required String key,
+      required HomeNoticeKind kind,
+      required int taskId,
+      Value<int?> blockId,
+      Value<DateTime?> startAt,
+      Value<DateTime?> endAt,
+      Value<String?> title,
+      required DateTime createdAt,
+      Value<DateTime?> resolvedAt,
+    });
+typedef $$HomeNoticesTableUpdateCompanionBuilder =
+    HomeNoticesCompanion Function({
+      Value<int> id,
+      Value<String> key,
+      Value<HomeNoticeKind> kind,
+      Value<int> taskId,
+      Value<int?> blockId,
+      Value<DateTime?> startAt,
+      Value<DateTime?> endAt,
+      Value<String?> title,
+      Value<DateTime> createdAt,
+      Value<DateTime?> resolvedAt,
+    });
+
+class $$HomeNoticesTableFilterComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<HomeNoticeKind, HomeNoticeKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get blockId => $composableBuilder(
+    column: $table.blockId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get startAt =>
+      $composableBuilder(
+        column: $table.startAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime> get endAt =>
+      $composableBuilder(
+        column: $table.endAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, DateTime>
+  get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+}
+
+class $$HomeNoticesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get blockId => $composableBuilder(
+    column: $table.blockId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get resolvedAt => $composableBuilder(
+    column: $table.resolvedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HomeNoticesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HomeNoticesTable> {
+  $$HomeNoticesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<HomeNoticeKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<int> get blockId =>
+      $composableBuilder(column: $table.blockId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime?, DateTime> get resolvedAt =>
+      $composableBuilder(
+        column: $table.resolvedAt,
+        builder: (column) => column,
+      );
+}
+
+class $$HomeNoticesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HomeNoticesTable,
+          HomeNotice,
+          $$HomeNoticesTableFilterComposer,
+          $$HomeNoticesTableOrderingComposer,
+          $$HomeNoticesTableAnnotationComposer,
+          $$HomeNoticesTableCreateCompanionBuilder,
+          $$HomeNoticesTableUpdateCompanionBuilder,
+          (
+            HomeNotice,
+            BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>,
+          ),
+          HomeNotice,
+          PrefetchHooks Function()
+        > {
+  $$HomeNoticesTableTableManager(_$AppDatabase db, $HomeNoticesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HomeNoticesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HomeNoticesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HomeNoticesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<HomeNoticeKind> kind = const Value.absent(),
+                Value<int> taskId = const Value.absent(),
+                Value<int?> blockId = const Value.absent(),
+                Value<DateTime?> startAt = const Value.absent(),
+                Value<DateTime?> endAt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => HomeNoticesCompanion(
+                id: id,
+                key: key,
+                kind: kind,
+                taskId: taskId,
+                blockId: blockId,
+                startAt: startAt,
+                endAt: endAt,
+                title: title,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String key,
+                required HomeNoticeKind kind,
+                required int taskId,
+                Value<int?> blockId = const Value.absent(),
+                Value<DateTime?> startAt = const Value.absent(),
+                Value<DateTime?> endAt = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> resolvedAt = const Value.absent(),
+              }) => HomeNoticesCompanion.insert(
+                id: id,
+                key: key,
+                kind: kind,
+                taskId: taskId,
+                blockId: blockId,
+                startAt: startAt,
+                endAt: endAt,
+                title: title,
+                createdAt: createdAt,
+                resolvedAt: resolvedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HomeNoticesTable, HomeNotice>(table),
+                  BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HomeNoticesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HomeNoticesTable,
+      HomeNotice,
+      $$HomeNoticesTableFilterComposer,
+      $$HomeNoticesTableOrderingComposer,
+      $$HomeNoticesTableAnnotationComposer,
+      $$HomeNoticesTableCreateCompanionBuilder,
+      $$HomeNoticesTableUpdateCompanionBuilder,
+      (
+        HomeNotice,
+        BaseReferences<_$AppDatabase, $HomeNoticesTable, HomeNotice>,
+      ),
+      HomeNotice,
+      PrefetchHooks Function()
+    >;
+typedef $$RestMarksTableCreateCompanionBuilder = RestMarksCompanion Function({
+  Value<int> id,
+  required DateTime startAt,
+  required DateTime endAt,
+  required DateTime createdAt,
+});
+typedef $$RestMarksTableUpdateCompanionBuilder = RestMarksCompanion Function({
+  Value<int> id,
+  Value<DateTime> startAt,
+  Value<DateTime> endAt,
+  Value<DateTime> createdAt,
+});
+
+class $$RestMarksTableFilterComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get startAt =>
+      $composableBuilder(
+        column: $table.startAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get endAt =>
+      $composableBuilder(
+        column: $table.endAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, DateTime> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$RestMarksTableOrderingComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startAt => $composableBuilder(
+    column: $table.startAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endAt => $composableBuilder(
+    column: $table.endAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RestMarksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RestMarksTable> {
+  $$RestMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get startAt =>
+      $composableBuilder(column: $table.startAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get endAt =>
+      $composableBuilder(column: $table.endAt, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$RestMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RestMarksTable,
+          RestMark,
+          $$RestMarksTableFilterComposer,
+          $$RestMarksTableOrderingComposer,
+          $$RestMarksTableAnnotationComposer,
+          $$RestMarksTableCreateCompanionBuilder,
+          $$RestMarksTableUpdateCompanionBuilder,
+          (RestMark, BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>),
+          RestMark,
+          PrefetchHooks Function()
+        > {
+  $$RestMarksTableTableManager(_$AppDatabase db, $RestMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RestMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RestMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RestMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> startAt = const Value.absent(),
+                Value<DateTime> endAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => RestMarksCompanion(
+                id: id,
+                startAt: startAt,
+                endAt: endAt,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime startAt,
+                required DateTime endAt,
+                required DateTime createdAt,
+              }) => RestMarksCompanion.insert(
+                id: id,
+                startAt: startAt,
+                endAt: endAt,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RestMarksTable, RestMark>(table),
+                  BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RestMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RestMarksTable,
+      RestMark,
+      $$RestMarksTableFilterComposer,
+      $$RestMarksTableOrderingComposer,
+      $$RestMarksTableAnnotationComposer,
+      $$RestMarksTableCreateCompanionBuilder,
+      $$RestMarksTableUpdateCompanionBuilder,
+      (RestMark, BaseReferences<_$AppDatabase, $RestMarksTable, RestMark>),
+      RestMark,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11308,4 +14015,12 @@ class $AppDatabaseManager {
       $$SettingsTableTableManager(_db, _db.settings);
   $$UndoLogTableTableManager get undoLog =>
       $$UndoLogTableTableManager(_db, _db.undoLog);
+  $$TaskLevelDefaultsTableTableManager get taskLevelDefaults =>
+      $$TaskLevelDefaultsTableTableManager(_db, _db.taskLevelDefaults);
+  $$WeekPinsTableTableManager get weekPins =>
+      $$WeekPinsTableTableManager(_db, _db.weekPins);
+  $$HomeNoticesTableTableManager get homeNotices =>
+      $$HomeNoticesTableTableManager(_db, _db.homeNotices);
+  $$RestMarksTableTableManager get restMarks =>
+      $$RestMarksTableTableManager(_db, _db.restMarks);
 }

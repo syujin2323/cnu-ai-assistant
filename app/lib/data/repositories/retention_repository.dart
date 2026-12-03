@@ -15,7 +15,7 @@ class RetentionRepository {
   final AppDatabase _db;
 
   /// [now]보다 보관 기간 넘게 오래된 행을 지우고 지운 행 수를 돌려준다. 기준 시각은
-  /// `sync_runs.startedAt`, `lms_item_changes.changedAt`, `briefings.createdAt`이다. 세 표는 한
+  /// `sync_runs.startedAt`, `lms_item_changes.changedAt`, `briefings.createdAt`, `week_pins.createdAt`이다. 네 표는 한
   /// 트랜잭션에서 지우고, 폰 DB를 쓰지 못하면(닫힌 DB 포함) [StorageError]를 담은 [Err]다.
   Future<Result<int>> deleteExpired({required DateTime now}) {
     // SQL에서 시각 열과 견주는 값은 변환기를 거치지 않으므로 그 순간의 UTC 값으로 바꿔 넘긴다.
@@ -34,7 +34,18 @@ class RetentionRepository {
         final briefings = await (_db.delete(
           _db.briefings,
         )..where((t) => t.createdAt.isSmallerThanValue(cutoff))).go();
-        return runs + changes + briefings;
+        final pins = await (_db.delete(
+          _db.weekPins,
+        )..where((t) => t.createdAt.isSmallerThanValue(cutoff))).go();
+        // 02 홈 알림 카드는 30일 둔다.
+        final notices =
+            await (_db.delete(_db.homeNotices)..where(
+                  (t) => t.createdAt.isSmallerThanValue(
+                    kstToUtc(now.subtract(const Duration(days: 30))),
+                  ),
+                ))
+                .go();
+        return runs + changes + briefings + pins + notices;
       }),
     );
   }

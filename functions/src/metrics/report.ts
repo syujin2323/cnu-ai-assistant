@@ -45,6 +45,14 @@ export interface MetricsReport {
   installAgeDays: number;
   /** 마지막으로 LMS에 로그인한 뒤 지난 날 수. 로그인한 적이 없으면 null. */
   daysSinceLmsLogin: number | null;
+  /**
+   * (선택, 2026-12 앱부터) 그날 시작하는 자동 블록 가운데 사용자가 답한 것과 그 가운데 확정한 것, 걸린 시간을 적은
+   * 할 일 가운데 앱의 예상 시간이 있는 것과 그 가운데 ±30% 안인 것(기획 답변 Z-2). 예전 앱은 보내지 않아 0으로 본다.
+   */
+  suggestionsAnswered?: number;
+  suggestionsConfirmed?: number;
+  estimatesChecked?: number;
+  estimatesWithin30?: number;
 }
 
 /** 확정까지 걸린 초의 구간 아래 끝. 구간마다 개수를 세어 중앙값을 구간으로 읽는다. */
@@ -82,6 +90,10 @@ export function reportOf(body: MetricsReport): MetricsReport {
     syncSuccesses: syncCountsOf(body.syncSuccesses),
     installAgeDays: body.installAgeDays,
     daysSinceLmsLogin: body.daysSinceLmsLogin,
+    suggestionsAnswered: body.suggestionsAnswered ?? 0,
+    suggestionsConfirmed: body.suggestionsConfirmed ?? 0,
+    estimatesChecked: body.estimatesChecked ?? 0,
+    estimatesWithin30: body.estimatesWithin30 ?? 0,
   };
 }
 
@@ -117,6 +129,10 @@ export interface MetricsIncrements {
   planConfirmed: number;
   editsBeforeConfirm: number;
   missedDeadlines: number;
+  suggestionsAnswered: number;
+  suggestionsConfirmed: number;
+  estimatesChecked: number;
+  estimatesWithin30: number;
   syncAttempts: SyncCounts;
   syncSuccesses: SyncCounts;
   confirmSeconds: Record<string, number>;
@@ -134,6 +150,10 @@ export function metricsIncrements(report: MetricsReport): MetricsIncrements {
     planConfirmed: report.planConfirmed,
     editsBeforeConfirm: report.editsBeforeConfirm,
     missedDeadlines: report.missedDeadlines,
+    suggestionsAnswered: report.suggestionsAnswered ?? 0,
+    suggestionsConfirmed: report.suggestionsConfirmed ?? 0,
+    estimatesChecked: report.estimatesChecked ?? 0,
+    estimatesWithin30: report.estimatesWithin30 ?? 0,
     syncAttempts: syncCountsOf(report.syncAttempts),
     syncSuccesses: syncCountsOf(report.syncSuccesses),
     confirmSeconds:

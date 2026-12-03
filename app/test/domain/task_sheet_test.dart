@@ -122,7 +122,7 @@ void main() {
       expect(content.estimateChoices, [30, 45, 60, 120, 180]);
     });
 
-    test('규칙·기본값이면 그렇다고 알리고, 없으면 고르라고 한다', () {
+    test('예상 시간이 어디서 왔는지 한 줄로 알리고, 없으면 고르라고 한다', () {
       final rule = Rule(
         id: 1,
         kind: RuleKind.estimate,
@@ -138,7 +138,7 @@ void main() {
       );
       final byRule = sheet(lms(1), rules: PlannerConfig.from([rule]));
       expect(byRule.estimate, 150);
-      expect(byRule.estimateNote, '내 규칙의 예상 시간이에요');
+      expect(byRule.estimateNote, '내 규칙: 자료구조 과제 2시간 30분');
       // 할 일에 고른 값이 있으면 규칙보다 앞선다.
       final picked = sheet(
         lms(1, estimateMin: 45),
@@ -148,7 +148,7 @@ void main() {
       expect(picked.estimateNote, isNull);
       final byKind = sheet(lms(1));
       expect(byKind.estimate, 60);
-      expect(byKind.estimateNote, '과제 기본 예상 시간이에요. 맞게 골라 주세요');
+      expect(byKind.estimateNote, '과제 · 난이도 보통 기본값 1시간');
       expect(byKind.estimateChoices, [30, 60, 120, 180]);
       final none = sheet(lms(1, kind: TaskKind.exam));
       expect(none.estimate, isNull);
@@ -189,5 +189,11 @@ void main() {
       [for (final b in content.blocks) b.text],
       ['지금 하는 중 · 11:00까지', '오늘 22:00–24:00 · 확정', '내일 14:00–15:00 · 제안'],
     );
+  });
+
+  test('중요도·난이도를 보이고 영상은 난이도가 없다', () {
+    expect(sheet(lms(1)).levels!.text, '중요도 보통 · 난이도 보통');
+    expect(sheet(personal(2)).levels!.text, '중요도 낮음 · 난이도 보통');
+    expect(sheet(lms(3, kind: TaskKind.video)).levels!.text, '중요도 보통');
   });
 }
