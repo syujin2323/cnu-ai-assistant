@@ -21,6 +21,8 @@ import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/home_feedback.dart';
 import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
+import 'package:cnu_ai_assistant/domain/models/home_notice.dart';
+import 'package:cnu_ai_assistant/domain/recommend.dart';
 import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
@@ -30,11 +32,14 @@ import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_actions.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_controller.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_controller.dart';
 import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
 import 'package:cnu_ai_assistant/features/today/shortage_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/recommend_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/shortage_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_review_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -166,20 +171,28 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         const SizedBox(height: AppSpace.s12),
         Rise(
           delay: const Duration(milliseconds: 150),
-          child: switch (homeTopCard(
-            feedback: homeFeedback(
+          child: switch (_topCard(
+            homeTopCard(
+              feedback: homeFeedback(
+                now: home.now,
+                blocks: home.blocks,
+                free: home.free,
+                answer: answer,
+              ),
+              notices: ref.watch(homeNoticesProvider).value ?? const [],
+              tasks: ref.watch(taskEntriesProvider).value ?? const [],
               now: home.now,
-              blocks: home.blocks,
-              free: home.free,
-              answer: answer,
+              dayBoundaryMin: home.dayBoundaryMin,
             ),
-            notices: ref.watch(homeNoticesProvider).value ?? const [],
-            tasks: ref.watch(taskEntriesProvider).value ?? const [],
-            now: home.now,
-            dayBoundaryMin: home.dayBoundaryMin,
+            ref.watch(recommendProvider),
           )) {
-            final NoticeCard card => _noticeCard(context, card),
-            FeedbackTopCard(:final feedback) => FeedbackCard(
+            (_, final Recommendation card) => RecommendCardView(
+              card: card,
+              onAccept: () => acceptRecommendation(ref),
+              onDecline: ref.read(recommendProvider.notifier).decline,
+            ),
+            (final NoticeCard card, _) => _noticeCard(context, card),
+            (FeedbackTopCard(:final feedback), _) => FeedbackCard(
               feedback: feedback,
               now: home.now,
               dayBoundaryMin: home.dayBoundaryMin,
@@ -245,6 +258,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ),
       ],
     );
+  }
+
+  /// 맨 위 카드와, 그 자리에 대신 보일 조기 완료 추천. 추천은 '다 끝났어요?' 다음, 제출 확인 앞이다(일정 겹침·마감
+  /// 앞당김·피드백 카드 1–3번·다 끝났어요?가 먼저). 추천을 보이지 않으면 둘째 값이 null이다.
+  (HomeTopCard, Recommendation?) _topCard(
+    HomeTopCard top,
+    Recommendation? recommend,
+  ) {
+    if (recommend == null) return (top, null);
+    final first = switch (top) {
+      NoticeCard(:final notice) => switch (notice.kind) {
+        HomeNoticeKind.submitted ||
+        HomeNoticeKind.lmsGone ||
+        HomeNoticeKind.missedThrice ||
+        HomeNoticeKind.unknown => true,
+        _ => false,
+      },
+      FeedbackTopCard(:final feedback) =>
+        feedback is! FeedbackRecorded &&
+            feedback is! FeedbackRetry &&
+            feedback is! FeedbackAsk,
+    };
+    return (top, first ? recommend : null);
   }
 
   /// 02 홈 알림 카드. 버튼과 칩은 `home_notice_actions.dart`가 저장한다.

@@ -1,9 +1,8 @@
 // 조기 완료 추천 카드의 상태와 동작. docs/screens.md '02 홈', `domain/recommend.dart`.
 //
-// 화면은 아직 없다(docs/decisions.md 2026-12-03 '06 밖의 화면은 화면 담당이 만들고 …'). 할 일을 끝내는 흐름(03의
-// 동그라미, 02 홈 [끝냈어요] 뒤 '다 끝났어요?')이 [RecommendController.offer]를 부르면 카드가 생기고, 화면은
-// [recommendProvider]를 그려 [지금 하기]면 [RecommendController.accept], [괜찮아요]면 [RecommendController.decline]을
-// 부른다. 오늘 띄운 수와 [괜찮아요]를 누른 빈 시간은 앱이 켜져 있는 동안만 기억한다(하루가 바뀌면 비움).
+// 할 일을 끝내는 흐름이 `recommend_actions.dart`의 `offerRecommendation`으로 [RecommendController.offer]를 부르면
+// 카드가 생기고, 02 홈은 [recommendProvider]를 그려(`widgets/recommend_card.dart`) [지금 하기]면
+// [RecommendController.accept], [괜찮아요]면 [RecommendController.decline]을 부른다. 오늘 띄운 수와 [괜찮아요]를 누른 빈 시간은 앱이 켜져 있는 동안만 기억한다(하루가 바뀌면 비움).
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
