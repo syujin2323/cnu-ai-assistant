@@ -25,8 +25,11 @@ import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/shortage_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_review_card.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,6 +171,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ],
         const LmsSystemBandSlot(),
+        if (ref.watch(shortageCardProvider) case final shortage?) ...[
+          const SizedBox(height: AppSpace.s12),
+          ShortageCardView(
+            card: shortage,
+            onOpen: () => openShortageSheet(context, ref, shortage),
+          ),
+        ],
         const SizedBox(height: AppSpace.s12),
         const Rise(delay: Duration(milliseconds: 100), child: WeekReviewCard()),
         const SizedBox(height: AppSpace.s12),
