@@ -150,7 +150,7 @@ final class TaskRow {
   /// 묶음 머리가 대신 알림).
   final bool unchecked;
 
-  /// 주간 리스트에 든 할 일이면 이번 주 분량·필수·고정(docs/screens.md '03 할 일'. 화면은 아직 그리지 않음).
+  /// 주간 리스트에 든 할 일이면 이번 주 분량·필수·고정(docs/screens.md '03 할 일', 줄의 덧줄 [weekRowText]).
   final WeekEntry? week;
 
   int get taskId => entry.task.id;
@@ -205,7 +205,7 @@ final class TaskListContent {
   /// 보일 줄이 없으면 그 까닭.
   final TaskListEmpty? empty;
 
-  /// 이번 주 주간 리스트(합계 막대 '이번 주 {합계} / 빈 시간 {가용}'과 완료한 시간. 화면은 아직 그리지 않음).
+  /// 이번 주 주간 리스트(합계 막대 [weekBarText]와 완료한 시간 [weekDoneText]).
   /// 배치 엔진이 아직 돌지 않았으면 null이다.
   final WeekPlan? week;
 
@@ -765,3 +765,19 @@ String _coursesText(List<String> names) => switch (names) {
   [final first, ...] => '$first 외 ${names.length - 1}과목',
   [] => '',
 };
+
+/// 주간 할 일 줄의 덧줄('이번 주 1시간 30분 · 필수', 직접 넣었으면 '· 직접 넣음'). 디자인 전 임시 문구다.
+String weekRowText(WeekEntry entry) => [
+  '이번 주 ${durationText(entry.quotaMin)}',
+  if (entry.required) '필수',
+  if (entry.pinned) '직접 넣음',
+].join(' · ');
+
+/// 주간 할 일 맨 위 막대의 글('이번 주 6시간 / 빈 시간 9시간'). 디자인 전 임시 문구다.
+String weekBarText(WeekPlan week) =>
+    '이번 주 ${durationText(week.quotaMin)} / '
+    '빈 시간 ${durationText(week.availableMin)}';
+
+/// 주간 할 일 맨 위 막대 아래의 완료한 시간('1시간 30분 했어요'). 한 것이 없으면 null이다.
+String? weekDoneText(WeekPlan week) =>
+    week.doneMin <= 0 ? null : '${durationText(week.doneMin)} 했어요';
