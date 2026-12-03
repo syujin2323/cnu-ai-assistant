@@ -1,6 +1,6 @@
 // 03 할 일(할 일 탭 `/tasks`). docs/screens.md '03 할 일'.
 //
-// 머리('할 일', [할 일 추가]), LMS 상태 줄, 탭 [주간 할 일 N | 전체 할 일 N], 'LMS만' 칩과 정렬 [마감순 | 과목별],
+// 머리([할 일 추가]), LMS 상태 줄, 탭 [주간 할 일 N | 전체 할 일 N], 'LMS만' 칩과 정렬 [마감순 | 과목별],
 // 요약 줄, 묶음과 줄, 빈 화면이다. 보일 것은 [taskListProvider](`domain/task_list.dart`)가 주고, 이 화면은 그리기와
 // 탭·칩·정렬·끝내기만 한다. 모양은 최종 프로토타입(03 할 일)을 따른다.
 // - 'LMS만'은 개인 할 일 줄을 제자리에서 접고, 끄면 그 자리에서 다시 편다(줄은 목록에 남아 있음).
@@ -385,7 +385,7 @@ void _openAdd(BuildContext context) => unawaited(
   ),
 );
 
-/// '할 일'과 [할 일 추가].
+/// [할 일 추가]. 화면 이름 대신 상단 바가 오늘 날짜를 보인다(docs/screens.md '상단 바').
 class _Header extends StatelessWidget {
   const _Header();
 
@@ -393,13 +393,8 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: const Text(AppStrings.tabTasks, style: AppText.heading),
-          ),
-        ),
         Press(
           child: TextButton.icon(
             onPressed: () => _openAdd(context),
