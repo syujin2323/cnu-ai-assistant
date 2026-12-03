@@ -11,6 +11,8 @@
 //   과목의 할 일은 머리 뒤에 '· 확인 못 함'을 붙인다(과목별 정렬에서는 묶음 머리에).
 // - 머리 아래 안내 칸([taskListNotice]): 일부 과목 실패, 연동 멈춤, 로그인 전. 점검·연결 실패·오프라인은 01·02·03
 //   맨 위의 띠가 알린다.
+// - 남은 할 일 아래 '완료' 묶음([TaskListContent.done]): 주간 할 일은 이번 주에 끝낸 일([isDoneInWeek]), 전체 할
+//   일은 끝낸 일 전부이고 늦게 끝낸 것부터 둔다. 'LMS만'이면 LMS 할 일만 둔다. 탭 숫자·요약·빈 화면에는 세지 않는다.
 // 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
@@ -180,6 +182,32 @@ final class TaskGroup {
   int get shownCount => rows.where((row) => !row.folded).length;
 }
 
+/// '완료' 묶음의 줄 하나.
+final class TaskDoneRow {
+  const TaskDoneRow({
+    required this.entry,
+    required this.kicker,
+    required this.state,
+  });
+
+  final TaskEntry entry;
+
+  /// 머리('{과목} · {종류}', '개인').
+  final String kicker;
+
+  /// 오른쪽 상태('완료', 'LMS 제출 확인', 'LMS 출석 인정').
+  final String state;
+
+  /// 동그라미를 다시 눌러 남은 일로 돌릴 수 있는지. LMS가 끝냈다고 알려 준 일은 돌릴 수 없다.
+  bool get canReopen =>
+      entry.task.status == TaskStatus.done &&
+      entry.lmsItem?.submitted != true &&
+      entry.lmsItem?.officiallyDone != true;
+
+  int get taskId => entry.task.id;
+  String get title => entry.task.title;
+}
+
 /// 03 할 일에 보일 것.
 final class TaskListContent {
   const TaskListContent({
@@ -190,6 +218,7 @@ final class TaskListContent {
     this.empty,
     this.otherCount = 0,
     this.week,
+    this.done = const [],
   });
 
   /// 탭 숫자. 'LMS만'이면 LMS 할 일만 센다.
@@ -212,6 +241,9 @@ final class TaskListContent {
   /// 빈 화면의 둘째 줄에 쓰는 수: [TaskListEmpty.notThisWeek]면 전체 할 일의 수, [TaskListEmpty.noLmsTasks]면
   /// 이 탭의 개인 할 일 수.
   final int otherCount;
+
+  /// 남은 할 일 아래 '완료' 묶음(늦게 끝낸 것부터). 이 파일 머리말의 기준.
+  final List<TaskDoneRow> done;
 }
 
 /// 마감 변경을 보이는 기간(임시). 이보다 오래된 변경은 보이지 않는다.
@@ -381,6 +413,20 @@ TaskListContent taskListContent({
     );
   }
 
+  final monday = weekMonday(now, dayBoundaryMin: dayBoundaryMin);
+  final doneEntries = [
+    for (final entry in entries)
+      if (shown(entry) &&
+          (weekly
+              ? isDoneInWeek(
+                  entry,
+                  monday: monday,
+                  dayBoundaryMin: dayBoundaryMin,
+                )
+              : isListedDone(entry)))
+        entry,
+  ]..sort(_doneOrder);
+
   return TaskListContent(
     weeklyCount: remaining.where(inWeek).where(shown).length,
     allCount: shownRemaining.length,
@@ -389,7 +435,31 @@ TaskListContent taskListContent({
     empty: empty,
     otherCount: otherCount,
     week: week,
+    done: [
+      for (final entry in doneEntries)
+        TaskDoneRow(
+          entry: entry,
+          kicker: taskKicker(entry),
+          state: entry.lmsItem?.officiallyDone == true
+              ? 'LMS 출석 인정'
+              : entry.lmsItem?.submitted == true
+              ? 'LMS 제출 확인'
+              : '완료',
+        ),
+    ],
   );
+}
+
+/// '완료' 묶음: 늦게 끝낸 것부터(끝낸 시각이 없으면 뒤), 같으면 마감순.
+int _doneOrder(TaskEntry a, TaskEntry b) {
+  final ca = a.task.completedAt, cb = b.task.completedAt;
+  if (ca != null && cb != null) {
+    final byDone = cb.compareTo(ca);
+    if (byDone != 0) return byDone;
+  } else if (ca != null || cb != null) {
+    return ca == null ? 1 : -1;
+  }
+  return _dueOrder(a, b);
 }
 
 /// 개인 묶음의 열쇠(과목 이름과 겹치지 않는 값).

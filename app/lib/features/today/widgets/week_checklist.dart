@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
@@ -6,6 +8,7 @@ import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
+import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,6 +44,7 @@ class WeekChecklist extends ConsumerWidget {
     final toast = ref.read(toastControllerProvider.notifier);
     final now = ref.read(clockProvider).now();
     final done = entry.isDone;
+    final blockEnd = done ? null : runningBlockEnd(ref, entry.task.id);
     final result = done
         ? await tasks.reopen(entry.task.id, now: now)
         : await tasks.complete(entry.task.id, now: now);
@@ -48,6 +52,7 @@ class WeekChecklist extends ConsumerWidget {
       case Ok(value: true) when done:
         toast.show('${entry.task.title} · 남은 일로 돌렸어요', undoable: true);
       case Ok(value: true):
+        unawaited(offerRecommendation(ref, entry.task.id, blockEnd));
         if (context.mounted) {
           await afterTaskCompleted(context, ref, entry, completedAt: now);
         }

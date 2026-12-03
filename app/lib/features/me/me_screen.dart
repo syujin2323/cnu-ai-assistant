@@ -2,7 +2,7 @@
 //
 // 위에서부터 앱 이름과 '충남대 비공식 앱', 학기 카드(과목 수·이번 주 할 일 수, 누르면 03 할 일), LMS 계정(가린 학번,
 // 상태, 상태별 줄, 로그아웃, PC·웹 세션이 끊길 수 있다는 한 줄), 일정(시간표·고정 일정·내 규칙·하루 경계·이동·점심
-// 시간 표시), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기), 화면(글자 크기),
+// 시간 표시), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기), 화면(글자 크기, 기록 비교 문구 보기),
 // 데이터(데모 모드, 데이터 삭제), 앱 정보(처리방침·이용약관·오픈소스 라이선스·문의 메일·버전)다. 데모 모드에서는 LMS
 // 계정 동작과 데이터 삭제, 사용 지표 보내기를 두지 않는다(데모를 끝내면 샘플이 지워지고, 지표는 실제 모드의 숫자만
 // 보냄). 데모를 끝내는 곳은 데이터의 '데모 모드 끝내기' 하나이고, 끝내는 중과 끝내지 못했음도 그 줄이 보인다.
@@ -103,17 +103,7 @@ class MeScreen extends ConsumerWidget {
             const Rise(delay: Duration(milliseconds: 230), child: _AiGroup()),
             const Rise(
               delay: Duration(milliseconds: 290),
-              child: MeGroup(
-                title: '화면',
-                children: [
-                  MeRow(
-                    icon: AppIconName.eye,
-                    label: '글자 크기',
-                    sub: '기기 설정을 따라요',
-                    value: '시스템',
-                  ),
-                ],
-              ),
+              child: _DisplayGroup(),
             ),
             Rise(
               delay: const Duration(milliseconds: 350),
@@ -310,6 +300,38 @@ class _ScheduleGroup extends ConsumerWidget {
           .read(toastControllerProvider.notifier)
           .show('하루 경계를 ${withJosa(hhmmText(picked), Josa.euroRo)} 바꿨어요');
     }
+  }
+}
+
+/// 화면: 글자 크기(기기 설정을 따름), 기록 비교 문구 보기(03 할 일 주간 탭 위의 한 줄, 기본 켬).
+class _DisplayGroup extends ConsumerWidget {
+  const _DisplayGroup();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).value;
+    return MeGroup(
+      title: '화면',
+      children: [
+        const MeRow(
+          icon: AppIconName.eye,
+          label: '글자 크기',
+          sub: '기기 설정을 따라요',
+          value: '시스템',
+        ),
+        MeSwitchRow(
+          icon: AppIconName.flag,
+          label: '기록 비교 문구 보기',
+          sub: '할 일 탭에서 지난 4주와 견줘 좋아졌을 때만 보여요',
+          value:
+              settings?.showRecordComparison ??
+              AppSettings.defaults.showRecordComparison,
+          onChanged: settings == null
+              ? null
+              : (on) => _write(ref, SettingKeys.showRecordComparison, on),
+        ),
+      ],
+    );
   }
 }
 

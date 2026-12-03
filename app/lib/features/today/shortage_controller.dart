@@ -1,7 +1,7 @@
 // 02 홈 '시간이 부족해요' 카드의 내용과 선택. docs/screens.md '시간 부족', `domain/shortage.dart`.
 //
-// 카드와 선택지 시트의 화면은 아직 없다(docs/decisions.md 2026-12-03 '06 밖의 화면은 화면 담당이 만들고 …'). 화면은
-// [shortageCardProvider]를 그리고, 고르면 [applyShortageChoice]를 부른 뒤 결과로 토스트(10초 되돌리기)를 띄운다.
+// 화면(`widgets/shortage_card.dart`)은 [shortageCardProvider]를 그리고, 고르면 `shortage_actions.dart`가
+// [applyShortageChoice]를 부른 뒤 결과로 토스트(10초 되돌리기)를 띄운다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';

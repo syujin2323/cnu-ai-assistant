@@ -27,8 +27,9 @@ import 'package:material_ui/material_ui.dart';
 /// [gap] 빈 시간에 놓기 시트를 연다. 할 일·규칙·설정은 열 때 저장소에서 읽고(그 값을 지켜보지 않는 화면에서
 /// 불러도 열리게. 듣는 쪽이 없는 provider는 Riverpod이 멈춰 둠), 읽지 못하면 알린다. 빈 시간이 이미 지났으면 알린다.
 /// [speech]가 false면 [일정은 말로 추가하기]를 두지 않는다(06 AI 비서 안에서 열 때). [fillAssistant]면 그 버튼이
-/// 06 AI 비서에 빈 시간의 날짜·시각을 넘긴다(09 일간, [AssistantArgs.at]).
-Future<void> openFreeSlotSheet(
+/// 06 AI 비서에 빈 시간의 날짜·시각을 넘긴다(09 일간, [AssistantArgs.at]). 할 일을 놓았으면 그 할 일의 id다(02 홈 알림
+/// 카드가 닫을지 정함).
+Future<int?> openFreeSlotSheet(
   BuildContext context,
   WidgetRef ref,
   TimeSpan gap, {
@@ -49,8 +50,8 @@ Future<void> openFreeSlotSheet(
     Ok(value: final rules),
     Ok(value: final settings),
   )) {
-    if (!context.mounted) return;
-    await _open(
+    if (!context.mounted) return null;
+    return _open(
       context,
       gap,
       speech: speech,
@@ -64,7 +65,6 @@ Future<void> openFreeSlotSheet(
       repository: repository,
       toast: toast,
     );
-    return;
   }
   for (final result in [read.$1, read.$2, read.$3]) {
     if (result case Err(:final error)) {
@@ -72,10 +72,11 @@ Future<void> openFreeSlotSheet(
     }
   }
   toast.show('할 일을 읽지 못했어요. 다시 해 주세요');
+  return null;
 }
 
-/// 읽은 값으로 시트를 열고 고른 동작을 한다.
-Future<void> _open(
+/// 읽은 값으로 시트를 열고 고른 동작을 한다. 할 일을 놓았으면 그 id다.
+Future<int?> _open(
   BuildContext context,
   TimeSpan gap, {
   required bool speech,
@@ -99,7 +100,7 @@ Future<void> _open(
   );
   if (content == null) {
     toast.show('이 빈 시간은 지났어요');
-    return;
+    return null;
   }
   final pick = await showFreeSlotSheet(
     context,
@@ -109,13 +110,14 @@ Future<void> _open(
   );
   switch (pick) {
     case null:
-      return;
+      return null;
     case FreeSlotSpeak():
-      if (!context.mounted) return;
+      if (!context.mounted) return null;
       context.push(
         Routes.assistant,
         extra: AssistantArgs(at: fillAssistant ? content.span.start : null),
       );
+      return null;
     case FreeSlotPlace(:final choice):
       final span = TimeSpan(
         content.span.start,
@@ -133,12 +135,15 @@ Future<void> _open(
             placedToast(choice.title, span, now: at, dayBoundaryMin: boundary),
             undoable: true,
           );
+          return choice.taskId;
         case Ok(value: null):
           // 시트를 연 사이 그 할 일이 지워졌다.
           toast.show('할 일이 바뀌었어요. 다시 열어 주세요');
+          return null;
         case Err(:final error):
           appLog('free_place_failed', area: 'today', data: errorLogData(error));
           toast.show('놓지 못했어요. 다시 해 주세요');
+          return null;
       }
   }
 }

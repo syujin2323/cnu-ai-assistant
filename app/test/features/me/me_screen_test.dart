@@ -85,7 +85,7 @@ Future<TestApp> pumpMe(
   );
   await seed(app.db);
   await tester.pumpAndSettle();
-  await tapTab(tester, '나');
+  await openMe(tester);
   expect(find.byType(MeScreen), findsOneWidget);
   return app;
 }
@@ -318,6 +318,22 @@ void main() {
 
         await tapFinder(tester, row);
         expect((await readSettings(app.db)).showTravelMeal, isTrue);
+
+        await app.dispose(tester);
+      });
+
+      testWidgets('기록 비교 문구 보기 스위치는 설정을 끄고 켠다', (tester) async {
+        final app = await pumpMe(tester, textScale: textScale);
+        final row = switchRow('기록 비교 문구 보기');
+        await scrollTo(tester, row);
+        expect(tester.widget<MeSwitchRow>(row).value, isTrue);
+
+        await tapFinder(tester, row);
+        expect((await readSettings(app.db)).showRecordComparison, isFalse);
+        expect(tester.widget<MeSwitchRow>(row).value, isFalse);
+
+        await tapFinder(tester, row);
+        expect((await readSettings(app.db)).showRecordComparison, isTrue);
 
         await app.dispose(tester);
       });
