@@ -1,3 +1,5 @@
+import 'package:cnu_ai_assistant/domain/models/task.dart';
+
 /// 과목. `courses` 표의 한 행.
 ///
 /// LMS 과목 목록에서 받거나 사용자가 직접 만든다. 동기화는 학기 값이 가장 최근인
@@ -11,6 +13,7 @@ class Course {
     required this.name,
     this.color,
     this.lastSeenAt,
+    this.importance,
   });
 
   final int id;
@@ -28,4 +31,8 @@ class Course {
 
   /// 동기화에서 마지막으로 본 시각.
   final DateTime? lastSeenAt;
+
+  /// '이 과목 중요도'. null이면 보통이다. 높음이면 이 과목 할 일의 중요도를 한 단계 올리고 낮음이면 내린다
+  /// (docs/decisions.md 2026-12-03 '난이도·중요도는 종류와 제목 낱말 표로 정한다').
+  final TaskLevel? importance;
 }

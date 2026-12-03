@@ -14,6 +14,7 @@
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/domain/ai_consent.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:cnu_ai_assistant/domain/models/lms_session_state.dart';
@@ -155,6 +156,9 @@ class OnboardingController extends AsyncNotifier<OnboardingState> {
     await _writeSettings({
       SettingKeys.aiEnabled: true,
       SettingKeys.aiConsentAt: ref.read(clockProvider).now(),
+      SettingKeys.aiConsentVersion: aiConsentVersionFor(
+        agentOpen: ref.read(agentClientProvider).isOpen,
+      ),
     });
     return _next();
   });

@@ -45,7 +45,7 @@ class AiConsentStep extends ConsumerWidget {
           'AI 비서에게 말로 일정·할 일·규칙을 넣을 때 쓰는 기능이에요. 쓰려면 동의가 필요해요.',
           style: AppText.body.copyWith(color: AppColors.of(context).muted),
         ),
-        const AiConsentBody(),
+        AiConsentBody(agent: ref.read(agentClientProvider).isOpen),
       ],
       actions: [
         FilledButton(onPressed: onConsent, child: const Text('동의하고 계속')),

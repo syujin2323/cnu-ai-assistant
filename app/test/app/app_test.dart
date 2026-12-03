@@ -138,6 +138,12 @@ void main() {
           await tapTab(tester, label);
           expect(find.byType(screen), findsOneWidget, reason: label);
           expect(find.byType(AppTopBar), findsOneWidget, reason: label);
+          // 화면은 아래 탭 바 높이를 아래 여백으로 받는다(목록 맨 아래 줄이 탭 바에 가리지 않게).
+          expect(
+            MediaQuery.paddingOf(tester.element(find.byType(screen))).bottom,
+            tester.getSize(find.byType(AppTabBar)).height,
+            reason: label,
+          );
         }
         await tapText(tester, '월');
         expect(find.byType(MonthScreen), findsOneWidget);

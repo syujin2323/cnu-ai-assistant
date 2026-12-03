@@ -16,6 +16,18 @@ import {
 /** 요청 본문 상한(바이트). 경로별 입력 상한(/v1/parse의 text 300자 등)은 각 경로가 따로 본다. */
 export const MAX_BODY_BYTES = 16 * 1024;
 
+/** 기본 상한보다 큰 본문을 받는 경로. /v1/agent는 서명한 대화(state)와 조회 결과를 싣는다. */
+export const BODY_LIMITS: Readonly<Record<string, number>> = {
+  "/v1/agent": 256 * 1024,
+};
+
+const LARGEST_BODY = Math.max(MAX_BODY_BYTES, ...Object.values(BODY_LIMITS));
+
+/** [path]의 본문 상한(바이트). */
+export function bodyLimitOf(path: string): number {
+  return BODY_LIMITS[path] ?? MAX_BODY_BYTES;
+}
+
 export interface AppOptions {
   /** 요청 로그 한 줄을 쓰는 곳. 테스트가 바꾼다. */
   log?: RequestLogWriter;
@@ -28,7 +40,7 @@ export function createApp(options: AppOptions): Express {
   const app = express();
   app.disable("x-powered-by");
   app.use(requestLog(options.log ?? writeRequestLog));
-  app.use(express.json({ limit: MAX_BODY_BYTES, verify: keepRawBody }));
+  app.use(express.json({ limit: LARGEST_BODY, verify: keepRawBody }));
   app.use(rejectLargeBody);
   app.use(options.routes);
   app.use(notFound);
@@ -45,12 +57,12 @@ function keepRawBody(req: Request, _res: unknown, body: Buffer): void {
 }
 
 /**
- * 본문이 상한을 넘으면 400 invalid_request. 배포된 함수와 에뮬레이터는 Functions 런타임이 본문을 먼저 읽고
+ * 본문이 그 경로의 상한을 넘으면 400 invalid_request. 배포된 함수와 에뮬레이터는 Functions 런타임이 본문을 먼저 읽고
  * (32MB까지) express.json은 건너뛰므로, express.json의 limit 대신 런타임이 남긴 rawBody의 길이로 본다.
  */
 const rejectLargeBody: RequestHandler = (req, _res, next) => {
   const rawBody = (req as RawBodyRequest).rawBody;
-  if (rawBody !== undefined && rawBody.length > MAX_BODY_BYTES) {
+  if (rawBody !== undefined && rawBody.length > bodyLimitOf(req.path)) {
     throw new HttpError(400, "invalid_request", "Request body is too large.");
   }
   next();

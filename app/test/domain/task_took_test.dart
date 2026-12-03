@@ -130,7 +130,8 @@ void main() {
     });
 
     test('빨리 끝났으면 그렇게 말하고, 3시간 이상은 4시간으로 묻는다', () {
-      final team = lms('중간 보고서', kind: TaskKind.team, courseName: '데이터베이스');
+      // 제목에 난이도 낱말이 없어 팀플 기본 2시간이다('중간 보고서'면 '중간'이 난이도 높음이라 4시간).
+      final team = lms('팀 보고서', kind: TaskKind.team, courseName: '데이터베이스');
       expect(
         estimateAsk(team, 30, _config)!.sub,
         startsWith('이번에는 예상 2시간보다 빨리 끝났어요.'),

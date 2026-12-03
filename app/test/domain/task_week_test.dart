@@ -27,11 +27,13 @@ bool weekly(TaskEntry entry, {DateTime? at}) => inWeeklyTasks(
 );
 
 void main() {
-  test('오늘부터 7일 뒤까지 마감인 일과 마감이 지났는데 안 끝낸 일이 든다', () {
+  test('오늘부터 7일 뒤까지 마감인 일과 마감이 48시간 안으로 지난 직접 만든 일이 든다', () {
     expect(weekly(entry(due: DateTime(2026, 11, 16, 23, 59))), isTrue);
     expect(weekly(entry(due: DateTime(2026, 11, 23, 23, 59))), isTrue);
     expect(weekly(entry(due: DateTime(2026, 11, 24, 9))), isFalse);
-    expect(weekly(entry(due: DateTime(2026, 11, 10, 9))), isTrue);
+    expect(weekly(entry(due: DateTime(2026, 11, 15, 9))), isTrue);
+    // 48시간 넘게 지난 일은 '지난 할 일'이다.
+    expect(weekly(entry(due: DateTime(2026, 11, 10, 9))), isFalse);
   });
 
   test('마감이 없거나 남지 않은 일(끝냄·숨김)은 들지 않는다', () {

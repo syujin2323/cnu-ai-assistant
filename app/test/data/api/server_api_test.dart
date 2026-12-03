@@ -206,6 +206,29 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
+    test('요청마다 준 상한이 더 짧으면 그것을 쓰고, 남은 시간이 없으면 보내지 않는다', () async {
+      final hang = _FakeAdapter((_) => Completer<ResponseBody>().future);
+      final api = ServerApi(
+        baseUrl: base,
+        totalTimeout: const Duration(seconds: 30),
+        adapter: hang,
+      );
+      addTearDown(() => api.close(force: true));
+      final watch = Stopwatch()..start();
+      expect(
+        await api.postJson('/v1/agent', {}, timeout: limit),
+        const Err<Object?>(ApiError(null, 'timeout')),
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+
+      final quiet = _FakeAdapter((_) => _json(200, {}));
+      expect(
+        await apiWith(quiet).postJson('/v1/agent', {}, timeout: Duration.zero),
+        const Err<Object?>(ApiError(null, 'timeout')),
+      );
+      expect(quiet.requests, isEmpty);
+    });
+
     test('토큰을 구하다 멈춰도 상한에서 끝나고 요청을 보내지 않는다', () async {
       final adapter = _FakeAdapter((_) => _json(200, {}));
 

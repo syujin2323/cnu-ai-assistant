@@ -2,6 +2,7 @@
 
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/course_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
@@ -90,5 +91,29 @@ void main() {
     final result = await CourseRepository(closed).readSelectable();
     expect(result, isA<Err<List<Course>>>());
     expect((result as Err).error, isA<StorageError>());
+  });
+
+  test('과목 중요도를 정하고 되돌리면 전 값으로 돌아가며, 같은 값·없는 과목은 false다', () async {
+    final id = await course('자료구조');
+    final now = DateTime(2026, 12, 3, 9);
+    Future<TaskLevel?> importance() async => (await (db.select(
+      db.courses,
+    )..where((c) => c.id.equals(id))).getSingle()).importance;
+
+    expect(
+      _ok(await repository.setImportance(id, TaskLevel.high, now: now)),
+      isTrue,
+    );
+    expect(await importance(), TaskLevel.high);
+    expect(
+      _ok(await repository.setImportance(id, TaskLevel.high, now: now)),
+      isFalse,
+    );
+    expect(
+      _ok(await repository.setImportance(999, TaskLevel.low, now: now)),
+      isFalse,
+    );
+    expect(_ok(await UndoRepository(db).undoLast(now: now)), isTrue);
+    expect(await importance(), isNull);
   });
 }

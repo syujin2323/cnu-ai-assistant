@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/plan_controller.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
+import 'package:cnu_ai_assistant/data/api/agent_client.dart';
 import 'package:cnu_ai_assistant/data/api/feedback_client.dart';
 import 'package:cnu_ai_assistant/data/api/install_token.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
@@ -31,7 +32,9 @@ import 'package:cnu_ai_assistant/data/repositories/demo_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/event_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/fixed_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/lms_item_change_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/home_notice_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_apply_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/rest_mark_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
@@ -39,6 +42,7 @@ import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/sync_run_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/week_pin_repository.dart';
 import 'package:cnu_ai_assistant/data/secure_storage.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
@@ -275,7 +279,10 @@ final scheduleRepositoryProvider = Provider<ScheduleRepository>(
 
 /// 할 일 저장소(`tasks` 표, LMS 원본·과목과 함께 읽음). 지금 모드의 폰 DB를 본다.
 final taskRepositoryProvider = Provider<TaskRepository>(
-  (ref) => TaskRepository(ref.watch(databaseProvider)),
+  (ref) => TaskRepository(
+    ref.watch(databaseProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 
 /// 할 일 블록 저장소(`plan_blocks` 표). 지금 모드의 폰 DB를 본다.
@@ -321,8 +328,21 @@ final planRecalculatorProvider = Provider<PlanRecalculator>(
     rules: ref.watch(rulesRepositoryProvider),
     settings: ref.watch(settingsRepositoryProvider),
     apply: ref.watch(planApplyRepositoryProvider),
+    weekPins: ref.watch(weekPinRepositoryProvider),
+    notices: ref.watch(homeNoticeRepositoryProvider),
+    rests: RestMarkRepository(ref.watch(databaseProvider)),
     clock: ref.watch(clockProvider),
   ),
+);
+
+/// 02 홈 알림 카드(`home_notices` 표). 지금 모드의 폰 DB를 본다.
+final homeNoticeRepositoryProvider = Provider<HomeNoticeRepository>(
+  (ref) => HomeNoticeRepository(ref.watch(databaseProvider)),
+);
+
+/// 주간 리스트에 넣거나 뺀 할 일(`week_pins` 표). 지금 모드의 폰 DB를 본다.
+final weekPinRepositoryProvider = Provider<WeekPinRepository>(
+  (ref) => WeekPinRepository(ref.watch(databaseProvider)),
 );
 
 /// 재계산 계기와 마지막 결과(시간 부족, 급한 순서). `RootApp`이 앱을 켠 동안 늘 듣는다.
@@ -385,6 +405,15 @@ final apiProvider = Provider<ServerApi>((ref) {
 /// /v1/parse 클라이언트. Remote Config `ai_open`이 꺼져 있으면 문장을 보내지 않는다.
 final parseClientProvider = Provider<ParseClient>(
   (ref) => ParseClient(ref.watch(apiProvider), aiOpen: readAiOpen),
+);
+
+/// AI 비서 에이전트(`/v1/agent`) 클라이언트. 서버가 404를 준 뒤로는 그 실행 동안 닫힌 것으로 기억한다.
+final agentClientProvider = Provider<AgentClient>(
+  (ref) => AgentClient(
+    ref.watch(apiProvider),
+    agentOpen: readAgentOpen,
+    aiOpen: readAiOpen,
+  ),
 );
 
 final feedbackClientProvider = Provider<FeedbackClient>(

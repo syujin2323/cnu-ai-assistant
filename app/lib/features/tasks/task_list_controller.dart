@@ -94,6 +94,7 @@ final taskListProvider =
           lmsOnly: view.lmsOnly,
           sort: view.sort,
           uncheckedCourseIds: ref.watch(taskUncheckedCoursesProvider),
+          week: plan?.week,
         ),
       );
     });

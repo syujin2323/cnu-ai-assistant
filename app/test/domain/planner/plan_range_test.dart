@@ -301,7 +301,7 @@ void main() {
     expect(result.ranked, isEmpty);
   });
 
-  test('남은 할 일만 놓는다: 마감 없음·마감 지남·지평 밖·끝냄·LMS 제출·출석 인정·사라진 일은 빼고, 날짜 1이 아니면 ArgumentError다', () {
+  test('남은 할 일만 놓는다: 마감 없음·마감 지남·끝냄·LMS 제출·출석 인정·사라진 일은 빼고, 날짜 1이 아니면 ArgumentError다', () {
     final result = plan([
       TaskEntry(task: task(1, kind: TaskKind.personal)),
       lms(2, due: at(monday, 7)),
@@ -319,8 +319,9 @@ void main() {
       lms(7, due: at(monday + 2, 18), missCount: Defaults.lmsGoneMissCount),
       lms(8, due: at(monday + 2, 18)),
     ]);
-    expect(placedMinutes(result), {8: 60});
-    expect(result.ranked, [8]);
+    // 3(2주 뒤 마감)은 지평 밖이어도 주마다 분량만큼 놓는다(이번 주 30분, 다음 주 30분).
+    expect(placedMinutes(result), {3: 60, 8: 60});
+    expect(result.ranked, [8, 3]);
     expect(
       () => planRange(
         now: at(monday, 8),
@@ -556,9 +557,11 @@ void main() {
     expect(byDay.values, everyElement(lessThanOrEqualTo(150)));
   });
 
-  test('마감 12시간 여유를 지키려고 목표·남길 몫을 넘겨서라도 그 전에 놓는다', () {
-    // A1–A3(화 08:00 마감)이 월요일 360분을 먼저 차지한다. B(화 12:00 마감, 12시간 전은 화 00:00)는 월요일의
-    // 남길 몫을 넘지만, 화요일 09:00–12:00(마감 12시간 안)보다 월요일에 놓는다.
+  test('마감 48시간 안이면 남길 몫을 넘겨서라도 마감 12시간 전에 놓는다', () {
+    // A1–A3(화 08:00 마감)과 B(화 12:00 마감, 12시간 전은 화 00:00)는 월요일 하루 한도(9시간 × 0.8 = 432분)를
+    // 넘는 480분이다. 마감이 48시간 안이라 남길 몫에도 놓고, 화요일 09:00–12:00(마감 12시간 안)보다 월요일에
+    // 놓는다. 우선도는 B가 가장 높다(마감이 같거나 이른 할 일의 양까지 세면 B의 여유 시간이 가장 작음). 실행 가능
+    // 검사가 A의 자리를 남기므로 A도 모두 월요일에 들어간다.
     final result = plan([
       for (var id = 1; id <= 3; id++)
         lms(id, kind: LmsItemKind.team, due: at(monday + 1, 8), estimate: 120),
@@ -567,7 +570,12 @@ void main() {
     final b = result.blocks.where((b) => b.taskId == 4).toList();
     expect(b, hasLength(1));
     expect(b.single.endAt.isAfter(at(monday + 1, 0)), isFalse);
-    expect(b.single.startAt, at(monday, 15, 45));
+    expect(result.ranked.first, 4);
+    expect(result.shortages, isEmpty);
+    expect(
+      result.blocks.every((b) => !b.endAt.isAfter(at(monday, 18))),
+      isTrue,
+    );
   });
 
   test('다른 날에 자리가 있으면 날마다 빈 시간의 20%는 남긴다', () {
@@ -592,18 +600,23 @@ void main() {
   });
 
   test('목표를 넘겨야 할 때는 빈 시간에 견줘 덜 찬 날부터 놓는다', () {
-    // A1–A3(화 08:00 마감)이 월요일 360분, K(수 08:00 마감)가 화요일 120분을 차지한다. J(수 11:00 마감)는 월요일
-    // 남길 몫과 화요일 목표를 넘으므로 2단계로 가고, 더 덜 찬 화요일에 놓는다.
+    // A1–A3(화 08:00 마감)이 월요일 360분을 차지해 월요일 한도(432분)에는 72분만 남는다. J(수 11:00 마감)와
+    // K(수 08:00 마감)는 우선도가 J가 높고(마감이 같거나 이른 양까지 세면 J의 여유가 작음), 둘 다 월요일 한도를
+    // 넘으므로 화요일에 놓는다.
     final result = plan([
       for (var id = 1; id <= 3; id++)
         lms(id, kind: LmsItemKind.team, due: at(monday + 1, 8), estimate: 120),
       lms(4, kind: LmsItemKind.team, due: at(monday + 2, 8), estimate: 120),
       lms(5, kind: LmsItemKind.team, due: at(monday + 2, 11), estimate: 120),
     ]);
-    expect(result.ranked, [1, 2, 3, 4, 5]);
+    expect(result.ranked, [1, 2, 3, 5, 4]);
     expect(
-      result.blocks.where((b) => b.taskId == 4).single.startAt,
+      result.blocks.where((b) => b.taskId == 5).single.startAt,
       at(monday + 1, 9),
+    );
+    expect(
+      result.blocks.where((b) => b.taskId == 4).single.startAt.day,
+      monday + 1,
     );
     expect(
       result.blocks.where((b) => b.taskId == 5).single.startAt.day,
@@ -744,28 +757,29 @@ void main() {
     expect(result.blocks, isNotEmpty);
   });
 
-  test('같은 날 마감이 여럿이면 여유도가 작은 것부터 놓고, 순번과 근거가 그 순서다', () {
+  test('오늘 마감은 마감 시각 순서로 맨 앞이고, 마감이 같으면 남은 시간이 짧은 것이 먼저다', () {
     final result = plan([
       lms(1, due: at(monday, 23), estimate: 60),
       lms(2, due: at(monday, 21), estimate: 60),
       lms(3, due: at(monday, 23), estimate: 120),
       lms(4, due: at(monday + 5, 23), estimate: 60),
     ]);
-    // 하루 창이 18:00에 끝나 세 마감 전 빈 시간은 같다. 그래서 큰 일(3)의 여유도가 가장 작고, 여유도가 같은
-    // 2와 1은 마감이 이른 2가 먼저다. 마감이 먼 4가 마지막이다.
-    expect(result.ranked, [3, 2, 1, 4]);
+    // 1–3은 오늘(월) 마감이라 마감 시각 순서(21:00의 2, 23:00의 1·3)로 맨 앞이다. 마감이 같은 1과 3은 남은
+    // 시간이 짧은 1이 먼저다. 마감이 먼 4가 마지막이다.
+    expect(result.ranked, [2, 1, 3, 4]);
     final reasons = {for (final b in result.blocks) b.taskId: b.reason!};
     expect(
       [
-        for (final id in [3, 2, 1, 4]) reasons[id]!.rank,
+        for (final id in [2, 1, 3, 4]) reasons[id]!.rank,
       ],
       [1, 2, 3, 4],
     );
     expect(reasons[2]!.dueAt, at(monday, 21));
-    expect(reasons[3]!.slackMin, lessThan(reasons[2]!.slackMin));
-    expect(reasons[2]!.slackMin, reasons[1]!.slackMin);
-    // 가장 급한 일이 하루의 첫 자리를 갖는다.
-    expect(result.blocks.first.taskId, 3);
+    // 여유 시간은 마감이 같거나 이른 할 일의 양까지 센다: 마감이 같은 1과 3은 같고, 2보다 작다.
+    expect(reasons[1]!.slackMin, reasons[3]!.slackMin);
+    expect(reasons[1]!.slackMin, lessThan(reasons[2]!.slackMin));
+    // 가장 먼저인 일이 하루의 첫 자리를 갖는다.
+    expect(result.blocks.first.taskId, 2);
   });
 
   test('지운 자리는 그 할 일에 다시 내지 않지만 다른 할 일에는 낸다', () {
@@ -958,5 +972,361 @@ void main() {
     final second = plan(tasks.reversed.toList());
     expect(describe(second), describe(first));
     expect(second.ranked, first.ranked);
+  });
+
+  group('기획 검증 시나리오(docs/decisions.md 2026-12-03)', () {
+    FixedBlock busy(int id, List<int> weekdays, int startMin, int endMin) =>
+        FixedBlock(
+          id: id,
+          name: '막힘 $id',
+          weekdays: weekdays,
+          startMin: startMin,
+          endMin: endMin,
+          bufferMin: 0,
+          kind: FixedBlockKind.other,
+          source: EntrySource.manual,
+        );
+
+    TaskEntry leveled(
+      int id, {
+      required DateTime due,
+      required int estimate,
+      required TaskLevel importance,
+      required TaskLevel difficulty,
+    }) => TaskEntry(
+      task: Task(
+        id: id,
+        title: '할 일 $id',
+        kind: TaskKind.assignment,
+        dueAt: due,
+        dueTimeUnknown: false,
+        estimateMin: estimate,
+        status: TaskStatus.todo,
+        courseId: 1,
+        importance: importance,
+        difficulty: difficulty,
+      ),
+    );
+
+    test(
+      '1번: 월–금 수업 09–15시, 수 23:59 마감 2시간 과제는 월요일 오후 한 블록이고 수 11:59 뒤에는 놓지 않는다',
+      () {
+        final schedule = scheduleOf(
+          slots: [
+            for (var weekday = 1; weekday <= 5; weekday++)
+              slot(weekday, weekday: weekday, startMin: 540, endMin: 900),
+          ],
+        );
+        final result = plan([
+          lms(1, due: at(monday + 2, 23, 59), estimate: 120),
+        ], schedule: schedule);
+        expect(describe(result), ['1 16 15:10–17:10']);
+        expect(result.shortages, isEmpty);
+      },
+    );
+
+    test('1번(월·화가 막힌 변형): 마감 12시간 전(수 11:59) 뒤에는 놓지 않고 모자란 시간을 낸다', () {
+      final schedule = scheduleOf(
+        fixed: [
+          busy(1, [1, 2], 540, 1080),
+          busy(2, [3], 600, 1080),
+        ],
+      );
+      final result = plan([
+        lms(1, due: at(monday + 2, 23, 59), estimate: 120),
+      ], schedule: schedule);
+      // 수요일 09:00–10:00(60분)의 하루 한도 48분만 놓는다.
+      expect(describe(result), ['1 18 09:00–09:48']);
+      expect(result.shortages.single.missingMin, 72);
+    });
+
+    test('3번: 마감 12시간 전까지 빈 시간 × 0.8만 놓고 주말은 쓰지 않으며 3시간 36분이 모자라다', () {
+      final schedule = scheduleOf(
+        fixed: [
+          busy(1, [1, 2], 540, 1020),
+          busy(2, [3], 600, 1080),
+        ],
+      );
+      final result = plan([
+        lms(1, due: at(monday + 2, 23, 59), estimate: 360),
+      ], schedule: schedule);
+      final placed = result.blocks;
+      expect(placed, hasLength(3));
+      expect(
+        placed.map((b) => b.endAt.difference(b.startAt).inMinutes),
+        everyElement(48),
+      );
+      expect(
+        placed.every((b) => !b.endAt.isAfter(at(monday + 2, 11, 59))),
+        isTrue,
+      );
+      expect(result.shortages.single.missingMin, 216);
+    });
+
+    test('4번: 우선도가 높아도 마감이 더 이른 할 일의 자리는 가져가지 않는다', () {
+      final schedule = scheduleOf(
+        fixed: [
+          busy(1, [1], 690, 1080),
+          busy(2, [2], 540, 1080),
+          busy(3, [3, 4, 5], 900, 1080),
+        ],
+      );
+      final result = plan([
+        leveled(
+          1,
+          due: at(monday + 2, 12),
+          estimate: 120,
+          importance: TaskLevel.low,
+          difficulty: TaskLevel.low,
+        ),
+        leveled(
+          2,
+          due: at(monday + 4, 23, 59),
+          estimate: 240,
+          importance: TaskLevel.high,
+          difficulty: TaskLevel.high,
+        ),
+      ], schedule: schedule);
+      // 2의 우선도가 더 높아 먼저 놓지만, 1이 놓일 곳은 월요일 09:00–11:30(한도 120분)뿐이다.
+      expect(result.ranked, [2, 1]);
+      expect(
+        result.blocks.where((b) => b.taskId == 2).map((b) => b.startAt.day),
+        everyElement(isNot(monday)),
+      );
+      expect(
+        result.blocks
+            .where((b) => b.taskId == 1)
+            .map((b) => b.endAt.difference(b.startAt).inMinutes)
+            .fold<int>(0, (a, b) => a + b),
+        120,
+      );
+      expect(result.shortages, isEmpty);
+    });
+
+    test('12번: 마감이 지난 LMS 과제는 놓지 않고 순서·모자람에도 없다', () {
+      final result = plan([lms(1, due: at(monday - 1, 23, 59), estimate: 120)]);
+      expect(result.blocks, isEmpty);
+      expect(result.ranked, isEmpty);
+      expect(result.shortages, isEmpty);
+    });
+
+    test('같은 날 같은 할 일은 두 조각까지다(마감이 먼 할 일)', () {
+      final result = plan([
+        lms(
+          1,
+          kind: LmsItemKind.team,
+          due: at(monday + 9, 23, 59),
+          estimate: 600,
+        ),
+      ]);
+      final perDay = <int, int>{};
+      for (final b in result.blocks) {
+        perDay.update(b.startAt.day, (n) => n + 1, ifAbsent: () => 1);
+      }
+      expect(perDay.values, everyElement(lessThanOrEqualTo(2)));
+      expect(result.shortages, isEmpty);
+    });
+  });
+
+  group('주간 리스트(docs/decisions.md 2026-12-03)', () {
+    final weekdayClasses = scheduleOf(
+      slots: [
+        for (var weekday = 1; weekday <= 5; weekday++)
+          slot(weekday, weekday: weekday, startMin: 540, endMin: 900),
+      ],
+    );
+
+    int placedIn(PlanResult result, int taskId, int fromDay, int toDay) =>
+        result.blocks
+            .where(
+              (b) =>
+                  b.taskId == taskId &&
+                  b.startAt.day >= fromDay &&
+                  b.startAt.day <= toDay,
+            )
+            .fold(0, (sum, b) => sum + b.endAt.difference(b.startAt).inMinutes);
+
+    test(
+      '기획 검증 2번: 다음 주 금 마감 10시간은 이번 주 5시간, 조각 120분 이하로 여러 날에 놓고 이번 주 마감 A가 먼저다',
+      () {
+        final result = plan(
+          [
+            lms(1, due: at(monday + 2, 23, 59), estimate: 120),
+            lms(
+              2,
+              kind: LmsItemKind.team,
+              due: at(monday + 11, 23, 59),
+              estimate: 600,
+            ),
+          ],
+          schedule: weekdayClasses,
+          // 기획 검증의 기준인 공부 가능한 시간대 08–23시(다음 주 월–목 가용 시간 약 1500분).
+          rules: [
+            rule(
+              RuleKind.workWindow,
+              const RuleParams(startMin: 480, endMin: 1380),
+              id: 50,
+            ),
+          ],
+        );
+        final week = result.week!;
+        expect(week.entries.map((e) => e.taskId), [1, 2]);
+        expect(week.entries.first.required, isTrue);
+        final b = week.entries.last;
+        expect(b.required, isFalse);
+        expect(b.quotaMin, 300);
+        expect(placedIn(result, 2, monday, monday + 6), 300);
+        final days = {
+          for (final block in result.blocks)
+            if (block.taskId == 2 && block.startAt.day <= monday + 6)
+              block.startAt.day,
+        };
+        expect(days.length, greaterThanOrEqualTo(3));
+        expect(
+          result.blocks.map((b) => b.endAt.difference(b.startAt).inMinutes),
+          everyElement(lessThanOrEqualTo(120)),
+        );
+        expect(result.ranked.first, 1);
+        expect(result.shortages, isEmpty);
+      },
+    );
+
+    test('기획 검증 6번: 수요일에 들어온 금요일 마감 퀴즈는 필수이고 그 주에 놓는다', () {
+      final result = plan(
+        [lms(1, kind: LmsItemKind.quiz, due: at(monday + 4, 23, 59))],
+        schedule: weekdayClasses,
+        now: at(monday + 2, 20),
+      );
+      expect(result.week!.entries.single.required, isTrue);
+      expect(result.week!.entries.single.quotaMin, 30);
+      expect(placedIn(result, 1, monday + 3, monday + 4), 30);
+    });
+
+    test('기획 검증 10번: 마감 없는 할 일은 리스트에도 블록에도 없다', () {
+      final result = plan([TaskEntry(task: task(1, kind: TaskKind.personal))]);
+      expect(result.week!.entries, isEmpty);
+      expect(result.blocks, isEmpty);
+    });
+
+    test('기획 검증 11번: 다음 주 화 10:00 시험은 예상이 없으면 없고, 6시간이면 이번 주 필수 3시간이다', () {
+      final exam = lms(1, kind: LmsItemKind.exam, due: at(monday + 8, 10));
+      expect(plan([exam], schedule: weekdayClasses).week!.entries, isEmpty);
+      final studied = lms(
+        1,
+        kind: LmsItemKind.exam,
+        due: at(monday + 8, 10),
+        estimate: 360,
+      );
+      final result = plan([studied], schedule: weekdayClasses);
+      final entry = result.week!.entries.single;
+      expect(entry.required, isTrue);
+      // 다음 주 월요일(마감 12시간 전인 월 22:00까지) 가용 시간의 절반만 남기므로 R = 360 − 0.5 × 136 = 292분 →
+      // 30분 단위로 올려 300분.
+      expect(entry.quotaMin, 300);
+      expect(placedIn(result, 1, monday, monday + 6), 300);
+      expect(placedIn(result, 1, monday + 7, monday + 13), 60);
+    });
+
+    test('넣기로 고정한 할 일은 맨 앞이고, 빼기로 고정한 할 일은 이번 주에 놓지 않으며 모자라다고 하지 않는다', () {
+      final result = planRange(
+        now: at(monday, 8),
+        from: at(monday, 0),
+        schedule: scheduleOf(),
+        tasks: [
+          lms(1, due: at(monday + 3, 23, 59), estimate: 60),
+          lms(2, due: at(monday + 25, 23, 59), estimate: 60),
+          lms(3, due: at(monday + 4, 23, 59), estimate: 60),
+          TaskEntry(task: task(4, kind: TaskKind.personal, estimate: 90)),
+        ],
+        config: configOf(const []),
+        dayBoundaryMin: Defaults.dayBoundaryMin,
+        weekPins: const {2: true, 3: false, 4: true},
+      );
+      expect(result.ranked.take(2).toSet(), {2, 4});
+      expect(result.ranked.last, 3);
+      final week = result.week!;
+      expect(week.entries.map((e) => e.taskId).toSet(), {1, 2, 4});
+      expect(week.entries.where((e) => e.pinned).map((e) => e.taskId).toSet(), {
+        2,
+        4,
+      });
+      expect(placedMinutes(result)[3], isNull);
+      expect(placedMinutes(result)[4], 90);
+      expect(result.shortages, isEmpty);
+    });
+
+    test('기획 검증 3번: 과부하는 필수 할 일이 이번 주에 다 들어가지 못하는 시간이다', () {
+      final schedule = scheduleOf(
+        fixed: [
+          FixedBlock(
+            id: 1,
+            name: '막힘',
+            weekdays: const [1, 2],
+            startMin: 540,
+            endMin: 1020,
+            bufferMin: 0,
+            kind: FixedBlockKind.other,
+            source: EntrySource.manual,
+          ),
+          FixedBlock(
+            id: 2,
+            name: '막힘',
+            weekdays: const [3],
+            startMin: 600,
+            endMin: 1080,
+            bufferMin: 0,
+            kind: FixedBlockKind.other,
+            source: EntrySource.manual,
+          ),
+        ],
+      );
+      final week = plan([
+        lms(1, due: at(monday + 2, 23, 59), estimate: 360),
+      ], schedule: schedule).week!;
+      expect(week.overloadMin, 216);
+      expect(week.quotaMin, 360);
+    });
+
+    test('주중에 다시 뽑아도 이번 주에 한 만큼 분량이 불어나지 않는다', () {
+      final due = at(monday + 11, 23, 59);
+      final before = plan([
+        lms(2, kind: LmsItemKind.team, due: due, estimate: 600),
+      ], schedule: weekdayClasses).week!.entries.single;
+      // 월요일에 120분을 하고 다음 날 다시 뽑는다.
+      final schedule = scheduleOf(
+        slots: weekdayClasses.classSlots,
+        blocks: [
+          block(
+            1,
+            2,
+            at(monday, 15, 10),
+            at(monday, 17, 10),
+            status: PlanBlockStatus.done,
+          ),
+        ],
+      );
+      final after = plan(
+        [lms(2, kind: LmsItemKind.team, due: due, estimate: 600, spent: 120)],
+        schedule: schedule,
+        now: at(monday + 1, 8),
+      ).week!.entries.single;
+      expect(after.quotaMin, before.quotaMin);
+      expect(after.doneMin, 120);
+    });
+  });
+
+  test('쉬는 시간(조기 완료 추천으로 비운 구간)에는 자동으로 놓지 않는다', () {
+    final rest = TimeSpan(at(monday, 9), at(monday, 12));
+    final result = planRange(
+      now: at(monday, 8),
+      from: at(monday, 0),
+      schedule: scheduleOf(),
+      tasks: [lms(1, due: at(monday + 3, 23, 59), estimate: 60)],
+      config: configOf(const []),
+      dayBoundaryMin: Defaults.dayBoundaryMin,
+      rests: [rest],
+    );
+    final b = result.blocks.single;
+    expect(TimeSpan(b.startAt, b.endAt).intersection(rest), isNull);
   });
 }
