@@ -107,15 +107,16 @@ Future<void> openBlockSheet(
 
 /// [block]의 옮기기 시트를 연다(근거 시트 [옮기기]). 후보는 오늘(논리적 하루)부터 배치 지평의 일정으로 찾고
 /// (`suggestSlots`), 고르면 그 자리의 직접 정한 확정 블록으로 옮긴다(되돌리기 토스트). 블록의 할 일이나 규칙을
-/// 읽지 못했으면 열지 않고, 일정을 읽지 못하면 열지 않고 알린다.
-Future<void> openMoveSheet(
+/// 읽지 못했으면 열지 않고, 일정을 읽지 못하면 열지 않고 알린다. 옮겼으면 true다(02 홈 알림 카드가 닫을지
+/// 정함).
+Future<bool> openMoveSheet(
   BuildContext context,
   WidgetRef ref,
   PlanBlock block,
 ) async {
   final entry = _entryOf(ref, block);
   final config = ref.read(plannerConfigProvider);
-  if (entry == null || config == null) return;
+  if (entry == null || config == null) return false;
   final clock = ref.read(clockProvider);
   final boundary = _boundary(ref);
   final schedules = ref.read(scheduleRepositoryProvider);
@@ -148,9 +149,9 @@ Future<void> openMoveSheet(
     case Err(:final error):
       appLog('move_read_failed', area: 'today', data: errorLogData(error));
       toast.show('옮길 자리를 찾지 못했어요. 다시 해 주세요');
-      return;
+      return false;
   }
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   final choice = await showMoveSheet(
     context,
     motion,
@@ -163,7 +164,7 @@ Future<void> openMoveSheet(
       dayBoundaryMin: boundary,
     ),
   );
-  if (choice == null) return;
+  if (choice == null) return false;
 
   final at = clock.now();
   final span = choice.option.span;
@@ -183,11 +184,14 @@ Future<void> openMoveSheet(
         ),
         undoable: true,
       );
+      return true;
     case Ok(value: null):
       _changed(toast);
+      return false;
     case Err(:final error):
       appLog('move_failed', area: 'today', data: errorLogData(error));
       _failed(toast);
+      return false;
   }
 }
 
