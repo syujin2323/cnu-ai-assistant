@@ -158,9 +158,10 @@ String? comparisonText({
   return null;
 }
 
-/// 이번 주 진행 문구(M-1의 셋째 문장). 이번 주 할 일이 없으면 null이다.
+/// 이번 주 진행 문구(M-1의 셋째 문장). [listed]는 이번 주 할 일의 수(끝낸 것 포함), [done]은 그 가운데 끝낸
+/// 수다. 이번 주 할 일이 없거나 끝낸 것이 없으면 null이다(0개를 끝냈다고 말하지 않음, M-13).
 String? weekProgressText({required int listed, required int done}) =>
-    listed == 0 ? null : '이번 주 할 일 $listed개 가운데 $done개를 끝냈어요.';
+    listed == 0 || done == 0 ? null : '이번 주 할 일 $listed개 가운데 $done개를 끝냈어요.';
 
 /// 미루는 행동(기획 답변 M-4). 미루면 과부하 문구의 첫 말이 다르다.
 enum DeferAction {

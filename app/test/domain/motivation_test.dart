@@ -208,6 +208,12 @@ void main() {
     });
   });
 
+  test('이번 주 진행 문구(M-1 셋째 문장)는 끝낸 것이 있을 때만 쓴다', () {
+    expect(weekProgressText(listed: 6, done: 4), '이번 주 할 일 6개 가운데 4개를 끝냈어요.');
+    expect(weekProgressText(listed: 6, done: 0), isNull);
+    expect(weekProgressText(listed: 0, done: 0), isNull);
+  });
+
   test('고정 문구는 40자 이내이고 쓰지 않을 표현이 없다(M-13, N-5)', () {
     final motivation = [
       comparisonText(
