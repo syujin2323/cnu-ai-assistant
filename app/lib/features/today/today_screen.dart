@@ -1,12 +1,12 @@
-// 02 홈(오늘 탭 `/today`). docs/screens.md '02 홈'.
+// 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 머리(날짜와 '{지금} · 남은 일정 N개 · 할 일 N개', 오른쪽에 01 계획을 여는 [계획]), 다시 로그인 칩,
-// 피드백 카드, 오늘 시간표다. [계획]은 01 계획을 push로 열어 닫으면 이 화면으로 돌아온다(docs/decisions.md
-// 2026-11-19 ''아침 브리핑'을 '계획'으로 부르고 02 홈에서도 연다').
+// 위에서부터 요약 줄('{지금} · 남은 일정 N개 · 할 일 N개'), 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘
+// 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭 셸의 상단 바에 있다(docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
-// 놓기 시트를 연다. 시간 부족·빈 시간 없음 카드와 끌어 옮기기는 그 카드 PR(W8, S3)에서 붙인다.
+// 놓기 시트를 연다. 안 끝난 확정 블록은 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음
+// 카드는 그 카드 PR(W8, S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -19,21 +19,24 @@ import 'package:cnu_ai_assistant/design/widgets/day_timeline.dart';
 import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/home_feedback.dart';
+import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
+import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
+import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
 import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
-import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
-import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_actions.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_controller.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
+import 'package:cnu_ai_assistant/features/today/shortage_controller.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/shortage_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_review_card.dart';
-import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,35 +134,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ),
       children: [
         Rise(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        monthDayText(home.date, today: home.date),
-                        style: AppText.heading,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      homeSummaryText(
-                        now: home.now,
-                        events: home.eventsLeft,
-                        tasks: home.tasksLeft,
-                      ),
-                      style: AppText.small.copyWith(color: colors.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.s12),
-              const _PlanButton(),
-            ],
+          child: Text(
+            homeSummaryText(
+              now: home.now,
+              events: home.eventsLeft,
+              tasks: home.tasksLeft,
+            ),
+            style: AppText.small.copyWith(color: colors.muted),
           ),
         ),
         if (status != null && status.kind == LmsStatusKind.reloginNeeded) ...[
@@ -173,6 +154,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ],
         const LmsSystemBandSlot(),
+        if (ref.watch(shortageCardProvider) case final shortage?) ...[
+          const SizedBox(height: AppSpace.s12),
+          ShortageCardView(
+            card: shortage,
+            onOpen: () => openShortageSheet(context, ref, shortage),
+          ),
+        ],
         const SizedBox(height: AppSpace.s12),
         const Rise(delay: Duration(milliseconds: 100), child: WeekReviewCard()),
         const SizedBox(height: AppSpace.s12),
@@ -249,6 +237,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 onBlockTap: (item) => openBlockSheet(context, ref, item.block),
                 onBlockCheck: answers.toggleBlock,
                 onFreeTap: (gap) => openFreeSlotSheet(context, ref, gap),
+                onBlockDrop: (item, start) =>
+                    dropDraggedBlock(ref, item, day: home.date, start: start),
               ),
             ],
           ),
@@ -325,33 +315,6 @@ class _TextLink extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 머리 오른쪽의 [계획]. 01 계획을 열어 오늘 할 일을 고르거나 더한다.
-class _PlanButton extends StatelessWidget {
-  const _PlanButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Press(
-      child: TextButton.icon(
-        onPressed: () => context.push(Routes.briefing),
-        style: TextButton.styleFrom(
-          backgroundColor: colors.tint,
-          foregroundColor: colors.accent,
-          minimumSize: const Size(0, AppSize.minTouch),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-          shape: const StadiumBorder(),
-        ),
-        icon: AppIcon(AppIconName.checkSquare, size: 18, color: colors.accent),
-        label: Text(
-          '계획',
-          style: AppText.small.copyWith(fontWeight: AppText.semibold),
         ),
       ),
     );

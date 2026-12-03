@@ -1,5 +1,5 @@
 // 일정 저장소(`events` 표). 06 AI 비서·직접 추가 폼이 넣고, 일정 정보 시트가 고치고 지운다. 기간별
-// 읽기는 `ScheduleRepository`(겹치는 일정)가 한다. 한 동작의 쓰기와 되돌리기 기록은 한 트랜잭션이다.
+// 읽기는 `ScheduleRepository`(겹치는 일정)가, 모든 일정 읽기([EventRepository.watchAll])는 검색 화면이 한다. 한 동작의 쓰기와 되돌리기 기록은 한 트랜잭션이다.
 // 폰 DB를 읽거나 쓰지 못하면 [StorageError]를 담은 [Err]다.
 
 import 'package:cnu_ai_assistant/data/db/database.dart';
@@ -17,6 +17,14 @@ class EventRepository {
   final AppDatabase _db;
 
   static const _table = 'events';
+
+  /// 모든 일정을 시작 순서로 지금 읽고, 표가 바뀔 때마다 다시 읽는다. 검색 화면이 쓴다.
+  Stream<List<Event>> watchAll() =>
+      (_db.select(_db.events)..orderBy([
+            (t) => OrderingTerm(expression: t.startAt),
+            (t) => OrderingTerm(expression: t.id),
+          ]))
+          .watch();
 
   /// 일정을 넣고 id를 돌려준다(되돌리면 지운다). 제목이 비었거나 끝이 시작보다 이르면
   /// [ArgumentError]다. [reminderMinutes]는 값만 저장한다(알림은 재설계 예정).

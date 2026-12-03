@@ -183,6 +183,10 @@ String monthDayText(DateTime date, {required DateTime today}) =>
     '${_yearPrefix(date, today)}${date.month}월 ${date.day}일 '
     '(${weekdayText(date.weekday)})';
 
+/// 상단 바의 오늘 날짜 '12월 2일 수요일'(임시, Univ Planner GUI 프로토타입). [date]는 오늘의 논리적 날짜다.
+String topBarDateText(DateTime date) =>
+    '${date.month}월 ${date.day}일 ${weekdayText(date.weekday)}요일';
+
 /// 03 할 일의 날짜. 7일 이상 남았거나 이틀 이상 지난 날은 [monthDayText], 그 밖에는 [dayWord]다
 /// (docs/screens.md '날짜·시각 표기'). 날은 [dayOffset]으로 센다. [now]에는 [Clock.now]의 값을 넘긴다.
 String taskDayText(
