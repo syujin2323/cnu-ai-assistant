@@ -47,6 +47,7 @@ import 'package:cnu_ai_assistant/features/me/me_screen.dart';
 import 'package:cnu_ai_assistant/features/me/rules_screen.dart';
 import 'package:cnu_ai_assistant/features/me/timetable_screen.dart';
 import 'package:cnu_ai_assistant/features/onboarding/onboarding_screen.dart';
+import 'package:cnu_ai_assistant/features/search/search_screen.dart';
 import 'package:cnu_ai_assistant/features/system/update_required_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_detail_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_screen.dart';
@@ -120,6 +121,9 @@ abstract final class Routes {
 
   /// 01 계획(셸 밖 전체 화면).
   static const String briefing = '/briefing';
+
+  /// 검색(셸 밖 전체 화면). 상단 바의 검색 버튼이 push로 연다. 검색어는 경로에 넣지 않는다.
+  static const String search = '/search';
 
   /// 06 AI 비서(셸 밖 전체 화면). push로 열고, 연 곳마다 다른 인자는 [AssistantArgs]로 `extra`에만
   /// 담는다(사용자가 쓴 문장을 경로에 넣지 않음).
@@ -214,6 +218,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.briefing,
         builder: (context, state) => const BriefingScreen(),
+      ),
+      GoRoute(
+        path: Routes.search,
+        builder: (context, state) => const SearchScreen(),
       ),
       GoRoute(
         path: Routes.assistant,
@@ -640,6 +648,8 @@ class _TabShell extends ConsumerWidget {
                 ref,
                 onPlan: () => context.push(Routes.briefing),
               ),
+              // push라야 닫을 때 지금 탭으로 돌아온다.
+              onSearch: () => context.push(Routes.search),
               onSettings: () => shell.goBranch(_tabs.length),
             ),
           ),

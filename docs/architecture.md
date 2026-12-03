@@ -106,7 +106,7 @@ cnu-ai-assistant/
 
 ## 화면 이동
 
-- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '할 일', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 브리핑·설정 버튼. 브리핑 버튼은 '오늘의 브리핑' 시트를 열고 01 계획(`/briefing`)은 그 시트의 [계획 세우기]가 push로 엶. decisions.md 2026-12-03)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
+- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '할 일', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 검색·브리핑·설정 버튼. 검색 버튼은 `/search`를 push로 엶. 브리핑 버튼은 '오늘의 브리핑' 시트를 열고 01 계획(`/briefing`)은 그 시트의 [계획 세우기]가 push로 엶. decisions.md 2026-12-03)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
 
 | 경로 | 화면 | 위치 |
 |---|---|---|
@@ -122,6 +122,7 @@ cnu-ai-assistant/
 | `/me/rules` | 12 내 규칙 | 셸 밖 전체 화면 |
 | `/me/timetable` | 13 시간표·고정 일정 (탭 둘. 인자: 처음 탭 `?tab=fixed`) | 셸 밖 전체 화면 |
 | `/briefing` | 01 계획 | 셸 밖 전체 화면 |
+| `/search` | 검색 (상단 바의 검색 버튼이 push로 엶) | 셸 밖 전체 화면 |
 | `/assistant` | 06 AI 비서 (인자: 미리 채울 문장, 바로 보내기, 직접 추가 종류, 모드, 날짜·시각. `extra`로만 넘김) | 셸 밖 전체 화면 |
 | `/tasks/:id` | 04 할 일 상세(재설계 예정) | 셸 밖 전체 화면 |
 | `/update` | 20 시스템의 업데이트 필요. 앱 버전이 최소 지원 버전보다 낮으면 어느 위치에서든 여기로 막음 | 셸 밖 전체 화면 |
@@ -148,6 +149,7 @@ cnu-ai-assistant/
 | `features/calendar/` | 11 주간, 08 월간 |
 | `features/tasks/` | 03 할 일, 04 할 일 상세(재설계 예정) |
 | `features/assistant/` | 06 AI 비서, 직접 추가 폼 |
+| `features/search/` | 검색 (찾는 규칙은 `domain/search.dart`, 모든 일정은 `allEventsProvider`·`EventRepository.watchAll`) |
 | `features/me/` | 10 나, 12 내 규칙, 13 시간표·고정 일정, 의견 보내기(`feedback_screen.dart`) |
 | `features/lms_connect/` | 로그인 폼(14 온보딩 1단계·다시 로그인 화면이 함께 씀), LMS 상태 줄·'다시 로그인' 칩·LMS 정보 시트·점검·오프라인 띠에서 하는 동작(`lms_actions.dart`), 01·02·03 맨 위 점검·오프라인 띠의 자리(`lms_system_band_slot.dart`) |
 | `features/suggest/` | 07 알림 감지 (Android, 스토어 공개 뒤) |

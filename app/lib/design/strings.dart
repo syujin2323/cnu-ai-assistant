@@ -33,6 +33,9 @@ abstract final class AppStrings {
   /// '오늘의 브리핑' 시트를 연다.
   static const String openBriefing = '브리핑';
 
+  /// 검색 화면을 연다.
+  static const String openSearch = '검색';
+
   /// 10 나를 연다.
   static const String openSettings = '설정';
 
