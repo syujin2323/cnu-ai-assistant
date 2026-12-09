@@ -15,8 +15,8 @@ enum WeekSlideKind {
   eve,
 }
 
-/// 보일 장 하나와 그 무게([slideWeight]).
-typedef WeekSlide = ({WeekSlideKind kind, double weight});
+/// 보일 장 하나와 순서를 정하는 무게([slideWeight]).
+typedef SlideRank = ({WeekSlideKind kind, double weight});
 
 /// 미루면 잃는 양을 그 장의 기준으로 나눈 비율(임시). 장마다 잃는 것의 단위가 달라 비율로 견준다. 기준이 0
 /// 이하이면 0이고, 잃는 것이 없으면(음수 포함) 0이다.
@@ -24,20 +24,19 @@ double slideWeight({required int lostMin, required int baseMin}) =>
     baseMin <= 0 ? 0 : math.max(0, lostMin) / baseMin;
 
 /// 보일 장의 순서: 무게가 큰 장부터, 같으면 [WeekSlideKind]의 순서.
-List<WeekSlideKind> orderSlides(Iterable<WeekSlide> slides) {
+List<WeekSlideKind> orderSlides(Iterable<SlideRank> slides) {
   final sorted = [...slides]
-    ..sort(
-      (a, b) => a.weight != b.weight
-          ? b.weight.compareTo(a.weight)
-          : a.kind.index.compareTo(b.kind.index),
-    );
+    ..sort((a, b) {
+      final byWeight = b.weight.compareTo(a.weight);
+      return byWeight != 0 ? byWeight : a.kind.index.compareTo(b.kind.index);
+    });
   return [for (final slide in sorted) slide.kind];
 }
 
 /// 숫자가 바뀌어 장의 목록이 [before]에서 [after]로 바뀔 때 보일 장. 보던 장([current])이 남아 있으면 그대로
 /// 두고, 빠졌으면 [before]에서 그 장이 있던 순번의 장(끝을 넘으면 마지막 장), [before]에도 없으면 첫 장이다.
 /// 빠진 장이 다시 생겨도 그리로 옮기지 않는다(사용자가 넘겼을 때만 장을 바꿈). [after]는 비어 있지 않아야
-/// 한다(주말 여유 장은 늘 있음).
+/// 한다(주말 여유 장은 늘 있고, 그 장을 계산하지 못해 목록이 비면 부르는 쪽이 슬라이드 영역을 두지 않음).
 WeekSlideKind resolveSlide({
   required List<WeekSlideKind> before,
   required List<WeekSlideKind> after,
