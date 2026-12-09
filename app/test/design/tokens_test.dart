@@ -33,6 +33,7 @@ final Map<String, Color Function(AppColors)> _tokens = {
   'edge2': (c) => c.edge2,
   'onStrong': (c) => c.onStrong,
   'faint': (c) => c.faint,
+  'guide': (c) => c.guide,
   'alertLine': (c) => c.alertLine,
   'sheet': (c) => c.sheet,
   'scrim': (c) => c.scrim,

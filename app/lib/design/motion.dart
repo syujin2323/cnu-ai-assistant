@@ -150,6 +150,12 @@ abstract final class AppMotion {
   /// layer: 전체 화면 덮개. 오른쪽에서 들어온다. 곡선은 [AppEase.emphasized].
   static const Duration layer = Duration(milliseconds: 550);
 
+  /// slide: 이번 주 돌아보기의 슬라이드가 가로로 미끄러져 바뀐다. 곡선은 [AppEase.emphasized].
+  static const Duration slide = Duration(milliseconds: 350);
+
+  /// grow: 그래프 막대·구간이 0에서 목표 길이까지 늘어난다. 곡선은 [AppEase.standard].
+  static const Duration grow = Duration(milliseconds: 600);
+
   /// expand: 카드를 제자리에서 전체 화면으로 펼친다. 곡선은 [AppEase.emphasized]. 안의 내용은
   /// [expandContentDelay]부터 나타난다.
   static const Duration expand = Duration(milliseconds: 400);

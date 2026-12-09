@@ -201,6 +201,7 @@ cnu-ai-assistant/
 | `edge2` | #DCE0EC | #313748 | 진한 테두리, 꺼진 스위치 |
 | `onStrong` | #FFFFFF | #141726 | 주 버튼 글자 |
 | `faint` | #C3C7D4 | #4A5063 | 아주 옅은 점, 취소선 |
+| `guide` | #C9732A | #F0A35E | 그래프의 기준선 점선(이용자 평균, 목표 수면, 하루 부담 기준) |
 | `alertLine` | #F1D3DB | #4B2633 | 경고 테두리 |
 | `sheet` | #FFFFFF | #171A23 | 시트 배경 |
 | `scrim` | rgba(26,30,46,.26) | rgba(0,0,0,.52) | 시트 뒤 어둡게 |
@@ -217,7 +218,7 @@ cnu-ai-assistant/
 
 ### 모션 프리셋
 
-이 절의 값도 임시 결정입니다. 정해진 디자인이 아니라 최종 프로토타입에서 뽑은 값이며, 디자인이 확정되면 바꿉니다. 값은 `app/lib/design/motion.dart`에 상수와 프리셋 위젯으로 둡니다. 화면 코드는 프리셋만 쓰고 곡선·시간 값을 직접 쓰지 않습니다. R0 핵심은 `press`, `rise`(홈 시간표 카드 포함), `pop`, 하단 탭(`navDrop` + `navIconPop`), `sheet`(배경 `fade` 포함), `pulse`와 이들이 쓰는 곡선(`ease.emphasized`, `ease.spring`, `ease.morph`), R0 화면의 높이·위치 변화에 쓰는 `ease.standard`이고, `layer`(전체 화면 덮개)·`toast`(되돌리기 토스트)도 R0입니다(decisions.md 2026-11-15 '토스트·덮개 모션을 R0에 넣는다'). 나머지(`stagger.list`, `stagger.word`)는 R1입니다. 값과 키프레임은 최종 프로토타입의 CSS와 같습니다.
+이 절의 값도 임시 결정입니다. 정해진 디자인이 아니라 최종 프로토타입에서 뽑은 값이며, 디자인이 확정되면 바꿉니다. 값은 `app/lib/design/motion.dart`에 상수와 프리셋 위젯으로 둡니다. 화면 코드는 프리셋만 쓰고 곡선·시간 값을 직접 쓰지 않습니다. R0 핵심은 `press`, `rise`(홈 시간표 카드 포함), `pop`, 하단 탭(`navDrop` + `navIconPop`), `sheet`(배경 `fade` 포함), `pulse`와 이들이 쓰는 곡선(`ease.emphasized`, `ease.spring`, `ease.morph`), R0 화면의 높이·위치 변화에 쓰는 `ease.standard`이고, `layer`(전체 화면 덮개)·`toast`(되돌리기 토스트)도 R0입니다(decisions.md 2026-11-15 '토스트·덮개 모션을 R0에 넣는다'). 이번 주 돌아보기의 `slide`(슬라이드 넘김)·`grow`(그래프가 늘어남)도 R0입니다(decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세 2판대로 넓힌다'). 나머지(`stagger.list`, `stagger.word`)는 R1입니다. 값과 키프레임은 최종 프로토타입의 CSS와 같습니다.
 
 | 프리셋 | 값 |
 |---|---|
@@ -237,6 +238,8 @@ cnu-ai-assistant/
 | `stagger.list` | 항목당 60ms. 홈 시간표 카드는 45ms |
 | `stagger.word` | 단어당 42ms 간격, 단어당 700ms blur-in. 06 AI 비서 처음 화면 안내 줄 (R1) |
 | `layer` | 550ms, `ease.emphasized`. 오른쪽에서 들어오고 닫으면 오른쪽으로 나감. 전체 화면 덮개(06 AI 비서의 직접 추가 폼 등) (R0) |
+| `slide` | 350ms, `ease.emphasized`. 이번 주 돌아보기의 슬라이드가 가로로 미끄러져 바뀜(기획 명세의 임시값) |
+| `grow` | 600ms, `ease.standard`. 그래프 막대·구간이 0에서 목표 길이까지 늘어남(기획 명세의 임시값) |
 | `expand` | 400ms, `ease.emphasized`. 카드가 제자리에서 전체 화면으로 펼쳐짐(위치·크기·모서리가 함께 바뀜). 내용은 160ms부터 나타나고, 닫으면 내용이 먼저 사라진 뒤 카드 자리로 줄어듦. 02 홈의 이번 주 카드 (R0, 기획 명세의 임시값) |
 | `toast` | 450ms 등장(아래 16px에서 cubic-bezier(.34, 1.3, .64, 1)로 올라옴, 투명도는 300ms ease), 사라질 때는 거꾸로. 되돌리기가 있으면 10초, 없으면 3.4초 보임 (R0) |
 

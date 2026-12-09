@@ -38,6 +38,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.edge2,
     required this.onStrong,
     required this.faint,
+    required this.guide,
     required this.alertLine,
     required this.sheet,
     required this.scrim,
@@ -74,6 +75,7 @@ class AppColors extends ThemeExtension<AppColors> {
     edge2: Color(0xFFDCE0EC),
     onStrong: Color(0xFFFFFFFF),
     faint: Color(0xFFC3C7D4),
+    guide: Color(0xFFC9732A),
     alertLine: Color(0xFFF1D3DB),
     sheet: Color(0xFFFFFFFF),
     scrim: Color.fromRGBO(26, 30, 46, 0.26),
@@ -111,6 +113,7 @@ class AppColors extends ThemeExtension<AppColors> {
     edge2: Color(0xFF313748),
     onStrong: Color(0xFF141726),
     faint: Color(0xFF4A5063),
+    guide: Color(0xFFF0A35E),
     alertLine: Color(0xFF4B2633),
     sheet: Color(0xFF171A23),
     scrim: Color.fromRGBO(0, 0, 0, 0.52),
@@ -191,6 +194,9 @@ class AppColors extends ThemeExtension<AppColors> {
   /// 아주 옅은 점, 취소선.
   final Color faint;
 
+  /// 그래프의 기준선(이용자 평균, 목표 수면, 하루 부담 기준). 점선으로 긋는다.
+  final Color guide;
+
   /// 경고 테두리.
   final Color alertLine;
 
@@ -247,6 +253,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? edge2,
     Color? onStrong,
     Color? faint,
+    Color? guide,
     Color? alertLine,
     Color? sheet,
     Color? scrim,
@@ -281,6 +288,7 @@ class AppColors extends ThemeExtension<AppColors> {
       edge2: edge2 ?? this.edge2,
       onStrong: onStrong ?? this.onStrong,
       faint: faint ?? this.faint,
+      guide: guide ?? this.guide,
       alertLine: alertLine ?? this.alertLine,
       sheet: sheet ?? this.sheet,
       scrim: scrim ?? this.scrim,
@@ -320,6 +328,7 @@ class AppColors extends ThemeExtension<AppColors> {
       edge2: Color.lerp(edge2, other.edge2, t)!,
       onStrong: Color.lerp(onStrong, other.onStrong, t)!,
       faint: Color.lerp(faint, other.faint, t)!,
+      guide: Color.lerp(guide, other.guide, t)!,
       alertLine: Color.lerp(alertLine, other.alertLine, t)!,
       sheet: Color.lerp(sheet, other.sheet, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,
