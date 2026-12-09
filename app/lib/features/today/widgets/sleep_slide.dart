@@ -266,9 +266,9 @@ class _HourTicks extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final fit = (width / labelWidth).floor();
+        // 양 끝 글자를 축 안으로 붙이면 옆 글자와의 틈이 반 칸 줄어 눈금 사이를 한 칸 반 이상 띄운다.
         final step = _steps.firstWhere(
-          (step) => axis.hours ~/ step + 1 <= fit,
+          (step) => width * step / axis.hours >= labelWidth * 1.5,
           orElse: () => axis.hours,
         );
         final hours = List.generate(axis.hours ~/ step + 1, (i) => i * step);
@@ -286,6 +286,8 @@ class _HourTicks extends StatelessWidget {
                   child: Text(
                     '${axis.start.add(Duration(hours: hour)).hour}',
                     textAlign: TextAlign.center,
+                    maxLines: 1,
+                    softWrap: false,
                     style: style,
                   ),
                 ),
