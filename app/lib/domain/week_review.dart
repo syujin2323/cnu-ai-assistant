@@ -119,10 +119,18 @@ typedef WeekendCopy = ({
   String fact,
   String meaning,
   String onTimeLabel,
-  int ifPostponedMin,
+  int postponeMin,
+  int gainMin,
+  int satMin,
+  int sunMin,
 });
 
-/// '주말 여유 시간'의 두 줄과 막대. [shortMin]은 금요일까지 다 들어가지 않을 때 모자란 빈 시간(분)이다.
+/// '주말 여유 시간'의 두 줄과 그래프(decisions.md 2026-12-09의 주말 여유). [shortMin]은 금요일까지 다 들어가지
+/// 않을 때 모자란 빈 시간(분)이다.
+///
+/// 미루면 놓지 않은 시간이 주말로 넘어와 주말 기준([Defaults.weekendBaseMin])에서 빠지고([WeekendCopy.postponeMin]),
+/// 미루지 않으면 그만큼 더 쉰다([WeekendCopy.gainMin], 주말 기준을 넘지 않음). 넘어온 시간은 토요일부터 하루
+/// 기준(주말 기준의 절반)씩 채운다([WeekendCopy.satMin]·[WeekendCopy.sunMin]).
 WeekendCopy weekendCopy({
   required int unplacedMin,
   required int? targetWeekday,
@@ -130,32 +138,50 @@ WeekendCopy weekendCopy({
   required int shortMin,
 }) {
   const base = Defaults.weekendBaseMin;
+  const dayBase = base ~/ 2;
+  final gainMin = math.min(unplacedMin, base);
+  final (:fact, :meaning, :onTimeLabel) = _weekendLines(
+    unplacedMin: unplacedMin,
+    targetWeekday: targetWeekday,
+    todayWeekday: todayWeekday,
+    shortMin: shortMin,
+  );
+  return (
+    fact: fact,
+    meaning: meaning,
+    onTimeLabel: onTimeLabel,
+    postponeMin: base - gainMin,
+    gainMin: gainMin,
+    satMin: math.min(gainMin, dayBase),
+    sunMin: math.max(0, gainMin - dayBase),
+  );
+}
+
+/// [weekendCopy]의 두 줄과 끝낼 때 막대의 이름.
+({String fact, String meaning, String onTimeLabel}) _weekendLines({
+  required int unplacedMin,
+  required int? targetWeekday,
+  required int todayWeekday,
+  required int shortMin,
+}) {
   if (unplacedMin == 0) {
     return (
       fact: '이번 주 몫을 다 해 뒀어요',
       meaning: '주말은 통째로 쉬어요',
       onTimeLabel: '이번 주',
-      ifPostponedMin: base,
     );
   }
-  final fact = unplacedMin >= base
+  final fact = unplacedMin >= Defaults.weekendBaseMin
       ? '미루면 주말을 다 써도 모자라요'
       : '미루면 주말이 ${durationText(unplacedMin)} 줄어요';
-  final ifPostponedMin = math.max(0, base - unplacedMin);
   if (todayWeekday >= DateTime.saturday) {
-    return (
-      fact: fact,
-      meaning: '오늘 끝내면 그만큼 주말이 남아요',
-      onTimeLabel: '오늘 끝내면',
-      ifPostponedMin: ifPostponedMin,
-    );
+    return (fact: fact, meaning: '오늘 끝내면 그만큼 주말이 남아요', onTimeLabel: '오늘 끝내면');
   }
   if (targetWeekday == null) {
     return (
       fact: fact,
       meaning: '금요일까지 빈 시간이 ${durationText(shortMin)} 모자라요',
       onTimeLabel: '미루지 않으면',
-      ifPostponedMin: ifPostponedMin,
     );
   }
   final today = targetWeekday == todayWeekday;
@@ -164,8 +190,19 @@ WeekendCopy weekendCopy({
     fact: fact,
     meaning: '${today ? day : '$day까지'} 끝내면 토요일은 통째로 쉬어요',
     onTimeLabel: '$day까지',
-    ifPostponedMin: ifPostponedMin,
   );
+}
+
+/// 주말 칸 하나의 글: 그 요일([weekday])에 넘어온 시간([minutes])을 0.1시간 단위로 반올림해 '토 8.5시간',
+/// 정수면 '토 10시간', 넘어온 시간이 없으면 '토 휴일'이다(임시). 반올림해 0이 되는 짧은 시간은 0.1시간으로 쓴다.
+String weekendCellText(int weekday, int minutes) {
+  final day = weekdayText(weekday);
+  if (minutes <= 0) return '$day 휴일';
+  final tenths = math.max(1, (minutes / 6).round());
+  final hours = tenths % 10 == 0
+      ? '${tenths ~/ 10}'
+      : '${tenths ~/ 10}.${tenths % 10}';
+  return '$day $hours시간';
 }
 
 typedef WeekReviewDay = ({

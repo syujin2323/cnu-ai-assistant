@@ -208,24 +208,44 @@ void main() {
       fact: '이번 주 몫을 다 해 뒀어요',
       meaning: '주말은 통째로 쉬어요',
       onTimeLabel: '이번 주',
-      ifPostponedMin: Defaults.weekendBaseMin,
+      postponeMin: Defaults.weekendBaseMin,
+      gainMin: 0,
+      satMin: 0,
+      sunMin: 0,
     ));
     expect(copy(210, DateTime.thursday), (
       fact: '미루면 주말이 3시간 30분 줄어요',
       meaning: '목요일까지 끝내면 토요일은 통째로 쉬어요',
       onTimeLabel: '목요일까지',
-      ifPostponedMin: 990,
+      postponeMin: 990,
+      gainMin: 210,
+      satMin: 210,
+      sunMin: 0,
     ));
     expect(copy(60, DateTime.wednesday).meaning, '오늘 끝내면 토요일은 통째로 쉬어요');
     expect(copy(60, DateTime.wednesday).onTimeLabel, '오늘까지');
     final over = copy(1500, null, short: 90);
     expect(over.fact, '미루면 주말을 다 써도 모자라요');
     expect(over.meaning, '금요일까지 빈 시간이 1시간 30분 모자라요');
-    expect(over.ifPostponedMin, 0);
+    expect(over.postponeMin, 0);
+    expect((over.gainMin, over.satMin, over.sunMin), (1200, 600, 600));
+    final long = copy(700, null);
+    expect((long.gainMin, long.satMin, long.sunMin), (700, 600, 100));
     expect(
       copy(60, null, today: DateTime.saturday).meaning,
       '오늘 끝내면 그만큼 주말이 남아요',
     );
+  });
+
+  test('주말 칸은 0.1시간 단위로 쓰고, 넘어온 시간이 없으면 휴일이다', () {
+    String cell(int minutes) => weekendCellText(DateTime.saturday, minutes);
+    expect(cell(0), '토 휴일');
+    expect(cell(510), '토 8.5시간');
+    expect(cell(599), '토 10시간');
+    expect(cell(600), '토 10시간');
+    expect(weekendCellText(DateTime.sunday, 1), '일 0.1시간');
+    expect(cell(2), '토 0.1시간');
+    expect(weekendCellText(DateTime.sunday, 100), '일 1.7시간');
   });
 
   test('다음 일정은 아직 시작하지 않은 첫 일정이고, 휴강은 빼며 수업은 과목 이름이다', () {
