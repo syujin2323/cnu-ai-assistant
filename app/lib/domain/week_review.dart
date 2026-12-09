@@ -51,7 +51,7 @@ String weekChangeText({required int? thisWeek, required int? lastWeek}) {
   final gap = thisWeek - lastWeek;
   if (gap > 0) return '지난주보다 $gap%p 더 해냈어요';
   if (gap == 0) return '지난주와 같은 속도예요';
-  return '지난주 달성률까지 ${-gap}%p 남았어요';
+  return '지난주까지 ${-gap}%p 남았어요';
 }
 
 /// 할 일마다 [now] 뒤에 남은 확정 블록의 분. 하고 있는 블록은 남은 만큼만 센다.
