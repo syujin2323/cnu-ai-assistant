@@ -19,6 +19,7 @@ import 'package:cnu_ai_assistant/data/api/feedback_client.dart';
 import 'package:cnu_ai_assistant/data/api/install_token.dart';
 import 'package:cnu_ai_assistant/data/api/parse_client.dart';
 import 'package:cnu_ai_assistant/data/api/server_api.dart';
+import 'package:cnu_ai_assistant/data/api/week_rate_client.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/db/demo_database_files.dart';
 import 'package:cnu_ai_assistant/data/demo/demo_seed.dart';
@@ -388,14 +389,16 @@ final installTokenStoreProvider = Provider<InstallTokenStore>(
 );
 
 /// 앱 서버 API 클라이언트. 주소는 `AppConfig.apiBase`(`--dart-define=API_BASE_URL`로 덮어씀).
-/// 모든 요청에 App Check 토큰과 설치 토큰을 붙인다(`/v1/metrics`에는 설치 토큰을 붙이지 않음). 데모
-/// 모드에서는 요청을 보내지 않고 오류를 돌려준다(`ServerApi.demo`).
+/// 모든 요청에 App Check 토큰과 설치 토큰을 붙인다(`/v1/metrics`·`/v1/week-rate`에는 설치 토큰을 붙이지 않고,
+/// `POST /v1/week-rate`에는 제한 사용 App Check 토큰을 붙임). 데모 모드에서는 요청을 보내지 않고 오류를
+/// 돌려준다(`ServerApi.demo`).
 final apiProvider = Provider<ServerApi>((ref) {
   final installTokens = ref.watch(installTokenStoreProvider);
   final api = ServerApi(
     baseUrl: AppConfig.apiBase,
     demo: ref.watch(appModeProvider) == AppMode.demo,
     appCheckToken: () => FirebaseAppCheck.instance.getToken(),
+    limitedAppCheckToken: () => FirebaseAppCheck.instance.getLimitedUseToken(),
     installToken: installTokens.read,
   );
   ref.onDispose(api.close);
@@ -418,6 +421,11 @@ final agentClientProvider = Provider<AgentClient>(
 
 final feedbackClientProvider = Provider<FeedbackClient>(
   (ref) => FeedbackClient(ref.watch(apiProvider)),
+);
+
+/// /v1/week-rate 클라이언트(이번 주 돌아보기의 이용자 평균).
+final weekRateClientProvider = Provider<WeekRateClient>(
+  (ref) => WeekRateClient(ref.watch(apiProvider)),
 );
 
 /// Remote Config `feedback_open`. 가져오기가 끝난 뒤의 값이고, 읽지 못하면 닫힌 것으로 본다.

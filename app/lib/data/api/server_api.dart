@@ -9,11 +9,11 @@ typedef TokenSource = Future<String?> Function();
 
 /// 앱 서버(Cloud Functions `api`) 클라이언트. docs/architecture.md '앱과 서버 사이 약속 (API)'.
 ///
-/// 서버 요청은 모두 이 클래스의 dio 하나로 보낸다. 엔드포인트는 그 경로를 쓰는 PR에서 [postJson] 위에
-/// 더하고, 응답이 성공이 아니면 예외 대신 `Result`의 `Err(ApiError(...))`를 돌려준다. 모든 요청에 App Check
-/// 토큰(`X-Firebase-AppCheck`)과 설치 토큰(`X-Install-Token`)을 붙이고, `/v1/metrics`에는 설치 토큰을 붙이지
-/// 않는다([ServerTokenInterceptor]). 요청 주소와 본문을 남기는 `LogInterceptor`는 쓰지 않는다. 데모
-/// 모드에서는 요청을 보내지 않는다([demo]).
+/// 서버 요청은 모두 이 클래스의 dio 하나로 보낸다. 엔드포인트는 그 경로를 쓰는 PR에서 [postJson]·[getJson]
+/// 위에 더하고, 응답이 성공이 아니면 예외 대신 `Result`의 `Err(ApiError(...))`를 돌려준다. 모든 요청에 App
+/// Check 토큰(`X-Firebase-AppCheck`)과 설치 토큰(`X-Install-Token`)을 붙이고, `/v1/metrics`와 `/v1/week-rate`에는
+/// 설치 토큰을 붙이지 않는다([ServerTokenInterceptor]). 요청 주소와 본문을 남기는 `LogInterceptor`는 쓰지
+/// 않는다. 데모 모드에서는 요청을 보내지 않는다([demo]).
 ///
 /// 서버가 보내지 않은, 앱이 정하는 [ApiError.code]는 둘이다: 데모 모드라 보내지 않은 `demo`, 요청 전체가
 /// [totalTimeout]을 넘었거나 연결·수신 시간이 다 된 `timeout`(06 AI 비서의 '응답 없음'). 그 밖에 응답을 받지
@@ -23,6 +23,7 @@ class ServerApi {
     required String baseUrl,
     this.demo = false,
     TokenSource? appCheckToken,
+    TokenSource? limitedAppCheckToken,
     TokenSource? installToken,
     this.totalTimeout = const Duration(seconds: 8),
     HttpClientAdapter? adapter,
@@ -39,6 +40,7 @@ class ServerApi {
     _dio.interceptors.add(
       ServerTokenInterceptor(
         appCheckToken: appCheckToken,
+        limitedAppCheckToken: limitedAppCheckToken,
         installToken: installToken,
       ),
     );
@@ -64,10 +66,42 @@ class ServerApi {
   ///
   /// 데모 모드에서는 보내지 않는다. [inDemo]가 true인 요청(06 AI 비서의 `/v1/parse`)만 데모에서도 보낸다.
   /// [timeout]을 주면 [totalTimeout]과 둘 가운데 짧은 쪽이 이 요청의 상한이다(06 AI 비서 에이전트가 말 한 번의
-  /// 남은 시간을 넘김).
+  /// 남은 시간을 넘김). [limitedAppCheck]가 true면 보통 App Check 토큰 대신 한 번만 쓰는 제한 사용 토큰을
+  /// 붙인다(서버가 쓴 토큰을 다시 받지 않는 `POST /v1/week-rate`).
   Future<Result<Object?>> postJson(
     String path,
     Map<String, Object?> body, {
+    bool inDemo = false,
+    Duration? timeout,
+    bool limitedAppCheck = false,
+  }) => _send(
+    (cancel) => _dio.post<Object?>(
+      path,
+      data: body,
+      cancelToken: cancel,
+      options: limitedAppCheck
+          ? Options(extra: {ServerTokenInterceptor.limitedAppCheckKey: true})
+          : null,
+    ),
+    inDemo: inDemo,
+    timeout: timeout,
+  );
+
+  /// [path]를 [query]와 함께 GET하고 성공 응답의 JSON 본문을 돌려준다. 데모 모드, 전체 상한, 실패의 꼴은
+  /// [postJson]과 같다. 개인 데이터와 토큰은 쿼리에 넣지 않는다(요청 로그에 주소가 남음).
+  Future<Result<Object?>> getJson(String path, {Map<String, Object?>? query}) =>
+      _send(
+        (cancel) => _dio.get<Object?>(
+          path,
+          queryParameters: query,
+          cancelToken: cancel,
+        ),
+      );
+
+  /// 데모 모드면 보내지 않고, 이 요청의 상한([totalTimeout]과 [timeout] 가운데 짧은 쪽)이 지나면 [request]를
+  /// 취소한 뒤 응답을 `Result`로 바꾼다.
+  Future<Result<Object?>> _send(
+    Future<Response<Object?>> Function(CancelToken cancel) request, {
     bool inDemo = false,
     Duration? timeout,
   }) async {
@@ -79,11 +113,7 @@ class ServerApi {
     final cancel = CancelToken();
     final timer = Timer(limit, () => cancel.cancel('timeout'));
     try {
-      final response = await _dio.post<Object?>(
-        path,
-        data: body,
-        cancelToken: cancel,
-      );
+      final response = await request(cancel);
       return Ok(response.data);
     } on DioException catch (error) {
       final response = error.response;
@@ -120,8 +150,15 @@ class ServerApi {
 ///
 /// 토큰을 구하지 못하면(Firebase 오류, 보안 저장소 오류) 그 헤더 없이 보낸다. App Check를 강제하지 않는
 /// 동안 서버는 기록만 하고, 설치 토큰이 없으면 401로 답한다. 토큰 값은 어디에도 남기지 않는다.
+///
+/// 요청의 `extra`에 [limitedAppCheckKey]가 true면 보통 토큰 대신 제한 사용 토큰을 붙인다. 그 토큰을 구하지
+/// 못해도 보통 토큰으로 바꿔 붙이지 않는다(서버가 늘 강제하는 경로라 401로 끝난다).
 class ServerTokenInterceptor extends Interceptor {
-  ServerTokenInterceptor({this._appCheckToken, this._installToken});
+  ServerTokenInterceptor({
+    this._appCheckToken,
+    this._limitedAppCheckToken,
+    this._installToken,
+  });
 
   /// App Check 토큰 헤더.
   static const String appCheckHeader = 'X-Firebase-AppCheck';
@@ -132,7 +169,16 @@ class ServerTokenInterceptor extends Interceptor {
   /// 설치 토큰을 붙이지 않는 경로(사용 지표, docs/architecture.md '앱과 서버 사이 약속 (API)'의 지표).
   static const String metricsPath = '/v1/metrics';
 
+  /// 설치 토큰을 붙이지 않는 경로(같은 절의 주간 비율). 보내기(POST)와 평균 읽기(GET)가 같은 경로다.
+  static const String weekRatePath = '/v1/week-rate';
+
+  /// 제한 사용 App Check 토큰을 붙일 요청의 `RequestOptions.extra` 키.
+  static const String limitedAppCheckKey = 'limitedAppCheck';
+
+  static const Set<String> _withoutInstallToken = {metricsPath, weekRatePath};
+
   final TokenSource? _appCheckToken;
+  final TokenSource? _limitedAppCheckToken;
   final TokenSource? _installToken;
 
   @override
@@ -140,9 +186,11 @@ class ServerTokenInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    final appCheck = await _tokenOrNull(_appCheckToken, 'app_check');
+    final appCheck = options.extra[limitedAppCheckKey] == true
+        ? await _tokenOrNull(_limitedAppCheckToken, 'app_check_limited')
+        : await _tokenOrNull(_appCheckToken, 'app_check');
     if (appCheck != null) options.headers[appCheckHeader] = appCheck;
-    if (Uri.parse(options.path).path != metricsPath) {
+    if (!_withoutInstallToken.contains(Uri.parse(options.path).path)) {
       final install = await _tokenOrNull(_installToken, 'install');
       if (install != null) options.headers[installTokenHeader] = install;
     }
