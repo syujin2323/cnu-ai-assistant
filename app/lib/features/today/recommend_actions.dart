@@ -4,6 +4,9 @@
 // 직전에 [runningBlockEnd]로 지금 하는 중인 그 할 일의 블록의 원래 끝을 읽고(끝내면 그 블록을 지금까지로 줄이므로),
 // 끝낸 뒤 [offerRecommendation]을 부른다. 02 홈은 [recommendProvider]를 그려 [지금 하기]면 [acceptRecommendation],
 // [괜찮아요]면 `decline`을 부른다. 토스트 문구는 디자인 전 임시 문구다.
+//
+// 기다린 뒤에 쓸 것은 `ref`에서 먼저 읽어 두거나, 화면이 남아 있는지(`ref.context.mounted`) 본 뒤에 읽는다. 기다리는
+// 사이 그 화면이 닫히면 그 `ref`는 더 쓸 수 없기 때문이다.
 
 import 'dart:async';
 
@@ -68,7 +71,9 @@ const Duration homeSettle = Duration(seconds: 1);
 Future<void> acceptRecommendation(WidgetRef ref) async {
   final card = ref.read(recommendProvider);
   if (card == null) return;
+  final recommend = ref.read(recommendProvider.notifier);
   final toast = ref.read(toastControllerProvider.notifier);
+  final clock = ref.read(clockProvider);
   final title =
       ref
           .read(taskEntriesProvider)
@@ -79,20 +84,20 @@ Future<void> acceptRecommendation(WidgetRef ref) async {
           .title ??
       '';
   final boundary = ref.read(todayHomeProvider).value?.dayBoundaryMin;
-  switch (await ref.read(recommendProvider.notifier).accept()) {
+  switch (await recommend.accept()) {
     case Ok(value: _?):
       toast.show(
         placedToast(
           title,
           card.span,
-          now: ref.read(clockProvider).now(),
+          now: clock.now(),
           dayBoundaryMin: boundary ?? Defaults.dayBoundaryMin,
         ),
         undoable: true,
       );
     case Ok():
       // 그사이 할 일이 없어졌다.
-      ref.read(recommendProvider.notifier).decline();
+      recommend.decline();
     case Err(:final error):
       appLog(
         'recommend_accept_failed',
