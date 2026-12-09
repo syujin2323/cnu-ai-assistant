@@ -1,4 +1,4 @@
-// 이번 주 돌아보기의 '지켜야 할 약속' 슬라이드 숫자와 문구(decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세
+// 이번 주 돌아보기의 '지켜야 할 약속' 슬라이드 숫자(decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세
 // 2판대로 넓힌다'의 약속). 놓지 않은 할 일을 마감 직전부터 거꾸로 채워 보면 여가 일정과 겹치는지, 겹치면 언제
 // 끝내면 되는지를 정한다. 채워 보는 규칙은 이 장만의 짐작이고 배치 엔진의 규칙이 아니다(임시).
 
@@ -12,7 +12,6 @@ import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
-import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 
@@ -50,6 +49,8 @@ typedef PromiseNumbers = ({
 /// 3. 놓인 조각이 시각 일정과 겹치거나 종일 일정의 날(조각이 시작하는 논리적 날짜)에 놓이면 그 일정과 겹친다.
 /// 4. 끝낼 날은 오늘부터 겹치는 날까지 가운데 종일 여가 일정이 없고, 그날 빈 시간(지금 뒤, 마감과 시각 일정의
 ///    시작 전)에 그 할 일의 놓지 않은 시간이 다 들어가는 가장 이른 날이다.
+/// 5. 일정은 시작 순서로, 한 일정 안에서는 할 일을 마감 순서로 보아 겹치는 (일정, 할 일) 가운데 끝낼 날이 있는
+///    것 가운데 가장 이른 것을 고른다.
 ///
 /// [confirmedMinByTask]는 [sumConfirmedMinByTask]의 값이다.
 PromiseNumbers? summarizePromise(
@@ -73,6 +74,7 @@ PromiseNumbers? summarizePromise(
         });
   if (leisure.isEmpty || days.isEmpty) return null;
 
+  // 마감 전날 부담 장과 같은 0–6일(임시) 안의 마감만 본다(decisions.md 2026-12-09의 약속).
   final queue =
       tasks
           .where(
@@ -115,24 +117,41 @@ PromiseNumbers? summarizePromise(
   );
   final placed = _place(queue, placeable);
 
-  final hit = [
-    for (final event in leisure)
-      for (final item in placed)
-        if (_overlapsOf(event, item.pieces, dayBoundaryMin) case final overlaps
-            when overlaps.isNotEmpty)
-          (event: event, item: item, overlaps: overlaps),
-  ].firstOrNull;
-  if (hit == null) return null;
-
-  final event = hit.event;
-  final dueAt = hit.item.entry.task.dueAt!;
-  final eventDay = logicalDate(
-    hit.overlaps.first.start,
-    dayBoundaryMin: dayBoundaryMin,
-  );
   final restDates = {
     for (final rest in leisure.where((rest) => rest.allDay)) ..._datesOf(rest),
   };
+  return leisure
+      .expand((event) => placed.map((item) => (event: event, item: item)))
+      .map(
+        (pair) => _promiseOf(
+          pair.event,
+          pair.item,
+          days: days,
+          restDates: restDates,
+          now: now,
+          dayBoundaryMin: dayBoundaryMin,
+        ),
+      )
+      .nonNulls
+      .firstOrNull;
+}
+
+/// [event]와 [item]이 겹치고 끝낼 날이 있으면 그 숫자, 아니면 null이다([summarizePromise]의 3–4).
+PromiseNumbers? _promiseOf(
+  Event event,
+  _Placed item, {
+  required List<PromiseDay> days,
+  required Set<DateTime> restDates,
+  required DateTime now,
+  required int dayBoundaryMin,
+}) {
+  final overlaps = _overlapsOf(event, item.pieces, dayBoundaryMin);
+  if (overlaps.isEmpty) return null;
+  final dueAt = item.entry.task.dueAt!;
+  final eventDay = logicalDate(
+    overlaps.first.start,
+    dayBoundaryMin: dayBoundaryMin,
+  );
   // 시각이 있는 일정이면 그 일정이 시작하기 전에 끝내야 겹치지 않는다.
   final cutoff = event.allDay || dueAt.isBefore(event.startAt)
       ? dueAt
@@ -143,41 +162,20 @@ PromiseNumbers? summarizePromise(
             !day.date.isAfter(eventDay) &&
             !restDates.contains(day.date) &&
             _freeMinBefore(day.availability.free, now: now, cutoff: cutoff) >=
-                hit.item.minutes,
+                item.minutes,
       )
       .firstOrNull;
   if (recommend == null) return null;
-
   return (
     event: event,
-    task: hit.item.entry,
+    task: item.entry,
     eventDay: eventDay,
     recommendDay: recommend.date,
-    overlaps: hit.overlaps,
-    overlapMin: hit.overlaps.fold(0, (sum, span) => sum + span.minutes),
+    overlaps: overlaps,
+    overlapMin: overlaps.fold(0, (sum, span) => sum + span.minutes),
     baseMin: event.allDay
         ? _windowMinOn(days, _datesOf(event))
         : event.endAt.difference(event.startAt).inMinutes,
-  );
-}
-
-/// 약속 장의 두 줄(문구는 기획 명세 2판).
-typedef PromiseCopy = ({String fact, String meaning});
-
-/// [numbers]의 두 줄. 날은 오늘·내일·모레, 그 밖에는 '{요일}요일'로 쓰고, 끝낼 날 뒤의 '에'는 요일에만 붙인다.
-/// 종일 일정은 '시간에' 대신 '날에'(임시)다. [today]는 오늘의 논리적 날짜(`logicalDate`)다.
-PromiseCopy promiseCopy(PromiseNumbers numbers, {required DateTime today}) {
-  final title = numbers.event.title.trim();
-  final eventDay = _dayText(numbers.eventDay, today: today);
-  final recommend = _dayText(numbers.recommendDay, today: today);
-  final task = withJosa(numbers.task.task.title, Josa.eulReul);
-  return (
-    fact:
-        '미루면 ${eventDay.text} $title ${numbers.event.allDay ? '날에' : '시간에'} '
-        '$task 해야 해요',
-    meaning:
-        '${recommend.text}${recommend.isWeekday ? '에' : ''} 끝내면 $title에 '
-        '집중해요',
   );
 }
 
@@ -273,8 +271,11 @@ Set<DateTime> _datesOf(Event event) {
     event.startAt.month,
     event.startAt.day,
   );
-  final last = event.endAt.subtract(const Duration(microseconds: 1));
-  final count = math.max(1, _daysBetween(first, last) + 1);
+  // 앱의 시각은 한국 벽시계 값이라 하루는 늘 1440분이다. 끝이 자정이 아니면 그날도 든다.
+  final count = math.max(
+    1,
+    (event.endAt.difference(first).inMinutes / Duration.minutesPerDay).ceil(),
+  );
   return {
     for (final offset in Iterable<int>.generate(count))
       DateTime(first.year, first.month, first.day + offset),
@@ -292,27 +293,8 @@ int _freeMinBefore(
   List<TimeSpan> free, {
   required DateTime now,
   required DateTime cutoff,
-}) => spansFrom(free, now)
-    .where((span) => span.start.isBefore(cutoff))
-    .map(
-      (span) => span.end.isAfter(cutoff) ? TimeSpan(span.start, cutoff) : span,
-    )
-    .fold(0, (sum, span) => sum + span.minutes);
-
-/// [day]를 [today]에서 본 말. 요일 말([isWeekday])이면 '에'를 붙여 쓴다.
-({String text, bool isWeekday}) _dayText(
-  DateTime day, {
-  required DateTime today,
-}) => switch (_daysBetween(today, day)) {
-  0 => (text: '오늘', isWeekday: false),
-  1 => (text: '내일', isWeekday: false),
-  2 => (text: '모레', isWeekday: false),
-  _ => (text: '${weekdayText(day.weekday)}요일', isWeekday: true),
-};
-
-/// [from]에서 [to]까지의 날 수(날짜만 본다).
-int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
-  to.year,
-  to.month,
-  to.day,
-).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+}) => sumFreeMinFrom([
+  for (final span in free)
+    if (span.start.isBefore(cutoff))
+      span.end.isAfter(cutoff) ? TimeSpan(span.start, cutoff) : span,
+], after: now);
