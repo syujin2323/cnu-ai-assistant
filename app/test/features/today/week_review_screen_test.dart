@@ -1,4 +1,6 @@
+import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
@@ -24,10 +26,11 @@ final _fakeSlidesProvider =
       _FakeSlides.new,
     );
 
-/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다.
+/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면 장의 숫자는 [sleep]이다.
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   ProviderContainer? container,
+  SleepNumbers? sleep,
 }) async {
   final scope =
       container ??
@@ -39,7 +42,7 @@ Future<ProviderContainer> _pump(
           weekendCopyProvider.overrideWithValue(
             AsyncData(
               weekendCopy(
-                unplacedMin: 0,
+                unplacedMin: 600,
                 targetWeekday: null,
                 todayWeekday: DateTime.monday,
                 shortMin: 0,
@@ -49,6 +52,7 @@ Future<ProviderContainer> _pump(
           weekTalliesProvider.overrideWithValue(const AsyncLoading()),
           weekStreakProvider.overrideWithValue(const AsyncLoading()),
           weekChecklistProvider.overrideWithValue(const AsyncLoading()),
+          sleepNumbersProvider.overrideWithValue(AsyncData(sleep)),
         ],
       );
   if (container == null) addTearDown(scope.dispose);
@@ -110,5 +114,42 @@ void main() {
 
     await _pump(tester, container: container);
     expect(_shownIndex(tester), 1);
+  });
+
+  testWidgets('앞에 장이 끼어들어도 주말 여유 막대는 다시 늘어나지 않는다', (tester) async {
+    final container = await _pump(tester);
+    final slides = container.read(_fakeSlidesProvider.notifier);
+    slides.set(const AsyncData([WeekSlideKind.weekend]));
+    await tester.pumpAndSettle();
+    final tail = find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == AppColors.dark.accent,
+    );
+    final grown = tester.getSize(tail).width;
+
+    slides.set(const AsyncData([WeekSlideKind.sleep, WeekSlideKind.weekend]));
+    await tester.pump();
+    expect(_shownIndex(tester), 1);
+    expect(tester.getSize(tail).width, grown);
+  });
+
+  testWidgets('수면 장은 두 줄과 그래프를 보이고, 미루면 아침을 넘기면 잠을 못 잔다고 쓴다', (tester) async {
+    final container = await _pump(
+      tester,
+      sleep: SleepNumbers(
+        tomorrowMin: 600,
+        usualBedAt: DateTime(2026, 11, 18, 23, 30),
+        lateBedAt: DateTime(2026, 11, 19, 9, 30),
+        nowBedAt: DateTime(2026, 11, 18, 23, 30),
+        wakeAt: DateTime(2026, 11, 19, 8),
+      ),
+    );
+    container
+        .read(_fakeSlidesProvider.notifier)
+        .set(const AsyncData([WeekSlideKind.sleep]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('미루면 오늘 밤 잠을 못 자요'), findsOneWidget);
+    expect(find.text('지금 10시간만 하면 23:30에 잘 수 있어요'), findsOneWidget);
+    expect(find.text('목표 수면 7시간'), findsOneWidget);
   });
 }

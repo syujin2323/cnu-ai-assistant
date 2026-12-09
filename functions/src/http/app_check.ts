@@ -31,7 +31,7 @@ export const adminAppCheckVerifier: AppCheckVerifier = async (token) => {
 };
 
 /**
- * 한 번만 쓰는 토큰으로 검증한다(재사용 방지). 검증하면서 토큰을 쓴 것으로 적고, 이미 쓴 토큰이면 false다. 앱은
+ * 검증하면서 토큰을 쓴 것으로 적는다(재사용 방지). 이미 쓴 토큰이면 false다. 앱은
  * 제한 사용 토큰(getLimitedUseToken)을 보내야 한다. 보통 토큰은 한 시간쯤 다시 쓸 수 있어 한 번만 통과시킨다.
  */
 export const adminAppCheckConsumingVerifier: AppCheckVerifier = async (

@@ -1,8 +1,10 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/sleep_slide.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
@@ -71,6 +73,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
     final streak = ref.watch(weekStreakProvider).value;
     final slides = ref.watch(weekSlidesProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
+    final sleep = ref.watch(sleepNumbersProvider).value;
     final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -120,10 +123,16 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                   SlideCarousel(
                     count: slides.length,
                     index: slides.indexOf(_resolveSlide(slides)),
+                    // 장의 상태(그래프가 늘어나는 애니메이션)는 순번이 아니라 장을 따라간다.
+                    idOf: (i) => slides[i],
                     itemBuilder: (context, i) => switch (slides[i]) {
                       WeekSlideKind.weekend => _WeekendSlide(copy: weekend),
-                      // 수면·마감 전날 장은 아직 목록에 넣지 않는다.
-                      WeekSlideKind.sleep ||
+                      // 목록에 수면 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
+                      WeekSlideKind.sleep =>
+                        sleep == null
+                            ? const SizedBox.shrink()
+                            : _SleepSlide(sleep: sleep),
+                      // 마감 전날 장은 아직 목록에 넣지 않는다.
                       WeekSlideKind.eve => const SizedBox.shrink(),
                     },
                     onSelect: (i) => _showSlide(slides[i]),
@@ -185,4 +194,28 @@ class _ChartCard extends StatelessWidget {
     ),
     child: Padding(padding: const EdgeInsets.all(AppSpace.s20), child: child),
   );
+}
+
+/// 수면 장: 두 줄과 그 아래 그래프 카드([SleepSlide]).
+class _SleepSlide extends StatelessWidget {
+  const _SleepSlide({required this.sleep});
+
+  final SleepNumbers sleep;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = sleepCopy(sleep);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(copy.fact, style: AppText.heading),
+        Text(
+          copy.meaning,
+          style: AppText.heading.copyWith(color: AppColors.dark.accent),
+        ),
+        const SizedBox(height: AppSpace.s16),
+        _ChartCard(child: SleepSlide(sleep: sleep)),
+      ],
+    );
+  }
 }
