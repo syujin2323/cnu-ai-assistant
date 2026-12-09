@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["week", "percent"],
+  "properties": {
+    "week": { "type": "string", "format": "date" },
+    "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+  }
+}

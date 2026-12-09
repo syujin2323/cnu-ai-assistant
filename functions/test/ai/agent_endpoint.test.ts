@@ -26,6 +26,8 @@ import {
   unusedFeedbackDeps,
   unusedMetricsDeps,
   unusedParseDeps,
+  unusedWeekRateAverageDeps,
+  unusedWeekRateDeps,
 } from "../support/deps.js";
 import { withServer } from "../support/server.js";
 
@@ -121,6 +123,8 @@ async function post(
       agent: h.deps,
       metrics: unusedMetricsDeps,
       feedback: unusedFeedbackDeps,
+      weekRate: unusedWeekRateDeps,
+      weekRateAverage: unusedWeekRateAverageDeps,
     }),
   });
   return withServer(app, async (base) => {

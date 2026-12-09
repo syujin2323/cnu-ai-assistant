@@ -10,6 +10,8 @@ import {
   unusedAgentDeps,
   unusedMetricsDeps,
   unusedParseDeps,
+  unusedWeekRateAverageDeps,
+  unusedWeekRateDeps,
 } from "../support/deps.js";
 import { withServer } from "../support/server.js";
 
@@ -83,6 +85,8 @@ async function post(
         }),
         now: () => NOW,
       },
+      weekRate: unusedWeekRateDeps,
+      weekRateAverage: unusedWeekRateAverageDeps,
     }),
   });
   return withServer(app, async (base) => {

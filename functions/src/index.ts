@@ -18,7 +18,10 @@ import { FirestoreQuotaStore } from "./ai/quota.js";
 import { createApp } from "./app.js";
 import type { FeedbackDeps } from "./feedback/feedback.js";
 import { FirestoreFeedbackStore } from "./feedback/store.js";
-import { adminAppCheckVerifier } from "./http/app_check.js";
+import {
+  adminAppCheckConsumingVerifier,
+  adminAppCheckVerifier,
+} from "./http/app_check.js";
 import type { MetricsDeps } from "./metrics/metrics.js";
 import { FirestoreMetricsStore } from "./metrics/store.js";
 import {
@@ -30,6 +33,8 @@ import {
   feedbackDailyLimitTotal,
   llmApiKey,
   syncSignalEnabled,
+  weekRateDailyLimitTotal,
+  weekRateMinUsers,
 } from "./params.js";
 import {
   runSyncSignal,
@@ -38,6 +43,9 @@ import {
   writeSyncSignalLog,
 } from "./push/sync_signal.js";
 import { apiRoutes } from "./routes.js";
+import type { WeekRateAverageDeps } from "./week_rate/average.js";
+import { FirestoreWeekRateStore } from "./week_rate/store.js";
+import type { WeekRateDeps } from "./week_rate/week_rate.js";
 
 setGlobalOptions({ region: "asia-northeast3" });
 initializeApp();
@@ -105,6 +113,33 @@ const feedbackDeps: FeedbackDeps = {
   }),
 };
 
+/** /v1/week-rate의 합계. 보내기(POST)와 평균 읽기(GET)가 함께 쓴다. */
+const weekRateStore = new FirestoreWeekRateStore(() => getFirestore());
+
+/**
+ * /v1/week-rate POST. App Check는 APP_CHECK_ENFORCE와 관계없이 늘 강제하므로 그 값을 읽지 않고, 같은 토큰을 다시
+ * 쓰지 못하게 토큰을 쓴 것으로 적으며 검증한다.
+ */
+const weekRateDeps: WeekRateDeps = {
+  store: weekRateStore,
+  verifyAppCheck: adminAppCheckConsumingVerifier,
+  config: () => ({
+    dailyLimit: weekRateDailyLimitTotal.value(),
+    skipAppCheck: isEmulator(),
+  }),
+};
+
+/** /v1/week-rate GET(평균 읽기). 합계를 바꾸지 않으므로 App Check는 다른 경로처럼 APP_CHECK_ENFORCE를 따른다. */
+const weekRateAverageDeps: WeekRateAverageDeps = {
+  store: weekRateStore,
+  verifyAppCheck: adminAppCheckVerifier,
+  config: () => ({
+    minUsers: weekRateMinUsers.value(),
+    enforceAppCheck: appCheckEnforce.value(),
+    skipAppCheck: isEmulator(),
+  }),
+};
+
 /** API 함수. 비밀값은 쓰는 것만 묶는다. */
 export const api = onRequest(
   {
@@ -121,6 +156,8 @@ export const api = onRequest(
       agent: agentDeps,
       metrics: metricsDeps,
       feedback: feedbackDeps,
+      weekRate: weekRateDeps,
+      weekRateAverage: weekRateAverageDeps,
     }),
   }),
 );
