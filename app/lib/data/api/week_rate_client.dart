@@ -49,8 +49,6 @@ class WeekRateClient {
   }
 
   /// [week]의 `YYYY-MM-DD`. 월요일이 아니면 null이다.
-  static String? _weekKey(DateTime week) {
-    final key = isoDate(week);
-    return tryParseIsoDate(key)?.weekday == DateTime.monday ? key : null;
-  }
+  static String? _weekKey(DateTime week) =>
+      week.weekday == DateTime.monday ? isoDate(week) : null;
 }

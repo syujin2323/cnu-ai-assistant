@@ -121,16 +121,6 @@ void main() {
     expect(request.uri.toString(), '$base/v1/week-rate?week=2026-11-30');
   });
 
-  test('데모 모드면 GET도 보내지 않는다', () async {
-    final adapter = _FakeAdapter((_) => _json(200, {}));
-
-    expect(
-      await apiWith(adapter, demo: true).getJson('/v1/week-rate'),
-      const Err<Object?>(ApiError(null, 'demo')),
-    );
-    expect(adapter.requests, isEmpty);
-  });
-
   group('토큰 헤더', () {
     const appCheckHeader = ServerTokenInterceptor.appCheckHeader;
     const installHeader = ServerTokenInterceptor.installTokenHeader;

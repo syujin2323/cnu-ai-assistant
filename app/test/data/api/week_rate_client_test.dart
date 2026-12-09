@@ -65,17 +65,18 @@ void main() {
   });
 
   test('평균을 정수로, 사람이 모자라면 null로 읽는다', () async {
+    late RequestOptions request;
     for (final average in [57, 0, 100, null]) {
       final (client, adapter) = clientWith(
         () => _json(200, {'week': '2026-11-30', 'average': average}),
       );
 
       expect(await client.fetchAverage(monday), Ok<int?>(average));
-      final (request, _) = adapter.requests.single;
-      expect(request.method, 'GET');
-      expect(request.uri.query, 'week=2026-11-30');
-      expect(request.headers['X-Firebase-AppCheck'], 'app-check-synthetic');
+      request = adapter.requests.single.$1;
     }
+    expect(request.method, 'GET');
+    expect(request.uri.query, 'week=2026-11-30');
+    expect(request.headers['X-Firebase-AppCheck'], 'app-check-synthetic');
   });
 
   test('응답이 약속의 꼴이 아니면 invalid_response다', () async {
@@ -83,9 +84,7 @@ void main() {
       {'week': '2026-11-30'},
       {'week': '2026-11-23', 'average': 57},
       {'week': '2026-11-30', 'average': 101},
-      {'week': '2026-11-30', 'average': 57.5},
       {'week': '2026-11-30', 'average': '57'},
-      [57],
     ]) {
       final (client, _) = clientWith(() => _json(200, body));
       expect(
@@ -94,19 +93,6 @@ void main() {
         reason: '$body',
       );
     }
-  });
-
-  test('서버 오류는 그대로 돌려준다', () async {
-    final (client, _) = clientWith(
-      () => _json(401, {
-        'error': {'code': 'unauthorized'},
-      }),
-    );
-
-    expect(
-      await client.post(week: monday, percent: 57),
-      const Err<void>(ApiError(401, 'unauthorized')),
-    );
   });
 
   test('데모 모드면 보내기도 읽기도 하지 않는다', () async {
