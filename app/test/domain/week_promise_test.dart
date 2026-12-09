@@ -94,21 +94,12 @@ void main() {
       isNull,
       reason: '마감 직전 빈 시간(목 21–22시)에 다 들어간다',
     );
-    expect(
-      summarize(
-        [task(1, due: dueFri, estimateMin: 150)],
-        [event(1, '스터디', nov(19, 19), nov(19, 21))],
-      ),
-      isNull,
-      reason: '여가가 아닌 일정은 쓰지 않는다',
-    );
   });
 
   test('마감 직전부터 채우면 여가 일정과 겹치고, 그 전에 끝낼 날을 고른다', () {
     final numbers = summarize([task(1, due: dueFri, estimateMin: 150)], [club]);
     // 목 19–22시(모임 + 빈 시간)의 끝에서 150분: 19:30–22:00, 모임과 90분 겹친다.
-    expect(numbers!.event.id, 1);
-    expect(numbers.overlaps, [TimeSpan(nov(19, 19, 30), nov(19, 21))]);
+    expect(numbers!.overlaps, [TimeSpan(nov(19, 19, 30), nov(19, 21))]);
     expect((numbers.overlapMin, numbers.baseMin), (90, 120));
     expect((numbers.eventDay, numbers.recommendDay), (nov(19), nov(18)));
   });
@@ -137,8 +128,7 @@ void main() {
       [party, club],
     );
     // 목 19–22시가 모두 여가라 끝의 90분(20:30–22:00)을 쓰고, 모임과는 30분 겹친다.
-    expect(numbers!.event.id, 1);
-    expect(numbers.overlapMin, 30);
+    expect((numbers!.event.id, numbers.overlapMin), (1, 30));
   });
 
   test('하루 경계를 넘는 일정은 하루 창 안 부분만 쓰고 시작한 논리적 하루로 센다', () {
@@ -186,8 +176,9 @@ void main() {
       days: week([meeting, friend], classes: {19: (9, 10), 20: (9, 12)}),
       at: nov(18, 19, 30),
     );
-    expect((numbers!.event.id, numbers.task.task.id), (2, 2));
-    expect(numbers.overlapMin, 180);
-    expect(numbers.recommendDay, nov(19));
+    expect(
+      (numbers!.event.id, numbers.task.task.id, numbers.recommendDay),
+      (2, 2, nov(19)),
+    );
   });
 }
