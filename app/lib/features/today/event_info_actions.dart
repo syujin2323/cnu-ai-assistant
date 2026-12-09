@@ -1,10 +1,11 @@
 // 일정 정보 시트를 열고 고른 동작을 한다. docs/screens.md '일정 정보 시트'.
 //
 // 02 홈의 시간표가 쓰고, 09 일간·11 주간·08 월간도 같은 것을 쓴다. 시트에 보일 것은 `domain/event_info.dart`가
-// 정한다. 수업 하루 바꾸기는 `ClassExceptionRepository.setDayChange`, 일정 지우기는 `EventRepository.delete`가 하고
-// 되돌리기를 남긴다(10초 되돌리기 토스트). 바뀌면 재계산이 이동 시간과 제안을 다시 놓는다(`PlanController`가 표
-// 변경을 봄). [말로 바꾸기]는 06 AI 비서에 '{M}월 {D}일 {제목} '을 채워 열고, [시간표·고정 일정에서 바꾸기]는 13의
-// 고정 일정 탭을 연다. 토스트 문구는 최종 프로토타입의 문구다(임시).
+// 정한다. 수업 하루 바꾸기는 `ClassExceptionRepository.setDayChange`, 일정의 여가 표시는
+// `EventRepository.setLeisure`, 일정 지우기는 `EventRepository.delete`가 하고 되돌리기를 남긴다(10초 되돌리기
+// 토스트). 바뀌면 재계산이 이동 시간과 제안을 다시 놓는다(`PlanController`가 표 변경을 봄). [말로 바꾸기]는
+// 06 AI 비서에 '{M}월 {D}일 {제목} '을 채워 열고, [시간표·고정 일정에서 바꾸기]는 13의 고정 일정 탭을 연다.
+// 토스트 문구는 최종 프로토타입의 문구다(임시).
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
@@ -69,6 +70,8 @@ Future<void> openEventInfoSheet(
           prefill: '${date.month}월 ${date.day}일 ${event.title} ',
         ),
       );
+    case (SetEventLeisure(:final leisure), EventItem(:final event)):
+      await _setLeisure(ref, event, leisure);
     case (DeleteEvent(), EventItem(:final event)):
       await _deleteEvent(ref, event);
     case (OpenFixedBlocks(), FixedItem()):
@@ -109,6 +112,29 @@ Future<void> _changeClassDay(
       }, undoable: true);
     case Ok(value: false):
       // 시트를 연 사이 다른 곳에서 이미 그렇게 바꿨다.
+      return;
+    case Err():
+      toast.show('바꾸지 못했어요. 다시 해 주세요');
+  }
+}
+
+/// 일정 [event]의 여가 표시를 [leisure]로 바꾸고 알린다. 제목 낱말로 짐작한 값과 같아도 사용자가 고른 값으로
+/// 적는다(그 뒤로는 제목을 바꿔도 그대로).
+Future<void> _setLeisure(WidgetRef ref, Event event, bool leisure) async {
+  final result = await ref
+      .read(eventRepositoryProvider)
+      .setLeisure(event.id, leisure, now: ref.read(clockProvider).now());
+  final toast = ref.read(toastControllerProvider.notifier);
+  switch (result) {
+    case Ok(value: true):
+      toast.show(
+        leisure
+            ? '${withJosa(event.title, Josa.eulReul)} 여가 일정으로 표시했어요'
+            : '${withJosa(event.title, Josa.eulReul)} 여가 일정에서 뺐어요',
+        undoable: true,
+      );
+    case Ok(value: false):
+      // 시트를 연 사이 지워졌거나 이미 그 값이다.
       return;
     case Err():
       toast.show('바꾸지 못했어요. 다시 해 주세요');

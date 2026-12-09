@@ -56,9 +56,12 @@ Event event({
   required DateTime endAt,
   bool allDay = false,
   String? place,
+  String title = '상담',
+  bool? leisure,
 }) => Event(
   id: 7,
-  title: '상담',
+  title: title,
+  leisure: leisure,
   startAt: startAt,
   endAt: endAt,
   allDay: allDay,
@@ -178,6 +181,27 @@ void main() {
       expect(c.changeLabel, isNull);
       expect(c.lockText, isNull);
       expect(c.canEditBySpeech, isTrue);
+      expect(c.leisure, isFalse);
+    });
+
+    test('여가 스위치는 고른 값을, 고르지 않았으면 제목 낱말로 짐작한 값을 보인다', () {
+      bool? leisureOf(String title, {bool? leisure, bool allDay = false}) =>
+          content(
+            EventItem(
+              TimeSpan(at(16, 0), at(17, 0)),
+              event: event(
+                startAt: at(16, 0),
+                endAt: at(17, 0),
+                allDay: allDay,
+                title: title,
+                leisure: leisure,
+              ),
+            ),
+          ).leisure;
+      expect(leisureOf('동아리 모임'), isTrue);
+      expect(leisureOf('친구랑 여행', allDay: true), isTrue);
+      expect(leisureOf('동아리 모임', leisure: false), isFalse);
+      expect(leisureOf('상담', leisure: true), isTrue);
     });
 
     test('지난 날의 일정은 [말로 바꾸기]를 두지 않는다(06이 오늘부터의 일정만 찾음)', () {
@@ -291,6 +315,7 @@ void main() {
     expect(c.title, '알바');
     expect(c.time, '11월 16일 (월) · 18:00–22:00 · 카페');
     expect(c.changeLabel, isNull);
+    expect(c.leisure, isNull);
   });
 
   test('이동·점심·할 일 블록은 받지 않는다', () {
