@@ -121,10 +121,14 @@ Future<void> _changeClassDay(
 /// 일정 [event]의 여가 표시를 [leisure]로 바꾸고 알린다. 제목 낱말로 짐작한 값과 같아도 사용자가 고른 값으로
 /// 적는다(그 뒤로는 제목을 바꿔도 그대로).
 Future<void> _setLeisure(WidgetRef ref, Event event, bool leisure) async {
-  final result = await ref
-      .read(eventRepositoryProvider)
-      .setLeisure(event.id, leisure, now: ref.read(clockProvider).now());
+  // 저장하는 동안 시트를 연 화면이 닫힐 수 있어 ref에서 읽을 것은 저장 전에 모두 읽는다.
+  final repository = ref.read(eventRepositoryProvider);
   final toast = ref.read(toastControllerProvider.notifier);
+  final result = await repository.setLeisure(
+    event.id,
+    leisure,
+    now: ref.read(clockProvider).now(),
+  );
   switch (result) {
     case Ok(value: true):
       toast.show(
