@@ -34,24 +34,24 @@ class _WeekendSlideState extends State<WeekendSlide>
 
   /// 늘리기를 기다리는 동안 지켜보는 화면 열림과 스크롤. 늘리기를 시작하면 놓는다.
   Animation<double>? _route;
-  ScrollPosition? _scroll;
+  ScrollableState? _scrollable;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // 처음 한 번만 늘린다.
     if (!_grow.isDismissed) return;
+    _stopWatching();
     final duration = MotionScope.of(context).duration(AppMotion.grow);
     if (duration == Duration.zero) {
       // 모션 등급이 꺼져 있으면(화면 테스트) 기다리지 않고 끝 상태로 그린다.
-      _stopWatching();
       _grow.value = 1;
       return;
     }
     _grow.duration = duration;
-    _stopWatching();
     _route = ModalRoute.of(context)?.animation?..addStatusListener(_onRoute);
-    _scroll = Scrollable.maybeOf(context)?.position?..addListener(_maybeGrow);
+    _scrollable = Scrollable.maybeOf(context)
+      ?..position.addListener(_maybeGrow);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeGrow());
   }
 
@@ -60,15 +60,16 @@ class _WeekendSlideState extends State<WeekendSlide>
   /// 화면이 다 열렸고 끝낼 때 막대가 스크롤 안에 보이면 늘리기를 시작한다.
   void _maybeGrow() {
     if (!mounted || !_grow.isDismissed) return;
-    if (!(_route?.isCompleted ?? true) || !_targetBarVisible()) return;
+    final routeOpen = _route?.isCompleted ?? true;
+    if (!routeOpen || !_targetBarVisible()) return;
     _stopWatching();
     _grow.forward();
   }
 
-  /// 끝낼 때 막대가 스크롤의 보이는 자리와 세로로 겹치는지. 스크롤 밖에 있으면 늘 보인다고 본다.
+  /// 끝낼 때 막대가 스크롤의 보이는 자리와 세로로 겹치는지. 스크롤 안에 있지 않으면 늘 보인다고 본다.
   bool _targetBarVisible() {
     final bar = _targetBar.currentContext?.findRenderObject() as RenderBox?;
-    final viewport = _scroll?.context.notificationContext?.findRenderObject();
+    final viewport = _scrollable?.context.findRenderObject();
     if (bar == null || !bar.hasSize) return false;
     if (viewport is! RenderBox || !viewport.hasSize) return true;
     final barRect = bar.localToGlobal(Offset.zero) & bar.size;
@@ -78,9 +79,9 @@ class _WeekendSlideState extends State<WeekendSlide>
 
   void _stopWatching() {
     _route?.removeStatusListener(_onRoute);
-    _scroll?.removeListener(_maybeGrow);
+    _scrollable?.position.removeListener(_maybeGrow);
     _route = null;
-    _scroll = null;
+    _scrollable = null;
   }
 
   @override
