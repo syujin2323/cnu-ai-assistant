@@ -5,7 +5,7 @@ import 'package:cnu_ai_assistant/data/repositories/event_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/undo_repository.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 
 T _ok<T>(Result<T> result) => switch (result) {
@@ -55,9 +55,32 @@ void main() {
     expect(saved.place, '공대 5호관');
     expect(saved.reminderMinutes, 30);
     expect(saved.source, EventSource.ai);
+    expect(saved.leisure, isNull);
 
     expect(_ok(await undo.undoLast(now: now)), isTrue);
     expect(await event(id), isNull);
+  });
+
+  test('고쳐도 여가 표시는 그대로이고, 지운 일정을 되돌리면 여가 표시도 돌아온다', () async {
+    final id = await addMeeting();
+    await (db.update(db.events)..where((t) => t.id.equals(id))).write(
+      const EventsCompanion(leisure: Value(true)),
+    );
+    _ok(
+      await repository.update(
+        id,
+        title: '모임',
+        startAt: start,
+        endAt: end,
+        allDay: false,
+        now: now,
+      ),
+    );
+    expect((await event(id))!.leisure, isTrue);
+
+    _ok(await repository.delete(id, now: now));
+    expect(_ok(await undo.undoLast(now: now)), isTrue);
+    expect((await event(id))!.leisure, isTrue);
   });
 
   test('고치면 모든 값을 바꾸고 되돌리면 이전 값으로 돌아간다', () async {

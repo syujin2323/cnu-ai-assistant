@@ -155,6 +155,10 @@ class Events extends Table {
     const EnumConverter(EventSource.values, fallback: EventSource.manual),
   )();
 
+  /// 여가 표시(5판, docs/decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세 2판대로 넓힌다'). 사용자가
+  /// 고른 값이고, null이면 고르지 않은 것이라 제목 낱말로 짐작한다. 배포 뒤에 더한 열이다.
+  BoolColumn get leisure => boolean().nullable()();
+
   @override
   List<String> get customConstraints => const [
     'CHECK (julianday("end_at") >= julianday("start_at"))',

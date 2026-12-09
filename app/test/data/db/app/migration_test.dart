@@ -135,4 +135,20 @@ void main() {
     expect(await db.select(db.homeNotices).get(), isEmpty);
     expect(await db.select(db.restMarks).get(), isEmpty);
   });
+
+  test('v4의 일정은 v5에서 그대로이고 여가 표시는 고르지 않은 것이다', () async {
+    final schema = await verifier.schemaAt(4);
+    schema.rawDatabase.execute(
+      'INSERT INTO events (id, title, start_at, end_at, all_day, source) '
+      "VALUES (2, '동아리', '2026-12-12T09:00:00.000Z', "
+      "'2026-12-12T11:00:00.000Z', 0, 'manual')",
+    );
+    final db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 5);
+    final event = await db.select(db.events).getSingle();
+    expect(event.title, '동아리');
+    expect(event.startAt, DateTime(2026, 12, 12, 18));
+    expect(event.leisure, isNull);
+  });
 }

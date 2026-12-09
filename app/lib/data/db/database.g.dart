@@ -1816,6 +1816,20 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<EventSource>($EventsTable.$convertersource);
+  static const VerificationMeta _leisureMeta = const VerificationMeta(
+    'leisure',
+  );
+  @override
+  late final GeneratedColumn<bool> leisure = GeneratedColumn<bool>(
+    'leisure',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("leisure" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1827,6 +1841,7 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     prep,
     reminderMinutes,
     source,
+    leisure,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1880,6 +1895,12 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         ),
       );
     }
+    if (data.containsKey('leisure')) {
+      context.handle(
+        _leisureMeta,
+        leisure.isAcceptableOrUnknown(data['leisure']!, _leisureMeta),
+      );
+    }
     return context;
   }
 
@@ -1931,6 +1952,10 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
           data['${effectivePrefix}source'],
         )!,
       ),
+      leisure: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}leisure'],
+      ),
     );
   }
 
@@ -1957,6 +1982,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<String?> prep;
   final Value<int?> reminderMinutes;
   final Value<EventSource> source;
+  final Value<bool?> leisure;
   const EventsCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
@@ -1967,6 +1993,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.prep = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     this.source = const Value.absent(),
+    this.leisure = const Value.absent(),
   });
   EventsCompanion.insert({
     this.id = const Value.absent(),
@@ -1978,6 +2005,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.prep = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     required EventSource source,
+    this.leisure = const Value.absent(),
   }) : title = Value(title),
        startAt = Value(startAt),
        endAt = Value(endAt),
@@ -1993,6 +2021,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<String>? prep,
     Expression<int>? reminderMinutes,
     Expression<String>? source,
+    Expression<bool>? leisure,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2004,6 +2033,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (prep != null) 'prep': prep,
       if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
       if (source != null) 'source': source,
+      if (leisure != null) 'leisure': leisure,
     });
   }
 
@@ -2017,6 +2047,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Value<String?>? prep,
     Value<int?>? reminderMinutes,
     Value<EventSource>? source,
+    Value<bool?>? leisure,
   }) {
     return EventsCompanion(
       id: id ?? this.id,
@@ -2028,6 +2059,7 @@ class EventsCompanion extends UpdateCompanion<Event> {
       prep: prep ?? this.prep,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       source: source ?? this.source,
+      leisure: leisure ?? this.leisure,
     );
   }
 
@@ -2067,6 +2099,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
         $EventsTable.$convertersource.toSql(source.value),
       );
     }
+    if (leisure.present) {
+      map['leisure'] = Variable<bool>(leisure.value);
+    }
     return map;
   }
 
@@ -2081,7 +2116,8 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('place: $place, ')
           ..write('prep: $prep, ')
           ..write('reminderMinutes: $reminderMinutes, ')
-          ..write('source: $source')
+          ..write('source: $source, ')
+          ..write('leisure: $leisure')
           ..write(')'))
         .toString();
   }
@@ -9184,6 +9220,7 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String?> prep,
   Value<int?> reminderMinutes,
   required EventSource source,
+  Value<bool?> leisure,
 });
 typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<int> id,
@@ -9195,6 +9232,7 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String?> prep,
   Value<int?> reminderMinutes,
   Value<EventSource> source,
+  Value<bool?> leisure,
 });
 
 class $$EventsTableFilterComposer
@@ -9253,6 +9291,11 @@ class $$EventsTableFilterComposer
         column: $table.source,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get leisure => $composableBuilder(
+    column: $table.leisure,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$EventsTableOrderingComposer
@@ -9308,6 +9351,11 @@ class $$EventsTableOrderingComposer
     column: $table.source,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get leisure => $composableBuilder(
+    column: $table.leisure,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EventsTableAnnotationComposer
@@ -9347,6 +9395,9 @@ class $$EventsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<EventSource, String> get source =>
       $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<bool> get leisure =>
+      $composableBuilder(column: $table.leisure, builder: (column) => column);
 }
 
 class $$EventsTableTableManager
@@ -9386,6 +9437,7 @@ class $$EventsTableTableManager
                 Value<String?> prep = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 Value<EventSource> source = const Value.absent(),
+                Value<bool?> leisure = const Value.absent(),
               }) => EventsCompanion(
                 id: id,
                 title: title,
@@ -9396,6 +9448,7 @@ class $$EventsTableTableManager
                 prep: prep,
                 reminderMinutes: reminderMinutes,
                 source: source,
+                leisure: leisure,
               ),
           createCompanionCallback:
               ({
@@ -9408,6 +9461,7 @@ class $$EventsTableTableManager
                 Value<String?> prep = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 required EventSource source,
+                Value<bool?> leisure = const Value.absent(),
               }) => EventsCompanion.insert(
                 id: id,
                 title: title,
@@ -9418,6 +9472,7 @@ class $$EventsTableTableManager
                 prep: prep,
                 reminderMinutes: reminderMinutes,
                 source: source,
+                leisure: leisure,
               ),
           withReferenceMapper: (p0) => p0
               .map(

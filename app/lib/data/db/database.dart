@@ -98,7 +98,7 @@ class AppDatabase extends _$AppDatabase {
   Future<void> close() => _closing ??= super.close();
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -150,6 +150,11 @@ class AppDatabase extends _$AppDatabase {
     from3To4: (m, schema) async {
       await m.createTable(schema.homeNotices);
       await m.createTable(schema.restMarks);
+    },
+    // 5판(docs/decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세 2판대로 넓힌다'): 일정의 여가 표시.
+    // null이 '고르지 않음'이라 이미 있는 일정은 그대로 둔다.
+    from4To5: (m, schema) async {
+      await m.addColumn(schema.events, schema.events.leisure);
     },
   );
 
