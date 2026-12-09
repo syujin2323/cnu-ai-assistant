@@ -72,6 +72,19 @@ final weekAverageProvider = FutureProvider.autoDispose.family<int?, DateTime>((
   }
 });
 
+/// 지난주(지금 논리적 주의 월요일 7일 전) 이용자 평균([weekAverageProvider]). 이번 주 돌아보기 첫 영역의 점선과
+/// 둘째 줄이 쓴다. 지난주 비율을 보낼 때와 같은 주다.
+final lastWeekAverageProvider = Provider.autoDispose<AsyncValue<int?>>((ref) {
+  final now = ref.watch(minuteClockProvider);
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  final monday = logicalWeekStart(now, dayBoundaryMin: boundary);
+  return ref.watch(
+    weekAverageProvider(DateTime(monday.year, monday.month, monday.day - 7)),
+  );
+});
+
 /// 이번 주 돌아보기의 주말 여유. 오늘부터 일요일까지의 하루([dayHomeProvider])와 할 일·규칙을 읽는다.
 final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
   final now = ref.watch(minuteClockProvider);

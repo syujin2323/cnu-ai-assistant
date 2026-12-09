@@ -27,7 +27,8 @@ void drawGuideLine(
   }
 }
 
-/// 기준 점선의 범례 한 줄: 짧은 가로 점선과 [label]('목표 수면 7시간', '하루 기준 3시간').
+/// 기준 점선의 범례 한 줄: 짧은 가로 점선과 [label]('목표 수면 7시간', '하루 기준 3시간'). 내용만큼만 넓어
+/// 놓는 쪽이 정렬을 정한다.
 class GuideLegend extends StatelessWidget {
   const GuideLegend({super.key, required this.label});
 
@@ -37,6 +38,7 @@ class GuideLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         CustomPaint(
           size: const Size(16, 12),
