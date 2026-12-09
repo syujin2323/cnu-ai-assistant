@@ -86,13 +86,25 @@ int countUnplacedMin(
           entry.task.dueAt!.isAfter(now),
     )
     .map(
-      (entry) => math.max(
-        0,
-        (remainingWorkMin(entry, config) ?? 0) -
-            (confirmedMinByTask[entry.task.id] ?? 0),
+      (entry) => unplacedMinOf(
+        entry,
+        confirmedMinByTask: confirmedMinByTask,
+        config: config,
       ),
     )
     .fold(0, (sum, minutes) => sum + minutes);
+
+/// 할 일 하나의 아직 놓지 않은 작업 시간(분): 남은 작업 시간에서 [now] 뒤에 남은 확정 블록
+/// ([sumConfirmedMinByTask])을 뺀다. 예상 시간을 모르는 일은 0이다.
+int unplacedMinOf(
+  TaskEntry entry, {
+  required Map<int, int> confirmedMinByTask,
+  required PlannerConfig config,
+}) => math.max(
+  0,
+  (remainingWorkMin(entry, config) ?? 0) -
+      (confirmedMinByTask[entry.task.id] ?? 0),
+);
 
 /// 빈 구간의 분 합계. [after]가 있으면 그 뒤만 센다(오늘), 없으면 모두 센다(다음 날들).
 int sumFreeMinFrom(List<TimeSpan> free, {DateTime? after}) =>
