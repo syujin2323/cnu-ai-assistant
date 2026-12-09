@@ -6,6 +6,9 @@
 // 토스트). 바뀌면 재계산이 이동 시간과 제안을 다시 놓는다(`PlanController`가 표 변경을 봄). [말로 바꾸기]는
 // 06 AI 비서에 '{M}월 {D}일 {제목} '을 채워 열고, [시간표·고정 일정에서 바꾸기]는 13의 고정 일정 탭을 연다.
 // 토스트 문구는 최종 프로토타입의 문구다(임시).
+//
+// 동작은 `ref`에서 쓸 것을 저장보다 먼저 읽어 둔다. 저장을 기다리는 사이 시트를 연 화면이 닫히면 그 `ref`는
+// 더 쓸 수 없기 때문이다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
@@ -90,18 +93,18 @@ Future<void> _changeClassDay(
   required ClassDayChange? change,
   required String? place,
 }) async {
-  final result = await ref
-      .read(classExceptionRepositoryProvider)
-      .setDayChange(
-        item.slot.id,
-        item.date,
-        kind: change?.kind,
-        place: change == ClassDayChange.placeChange ? place : null,
-        source: EntrySource.manual,
-        now: ref.read(clockProvider).now(),
-      );
-  final lesson = '${content.dayWord} ${content.title} 수업';
+  final repository = ref.read(classExceptionRepositoryProvider);
   final toast = ref.read(toastControllerProvider.notifier);
+  final now = ref.read(clockProvider).now();
+  final result = await repository.setDayChange(
+    item.slot.id,
+    item.date,
+    kind: change?.kind,
+    place: change == ClassDayChange.placeChange ? place : null,
+    source: EntrySource.manual,
+    now: now,
+  );
+  final lesson = '${content.dayWord} ${content.title} 수업';
   switch (result) {
     case Ok(value: true):
       toast.show(switch (change) {
@@ -121,7 +124,6 @@ Future<void> _changeClassDay(
 /// 일정 [event]의 여가 표시를 [leisure]로 바꾸고 알린다. 제목 낱말로 짐작한 값과 같아도 사용자가 고른 값으로
 /// 적는다(그 뒤로는 제목을 바꿔도 그대로).
 Future<void> _setLeisure(WidgetRef ref, Event event, bool leisure) async {
-  // 저장하는 동안 시트를 연 화면이 닫힐 수 있어 ref에서 읽을 것은 저장 전에 모두 읽는다.
   final repository = ref.read(eventRepositoryProvider);
   final toast = ref.read(toastControllerProvider.notifier);
   final result = await repository.setLeisure(
@@ -147,10 +149,12 @@ Future<void> _setLeisure(WidgetRef ref, Event event, bool leisure) async {
 
 /// 일정 [event]를 지우고 알린다.
 Future<void> _deleteEvent(WidgetRef ref, Event event) async {
-  final result = await ref
-      .read(eventRepositoryProvider)
-      .delete(event.id, now: ref.read(clockProvider).now());
+  final repository = ref.read(eventRepositoryProvider);
   final toast = ref.read(toastControllerProvider.notifier);
+  final result = await repository.delete(
+    event.id,
+    now: ref.read(clockProvider).now(),
+  );
   switch (result) {
     case Ok(value: true):
       toast.show('${withJosa(event.title, Josa.eulReul)} 지웠어요', undoable: true);

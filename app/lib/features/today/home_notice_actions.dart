@@ -8,6 +8,9 @@
 // - 칩: '아직이에요'는 남은 시간을 더하고(`addExtraMin`), 제출 확인은 걸린 시간을 적고(`setActualMin`), 세 번 못 함의
 //   [부분 목표]는 고른 만큼만 놓는다(`setPartialGoal`). 모두 10초 되돌리기다(카드는 닫힌 채로 둔다).
 // 토스트 문구는 디자인 전 임시 문구다.
+//
+// 저장을 기다린 뒤에 쓸 것은 `ref`에서 먼저 읽어 둔다. 기다리는 사이 카드가 있던 화면이 닫히면 그 `ref`는 더 쓸 수
+// 없기 때문이다.
 
 import 'dart:async';
 
@@ -72,18 +75,21 @@ Future<void> runNoticeAction(
   NoticeAction action,
 ) async {
   final notice = card.notice;
+  final resolve = _resolver(ref, notice);
   switch (action) {
     case NoticeAction.dismiss || NoticeAction.skip:
-      await _resolve(ref, notice);
+      await resolve();
     case NoticeAction.move:
-      if (await _move(context, ref, notice)) await _resolve(ref, notice);
+      if (await _move(context, ref, notice)) await resolve();
     case NoticeAction.done:
-      await _done(context, ref, notice);
+      await _done(context, ref, notice, resolve);
     case NoticeAction.shrink:
       final before = _entry(ref, notice.taskId)?.task.estimateMin;
       await openTaskSheet(context, ref, notice.taskId);
+      // 시트를 닫은 뒤의 예상 시간을 읽어야 하므로 화면이 남아 있을 때만 본다.
+      if (!context.mounted) return;
       final after = _entry(ref, notice.taskId)?.task.estimateMin;
-      if (after != before) await _resolve(ref, notice);
+      if (after != before) await resolve();
     case NoticeAction.notYet || NoticeAction.partial:
       break;
   }
@@ -100,6 +106,8 @@ Future<void> answerNoticeMinutes(
   final tasks = ref.read(taskRepositoryProvider);
   final toast = ref.read(toastControllerProvider.notifier);
   final now = ref.read(clockProvider).now();
+  final resolve = _resolver(ref, notice);
+  final title = _entry(ref, notice.taskId)?.task.title ?? '';
   final result = switch (kind) {
     NoticeMinutes.extra => await tasks.addExtraMin(
       notice.taskId,
@@ -119,12 +127,11 @@ Future<void> answerNoticeMinutes(
   };
   switch (result) {
     case Ok(value: true):
-      await _resolve(ref, notice);
-      final title = _entry(ref, notice.taskId)?.task.title ?? '';
+      await resolve();
       toast.show(noticeMinutesToast(title, kind, minutes), undoable: true);
     case Ok():
       // 할 일이 없어졌거나 이미 정했다. 카드만 닫는다.
-      await _resolve(ref, notice);
+      await resolve();
     case Err(:final error):
       appLog('notice_minutes_failed', area: 'today', data: errorLogData(error));
       toast.show(AppStrings.saveFailed);
@@ -137,14 +144,18 @@ TaskEntry? _entry(WidgetRef ref, int taskId) => ref
     ?.where((entry) => entry.task.id == taskId)
     .firstOrNull;
 
-Future<void> _resolve(WidgetRef ref, HomeNotice notice) async {
-  final result = await ref
-      .read(homeNoticeRepositoryProvider)
-      .resolve(notice.id, now: ref.read(clockProvider).now());
-  if (result case Err(:final error)) {
-    appLog('notice_resolve_failed', area: 'today', data: errorLogData(error));
-    ref.read(toastControllerProvider.notifier).show(AppStrings.saveFailed);
-  }
+/// 카드 [notice]를 닫는 함수. 쓸 것을 지금 읽어 두므로 앞의 저장을 기다린 뒤에 불러도 된다.
+Future<void> Function() _resolver(WidgetRef ref, HomeNotice notice) {
+  final notices = ref.read(homeNoticeRepositoryProvider);
+  final toast = ref.read(toastControllerProvider.notifier);
+  final clock = ref.read(clockProvider);
+  return () async {
+    final result = await notices.resolve(notice.id, now: clock.now());
+    if (result case Err(:final error)) {
+      appLog('notice_resolve_failed', area: 'today', data: errorLogData(error));
+      toast.show(AppStrings.saveFailed);
+    }
+  };
 }
 
 /// [네, 끝났어요]: 끝내고 '얼마나 걸렸어요?'를 거친 뒤 카드를 닫는다. 이미 끝낸 일이면 카드만 닫는다.
@@ -152,25 +163,27 @@ Future<void> _done(
   BuildContext context,
   WidgetRef ref,
   HomeNotice notice,
+  Future<void> Function() resolve,
 ) async {
   final entry = _entry(ref, notice.taskId);
-  if (entry == null) return _resolve(ref, notice);
+  if (entry == null) return resolve();
   final completedAt = ref.read(clockProvider).now();
   final blockEnd = runningBlockEnd(ref, notice.taskId);
+  final toast = ref.read(toastControllerProvider.notifier);
   switch (await ref
       .read(taskRepositoryProvider)
       .complete(notice.taskId, now: completedAt)) {
     case Ok(value: true):
-      await _resolve(ref, notice);
+      await resolve();
       unawaited(offerRecommendation(ref, notice.taskId, blockEnd));
       if (context.mounted) {
         await afterTaskCompleted(context, ref, entry, completedAt: completedAt);
       }
     case Ok():
-      await _resolve(ref, notice);
+      await resolve();
     case Err(:final error):
       appLog('task_complete_failed', area: 'today', data: errorLogData(error));
-      ref.read(toastControllerProvider.notifier).show(AppStrings.saveFailed);
+      toast.show(AppStrings.saveFailed);
   }
 }
 

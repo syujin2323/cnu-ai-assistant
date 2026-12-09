@@ -46,6 +46,11 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
   List<WeekSlideKind> _renderedSlides = const [];
   WeekSlideKind? _renderedSlide;
 
+  /// 첫 영역에 그릴 이용자 평균. 지킨 마감을 처음 그리는 때 정하고(그때 받아 둔 평균이 없으면 null) 이 화면이
+  /// 열린 동안에는 바꾸지 않는다. 늦게 받은 평균이 점선과 둘째 줄을 끼워 넣어 그래프가 밀리지 않게 하려는 것이고,
+  /// 받은 평균은 남으므로([weekAverageProvider]) 다음에 열 때 보인다.
+  ({int? value})? _average;
+
   @override
   void initState() {
     super.initState();
@@ -105,6 +110,15 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final tallies = ref.watch(weekTalliesProvider).value;
+    final latestAverage = ref.watch(lastWeekAverageProvider).value;
+    if (tallies != null) _average ??= (value: latestAverage);
+    final average = _average?.value;
+    final averageLine = tallies == null
+        ? null
+        : averageChangeText(
+            mine: computeKeptPercent(tallies[tallies.length - 2]),
+            average: average,
+          );
     final streak = ref.watch(weekStreakProvider).value;
     final slides = ref.watch(weekSlidesProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
@@ -132,8 +146,17 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                 const SizedBox(height: AppSpace.s16),
                 if (tallies != null) ...[
                   Text(weekChangeTextOf(tallies), style: AppText.heading),
+                  if (averageLine != null)
+                    Text(
+                      averageLine,
+                      style: AppText.heading.copyWith(
+                        color: AppColors.dark.accent,
+                      ),
+                    ),
                   const SizedBox(height: AppSpace.s16),
-                  _ChartCard(child: WeekRateChart(tallies: tallies)),
+                  _ChartCard(
+                    child: WeekRateChart(tallies: tallies, average: average),
+                  ),
                 ],
                 if (streak != null) ...[
                   const SizedBox(height: AppSpace.s16),
