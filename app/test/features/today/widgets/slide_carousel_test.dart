@@ -4,29 +4,33 @@ import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// 슬라이드 [count]장을 글자 배율 2.0으로 띄운다. 넘기면 화면이 순번을 바꿔 다시 그린다.
-Future<void> _pump(WidgetTester tester, int count) async {
-  var index = 0;
+/// 슬라이드 [count]장을 글자 배율 2.0으로 띄운다. 넘기면 화면이 순번을 바꿔 다시 그린다. 돌려준 값을 바꾸면
+/// 넘기지 않고 화면이 순번을 바꾼 것이다(할 일을 체크해 장이 바뀐 때처럼).
+Future<ValueNotifier<int>> _pump(WidgetTester tester, int count) async {
+  final index = ValueNotifier(0);
+  addTearDown(index.dispose);
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
         child: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => SlideCarousel(
+          body: ValueListenableBuilder(
+            valueListenable: index,
+            builder: (context, value, _) => SlideCarousel(
               count: count,
-              index: index,
+              index: value,
               itemBuilder: (context, i) => SizedBox(
                 height: 120,
                 child: Center(child: Text('슬라이드 ${i + 1}')),
               ),
-              onSelect: (i) => setState(() => index = i),
+              onSelect: (i) => index.value = i,
             ),
           ),
         ),
       ),
     ),
   );
+  return index;
 }
 
 void main() {
@@ -74,5 +78,21 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(48), reason: label);
       expect(size.height, greaterThanOrEqualTo(48), reason: label);
     }
+  });
+
+  testWidgets('넘기면 미끄러지며 바뀌고, 화면이 순번을 바꾸면 바로 바뀐다', (tester) async {
+    final index = await _pump(tester, 3);
+
+    tester.semantics.tap(find.semantics.byLabel('다음 슬라이드'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('슬라이드 1'), findsOneWidget);
+    expect(find.text('슬라이드 2'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('슬라이드 1'), findsNothing);
+
+    index.value = 0;
+    await tester.pump();
+    expect(find.text('슬라이드 1'), findsOneWidget);
+    expect(find.text('슬라이드 2'), findsNothing);
   });
 }
