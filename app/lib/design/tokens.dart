@@ -194,7 +194,8 @@ class AppColors extends ThemeExtension<AppColors> {
   /// 아주 옅은 점, 취소선.
   final Color faint;
 
-  /// 그래프의 기준선(이용자 평균, 목표 수면, 하루 부담 기준). 점선으로 긋는다.
+  /// 그래프의 기준선(이용자 평균, 목표 수면, 하루 부담 기준). 점선으로 긋는 선 전용이고, 흰 바탕에서 글자
+  /// 대비가 모자라 범례 글자에는 쓰지 않는다.
   final Color guide;
 
   /// 경고 테두리.
