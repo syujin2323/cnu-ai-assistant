@@ -281,7 +281,9 @@ Future<void> _insertFixedBlock(AppDatabase db, _Days days) => db
       ),
     );
 
-/// 개인 일정 둘(내일 저녁 동아리 회의, 나흘 뒤 치과).
+/// 개인 일정 셋(내일 저녁 동아리 회의, 모레 종일 여행, 나흘 뒤 치과). 회의와 여행은 제목 낱말로 여가
+/// 일정이다(`domain/event_leisure.dart`). 여행은 '연결 리스트 구현'의 마감 날이라, 미루면 남은 일이 여행
+/// 날에 놓인다(이번 주 돌아보기의 약속 장).
 Future<void> _insertEvents(AppDatabase db, _Days days) async {
   await db
       .into(db.events)
@@ -292,6 +294,17 @@ Future<void> _insertEvents(AppDatabase db, _Days days) async {
           endAt: days.at(1, 1230),
           allDay: false,
           place: const Value('학생회관 3층'),
+          source: EventSource.manual,
+        ),
+      );
+  await db
+      .into(db.events)
+      .insert(
+        EventsCompanion.insert(
+          title: '당일치기 여행',
+          startAt: days.at(2, 0),
+          endAt: days.at(3, 0),
+          allDay: true,
           source: EventSource.manual,
         ),
       );

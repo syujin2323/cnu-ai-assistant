@@ -5,7 +5,8 @@
 // 동작(저장, 되돌리기 토스트, 화면 이동)은 부르는 쪽이 한다(`features/today/event_info_actions.dart`).
 // - 수업: '{날짜 말} 수업만 바꾸기' 칩 [휴강][시험][장소 변경]. 지금 바뀐 칩을 다시 누르면 원래대로다. 장소 변경은 바뀐
 //   장소를 받는 칸과 [저장]을 연다. 그날만 바뀐다고 알린다. 바꿀 수 없는 수업은 안내만 둔다.
-// - 일정: [말로 바꾸기](06 AI 비서. 지난 일정은 06이 찾지 못하므로 숨김), [지우기].
+// - 일정: '여가 일정' 스위치(이번 주 돌아보기의 약속 장에 쓰는 표시), [말로 바꾸기](06 AI 비서. 지난 일정은 06이
+//   찾지 못하므로 숨김), [지우기].
 // - 고정 일정: 매주 반복한다는 안내와 [시간표·고정 일정에서 바꾸기].
 
 import 'package:cnu_ai_assistant/design/course_colors.dart';
@@ -34,6 +35,13 @@ final class ChangeClassDay extends EventInfoAction {
 /// 일정을 06 AI 비서에서 말로 바꾼다.
 final class EditEventBySpeech extends EventInfoAction {
   const EditEventBySpeech();
+}
+
+/// 일정의 여가 표시를 [leisure]로 바꾼다.
+final class SetEventLeisure extends EventInfoAction {
+  const SetEventLeisure(this.leisure);
+
+  final bool leisure;
 }
 
 /// 일정을 지운다.
@@ -108,6 +116,7 @@ class _EventInfoSheetState extends State<EventInfoSheet> {
     };
     final lockText = content.lockText;
     final changeLabel = content.changeLabel;
+    final leisure = content.leisure;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -197,6 +206,16 @@ class _EventInfoSheetState extends State<EventInfoSheet> {
             const FormHint('그날만 바뀌고 시간표는 그대로예요. 빈 시간이 바뀌면 할 일을 다시 놓아요'),
           ],
           if (lockText != null) FormNote(lockText),
+          if (leisure != null) ...[
+            const SizedBox(height: AppSpace.s16),
+            // 문구는 임시다.
+            FormSwitchRow(
+              label: '여가 일정',
+              sub: '이번 주 돌아보기가 이 일정과 겹치는 할 일을 알려 드려요',
+              value: leisure,
+              onChanged: (value) => _done(SetEventLeisure(value)),
+            ),
+          ],
           if (content.kind == EventInfoKind.event) ...[
             const SizedBox(height: AppSpace.s20),
             Row(

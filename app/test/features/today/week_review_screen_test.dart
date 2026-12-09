@@ -26,13 +26,26 @@ final _fakeSlidesProvider =
       _FakeSlides.new,
     );
 
+/// 지난주 이용자 평균을 테스트가 바꾸는 가짜 계산. 처음에는 받는 중이다.
+class _FakeAverage extends Notifier<AsyncValue<int?>> {
+  @override
+  AsyncValue<int?> build() => const AsyncLoading();
+
+  void set(int? average) => state = AsyncData(average);
+}
+
+final _fakeAverageProvider = NotifierProvider<_FakeAverage, AsyncValue<int?>>(
+  _FakeAverage.new,
+);
+
 /// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면·마감 전날 장의 숫자는
-/// [sleep]·[eve]다.
+/// [sleep]·[eve]다. [tallies]를 주면 지킨 마감 영역도 보인다.
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   ProviderContainer? container,
   SleepNumbers? sleep,
   EveNumbers? eve,
+  List<WeekTally>? tallies,
 }) async {
   final scope =
       container ??
@@ -51,7 +64,12 @@ Future<ProviderContainer> _pump(
               ),
             ),
           ),
-          weekTalliesProvider.overrideWithValue(const AsyncLoading()),
+          weekTalliesProvider.overrideWithValue(
+            tallies == null ? const AsyncLoading() : AsyncData(tallies),
+          ),
+          lastWeekAverageProvider.overrideWith(
+            (ref) => ref.watch(_fakeAverageProvider),
+          ),
           weekStreakProvider.overrideWithValue(const AsyncLoading()),
           weekChecklistProvider.overrideWithValue(const AsyncLoading()),
           sleepNumbersProvider.overrideWithValue(AsyncData(sleep)),
@@ -72,6 +90,28 @@ int _shownIndex(WidgetTester tester) =>
     tester.widget<SlideCarousel>(find.byType(SlideCarousel)).index;
 
 void main() {
+  testWidgets('이용자 평균은 처음 그릴 때 받아 둔 것만 보이고, 늦게 받으면 다음에 열 때 보인다', (
+    tester,
+  ) async {
+    const tallies = <WeekTally>[
+      (kept: 0, total: 0),
+      (kept: 0, total: 0),
+      (kept: 0, total: 0),
+      (kept: 3, total: 5),
+      (kept: 1, total: 2),
+    ];
+    final container = await _pump(tester, tallies: tallies);
+    container.read(_fakeAverageProvider.notifier).set(57);
+    await tester.pump();
+    expect(find.text('이용자 평균 57%'), findsNothing, reason: '그래프가 밀리지 않음');
+    expect(find.text('이용자 평균보다 3%p 앞서요'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, container: container);
+    expect(find.text('이용자 평균 57%'), findsOneWidget);
+    expect(find.text('이용자 평균보다 3%p 앞서요'), findsOneWidget);
+  });
+
   testWidgets('주말 여유를 계산하지 못하면 슬라이드 영역을 두지 않는다', (tester) async {
     final container = await _pump(tester);
     expect(find.byType(SlideCarousel), findsOneWidget);

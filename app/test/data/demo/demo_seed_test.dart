@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/event_leisure.dart';
 import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/planner/plan_range.dart';
@@ -72,7 +73,7 @@ void main() {
         'class_slots': 10,
         'class_exceptions': 2,
         'fixed_blocks': 1,
-        'events': 2,
+        'events': 3,
         'tasks': 20,
         'plan_blocks': 6,
         'rules': 3,
@@ -140,6 +141,22 @@ void main() {
     ], unorderedEquals(['2026-11-18', '2026-11-20']));
     final slots = _ok(await ClassSlotRepository(db).read());
     expect(slots.where((e) => e.slot.weekday == DateTime.friday), hasLength(2));
+  });
+
+  test('여가 일정은 동아리 회의와 여행이고, 여행은 연결 리스트 구현의 마감 날 종일이다', () async {
+    final db = await open(friday);
+    final events = await db.select(db.events).get();
+    expect(events.where(isLeisure).map((e) => e.title), [
+      '동아리 정기 회의',
+      '당일치기 여행',
+    ]);
+    final trip = events.singleWhere((e) => e.allDay);
+    final due = await (db.select(
+      db.tasks,
+    )..where((t) => t.title.equals('연결 리스트 구현'))).getSingle();
+    expect(trip.startAt, DateTime(2026, 11, 15));
+    expect(trip.endAt, DateTime(2026, 11, 16));
+    expect(isoDate(due.dueAt!), isoDate(trip.startAt));
   });
 
   test('할 일은 끝낸 일·마감 지남·공개 전·마감 변경·마감 없음을 모두 담는다', () async {
