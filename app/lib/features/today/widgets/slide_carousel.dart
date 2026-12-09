@@ -211,7 +211,9 @@ class _SlideCarouselState extends State<SlideCarousel>
           children: [
             // 손가락이 닿은 곳부터 재야 하므로 시작을 down으로 둔다(기본값은 움직임을 알아챈 곳부터 잼).
             // 가로 밀기는 세로보다 가로로 먼저 움직일 때만 받으므로 세로 스크롤은 목록이 그대로 받는다.
+            // 장의 빈 곳(좌우 여백, 글 옆)에서 밀어도 넘기도록 자리 전체에서 받는다.
             GestureDetector(
+              behavior: HitTestBehavior.opaque,
               dragStartBehavior: DragStartBehavior.down,
               onHorizontalDragStart: (details) =>
                   _dragFrom = _dragTo = details.globalPosition,

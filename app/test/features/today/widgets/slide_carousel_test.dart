@@ -137,10 +137,14 @@ void main() {
   });
 
   group('밀어서 넘기기', () {
-    /// 보이는 장 가운데에 손가락을 대고 [moves]만큼 차례로 민다.
-    Future<void> swipe(WidgetTester tester, List<Offset> moves) async {
+    /// 보이는 장의 글 가운데(또는 [from])에 손가락을 대고 [moves]만큼 차례로 민다.
+    Future<void> swipe(
+      WidgetTester tester,
+      List<Offset> moves, {
+      Offset? from,
+    }) async {
       final gesture = await tester.startGesture(
-        tester.getCenter(find.textContaining('슬라이드 ')),
+        from ?? tester.getCenter(find.textContaining('슬라이드 ')),
       );
       for (final move in moves) {
         await gesture.moveBy(move);
@@ -162,6 +166,20 @@ void main() {
       expect(find.text('슬라이드 2'), findsOneWidget);
 
       await swipe(tester, const [Offset(40, 0), Offset(40, 0)]);
+      expect(find.text('슬라이드 1'), findsOneWidget);
+    });
+
+    testWidgets('장의 빈 곳(왼쪽 여백)에서 밀어도 넘긴다', (tester) async {
+      await _pump(tester, 3);
+      final gutter =
+          tester.getTopLeft(find.byType(SlideCarousel)) + const Offset(12, 8);
+      await swipe(tester, const [Offset(-40, 0), Offset(-40, 0)], from: gutter);
+      expect(find.text('슬라이드 2'), findsOneWidget);
+    });
+
+    testWidgets('가로로 시작해도 세로로 더 많이 밀었으면 넘기지 않는다', (tester) async {
+      await _pump(tester, 3);
+      await swipe(tester, const [Offset(-30, 0), Offset(-40, -100)]);
       expect(find.text('슬라이드 1'), findsOneWidget);
     });
 
