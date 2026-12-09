@@ -71,7 +71,11 @@ void main() {
     await tester.tap(find.text('건너뛰기'));
     await tester.pumpAndSettle();
     expect(find.text('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
-    await scrollTo(tester, find.byType(WeekStreakCircles));
+    await tester.dragUntilVisible(
+      find.byType(WeekStreakCircles),
+      find.byType(ListView).last,
+      const Offset(0, 300),
+    );
     expect(find.text('1일 연속 오늘 할 일을 다 끝냈어요'), findsOneWidget);
     expect(find.semantics.byLabel('$past오늘 끝냄'), findsOneWidget);
     await scrollTo(tester, find.text('이번 주 할 일을 모두 끝냈어요'));
