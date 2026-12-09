@@ -7,7 +7,7 @@ import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
-import 'package:cnu_ai_assistant/features/today/widgets/weekend_compare_bars.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/weekend_slide.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -150,7 +150,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
   }
 }
 
-/// 주말 여유 장: 두 줄과 미룰 때·끝낼 때의 주말 여유 막대.
+/// 주말 여유 장: 두 줄과 그 아래 그래프 카드([WeekendSlide]).
 class _WeekendSlide extends StatelessWidget {
   const _WeekendSlide({required this.copy});
 
@@ -166,7 +166,7 @@ class _WeekendSlide extends StatelessWidget {
         style: AppText.heading.copyWith(color: AppColors.dark.accent),
       ),
       const SizedBox(height: AppSpace.s16),
-      _ChartCard(child: WeekendCompareBars(copy: copy)),
+      _ChartCard(child: WeekendSlide(copy: copy)),
     ],
   );
 }
