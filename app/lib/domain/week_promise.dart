@@ -20,8 +20,7 @@ typedef PromiseDay = ({DateTime date, DayAvailability availability});
 
 /// 약속 장의 숫자.
 ///
-/// - `event`: 할 일이 겹치는 여가 일정. 겹친 것 가운데 시작이 가장 이른 것이다.
-/// - `task`: 그 일정과 겹치는 할 일. 여럿이면 마감이 가장 이른 것이다.
+/// - `event`, `task`: 겹치는 여가 일정과 할 일. 고르는 규칙은 [summarizePromise]의 5.
 /// - `eventDay`: 겹치는 날(논리적 날짜). 여러 날이면 첫날이다.
 /// - `recommendDay`: 이날 끝내면 그 일정과 겹치지 않는 날(논리적 날짜).
 /// - `overlaps`: 할 일이 일정과 겹치는 구간(시작 순서). 시각이 있는 일정이면 일정 안의 부분이고, 종일 일정이면
@@ -49,8 +48,7 @@ typedef PromiseNumbers = ({
 /// 3. 놓인 조각이 시각 일정과 겹치거나 종일 일정의 날(조각이 시작하는 논리적 날짜)에 놓이면 그 일정과 겹친다.
 /// 4. 끝낼 날은 오늘부터 겹치는 날까지 가운데 종일 여가 일정이 없고, 그날 빈 시간(지금 뒤, 마감과 시각 일정의
 ///    시작 전)에 그 할 일의 놓지 않은 시간이 다 들어가는 가장 이른 날이다.
-/// 5. 일정은 시작 순서로, 한 일정 안에서는 할 일을 마감 순서로 보아 겹치는 (일정, 할 일) 가운데 끝낼 날이 있는
-///    것 가운데 가장 이른 것을 고른다.
+/// 5. 겹치는 (일정, 할 일)을 일정 시작·할 일 마감 순서로 보아 끝낼 날이 있는 것 가운데 가장 이른 것을 고른다.
 ///
 /// [confirmedMinByTask]는 [sumConfirmedMinByTask]의 값이다.
 PromiseNumbers? summarizePromise(
@@ -173,8 +171,12 @@ PromiseNumbers? _promiseOf(
     recommendDay: recommend.date,
     overlaps: overlaps,
     overlapMin: overlaps.fold(0, (sum, span) => sum + span.minutes),
+    // 종일 일정은 그날들의 하루 창 길이를 기준으로 한다.
     baseMin: event.allDay
-        ? _windowMinOn(days, _datesOf(event))
+        ? days
+              .where((day) => _datesOf(event).contains(day.date))
+              .expand((day) => day.availability.windows)
+              .fold(0, (sum, span) => sum + span.minutes)
         : event.endAt.difference(event.startAt).inMinutes,
   );
 }
@@ -281,12 +283,6 @@ Set<DateTime> _datesOf(Event event) {
       DateTime(first.year, first.month, first.day + offset),
   };
 }
-
-/// [days] 가운데 [dates]에 드는 날의 하루 창 길이(분) 합계.
-int _windowMinOn(List<PromiseDay> days, Set<DateTime> dates) => days
-    .where((day) => dates.contains(day.date))
-    .expand((day) => day.availability.windows)
-    .fold(0, (sum, span) => sum + span.minutes);
 
 /// [free]에서 [now] 뒤이고 [cutoff] 전인 시간의 분 합계.
 int _freeMinBefore(
