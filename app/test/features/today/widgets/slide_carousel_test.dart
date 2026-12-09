@@ -6,22 +6,28 @@ import 'package:material_ui/material_ui.dart';
 
 /// 슬라이드 [count]장을 글자 배율 2.0으로 띄운다. 넘기면 화면이 순번을 바꿔 다시 그린다. 돌려준 값을 바꾸면
 /// 넘기지 않고 화면이 순번을 바꾼 것이다(할 일을 체크해 장이 바뀐 때처럼).
-Future<ValueNotifier<int>> _pump(WidgetTester tester, int count) async {
+Future<ValueNotifier<int>> _pump(
+  WidgetTester tester,
+  int count, {
+  ValueNotifier<int>? counts,
+}) async {
   final index = ValueNotifier(0);
   addTearDown(index.dispose);
+  final slideCount = counts ?? ValueNotifier(count);
+  if (counts == null) addTearDown(slideCount.dispose);
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
         child: Scaffold(
-          body: ValueListenableBuilder(
-            valueListenable: index,
-            builder: (context, value, _) => SlideCarousel(
-              count: count,
-              index: value,
+          body: ListenableBuilder(
+            listenable: Listenable.merge([index, slideCount]),
+            builder: (context, _) => SlideCarousel(
+              count: slideCount.value,
+              index: index.value,
               itemBuilder: (context, i) => SizedBox(
                 height: 120,
-                child: Center(child: Text('슬라이드 ${i + 1}')),
+                child: Center(child: _Counter(label: '슬라이드 ${i + 1}')),
               ),
               onSelect: (i) => index.value = i,
             ),
@@ -95,4 +101,53 @@ void main() {
     expect(find.text('슬라이드 1'), findsOneWidget);
     expect(find.text('슬라이드 2'), findsNothing);
   });
+
+  testWidgets('나가는 장은 들어와 있던 때의 상태를 그대로 가지고 나간다', (tester) async {
+    await _pump(tester, 2);
+    await tester.tap(find.text('슬라이드 1'));
+    await tester.pump();
+    expect(find.text('슬라이드 1 · 1'), findsOneWidget);
+
+    tester.semantics.tap(find.semantics.byLabel('다음 슬라이드'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('슬라이드 1 · 1'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('넘기는 도중에 장 수가 줄면 움직임을 멈추고 바로 바꾼다', (tester) async {
+    final counts = ValueNotifier(3);
+    addTearDown(counts.dispose);
+    final index = await _pump(tester, 3, counts: counts);
+    index.value = 2;
+    await tester.pump();
+
+    tester.semantics.tap(find.semantics.byLabel('다음 슬라이드'));
+    await tester.pump(const Duration(milliseconds: 100));
+    counts.value = 2;
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('슬라이드 3'), findsNothing);
+    expect(find.text('슬라이드 1'), findsOneWidget);
+  });
+}
+
+/// 누른 수를 세는 슬라이드 내용. 장의 상태가 남는지 본다.
+class _Counter extends StatefulWidget {
+  const _Counter({required this.label});
+
+  final String label;
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  int _taps = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: () => setState(() => _taps++),
+    child: Text(_taps == 0 ? widget.label : '${widget.label} · $_taps'),
+  );
 }

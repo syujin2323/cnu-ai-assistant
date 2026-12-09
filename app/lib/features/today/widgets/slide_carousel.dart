@@ -12,8 +12,8 @@ import 'package:material_ui/material_ui.dart';
 /// 옮겨지지 않게). 삼각형은 그 빈자리 가운데에 그리고, 48pt 누르는 자리의 안쪽 절반은 내용 가장자리에 겹친다.
 /// 그래서 슬라이드의 좌우 가장자리 세로 가운데에는 누르는 것을 두지 않는다.
 ///
-/// 사용자가 넘겼을 때만 가로로 미끄러지며 바뀌고(`slide`), 높이가 다르면 함께 맞춘다. 할 일을 체크해 숫자가
-/// 바뀌는 등 부르는 쪽이 [index]를 바꾸면 움직이지 않고 바로 바꾼다(읽는 도중에 화면이 움직이지 않게).
+/// 사용자가 넘겼을 때만 가로로 미끄러지며 바뀐다(`slide`). 할 일을 체크해 숫자가 바뀌는 등 부르는 쪽이 [index]나
+/// [count]를 바꾸면 미끄러지지 않고 바로 바꾼다(읽는 도중에 화면이 움직이지 않게). 높이는 늘 부드럽게 맞춘다.
 class SlideCarousel extends StatefulWidget {
   const SlideCarousel({
     super.key,
@@ -57,8 +57,13 @@ class _SlideCarouselState extends State<SlideCarousel>
   /// 넘긴 방향. 1이면 새 장이 오른쪽에서, -1이면 왼쪽에서 들어온다.
   int _direction = 1;
 
-  /// 미끄러져 나가는 장(그리던 때의 만들기 함수와 순번). 움직이는 동안만 있다.
-  (IndexedWidgetBuilder, int)? _outgoing;
+  /// 미끄러져 나가는 장. 넘긴 순간의 모습과 순번을 한 번 만들어 두고 움직이는 동안만 둔다. 그 뒤 목록이
+  /// 바뀌어도 나가는 장은 그대로 나간다.
+  ({Widget slide, int index})? _outgoing;
+
+  /// 순번마다 장의 키. 나가는 장이 들어와 있던 장의 상태(그래프가 늘어나는 애니메이션 등)를 그대로 가지고
+  /// 미끄러져 나가게 한다.
+  final Map<int, GlobalKey> _slideKeys = {};
 
   int get _count => widget.count;
   int get _index => widget.index;
@@ -73,18 +78,27 @@ class _SlideCarouselState extends State<SlideCarousel>
   void didUpdateWidget(SlideCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
     final duration = MotionScope.of(context).duration(AppMotion.slide);
-    if (_index != oldWidget.index &&
+    final flipped =
+        _index != oldWidget.index &&
         _index == _sent &&
-        duration > Duration.zero) {
-      _outgoing = (oldWidget.itemBuilder, oldWidget.index);
+        _count == oldWidget.count &&
+        duration > Duration.zero;
+    if (flipped) {
+      _outgoing = (
+        slide: oldWidget.itemBuilder(context, oldWidget.index),
+        index: oldWidget.index,
+      );
       _controller
         ..duration = duration
         ..forward(from: 0);
-    } else if (_index != oldWidget.index) {
+    } else if (_index != oldWidget.index || _count != oldWidget.count) {
+      // 장 수가 바뀌면 움직이던 장도 멈춘다(나가던 장의 순번이 새 목록에 없을 수 있음).
       _outgoing = null;
       _controller.value = 1;
     }
+    // 부르는 쪽이 보낸 순번을 받기 전에 다시 그리면 움직임은 없던 것이 되고 바로 바뀐다(일부러 그렇게 둠).
     _sent = null;
+    _slideKeys.removeWhere((index, _) => index >= _count);
   }
 
   void _onStatus(AnimationStatus status) {
@@ -104,45 +118,53 @@ class _SlideCarouselState extends State<SlideCarousel>
   Widget _slides(BuildContext context) {
     final outgoing = _outgoing;
     final offset = Offset(_direction.toDouble(), 0);
-    return AnimatedSize(
-      duration: outgoing == null
-          ? Duration.zero
-          : MotionScope.of(context).duration(AppMotion.slide),
-      curve: AppEase.standard,
-      alignment: Alignment.topCenter,
-      child: ClipRect(
-        child: Stack(
-          children: [
-            if (outgoing != null)
-              Positioned(
-                key: const ValueKey('outgoing'),
-                top: 0,
-                left: 0,
-                right: 0,
+    final slides = ClipRect(
+      child: Stack(
+        children: [
+          if (outgoing != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              // 나가는 장은 새 장과 함께 읽히지 않게 한다.
+              child: ExcludeSemantics(
                 child: SlideTransition(
                   position: Tween(
                     begin: Offset.zero,
                     end: -offset,
                   ).animate(_curve),
-                  child: _padded(outgoing.$1(context, outgoing.$2)),
+                  child: _content(outgoing.index, outgoing.slide),
                 ),
               ),
-            SlideTransition(
-              key: ValueKey(_index),
-              position: outgoing == null
-                  ? const AlwaysStoppedAnimation(Offset.zero)
-                  : Tween(begin: offset, end: Offset.zero).animate(_curve),
-              child: _padded(widget.itemBuilder(context, _index)),
             ),
-          ],
-        ),
+          SlideTransition(
+            position: outgoing == null
+                ? const AlwaysStoppedAnimation(Offset.zero)
+                : Tween(begin: offset, end: Offset.zero).animate(_curve),
+            child: _content(_index, widget.itemBuilder(context, _index)),
+          ),
+        ],
       ),
+    );
+    final duration = MotionScope.of(context).duration(AppMotion.slide);
+    // 높이는 늘 부드럽게 맞춘다. AnimatedSize는 시간이 0일 때 크기가 바뀌면 그리는 도중에 오류가 나므로
+    // 움직이지 않는 등급(화면 테스트)에서는 두지 않는다. 너비는 늘 자리를 꽉 채운다.
+    if (duration == Duration.zero) return slides;
+    return AnimatedSize(
+      duration: duration,
+      curve: AppEase.standard,
+      alignment: Alignment.topCenter,
+      child: SizedBox(width: double.infinity, child: slides),
     );
   }
 
-  Widget _padded(Widget slide) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: SlideCarousel.inset),
-    child: slide,
+  /// [index]번째 장. 키가 순번마다 같아서 들어온 자리에서 나가는 자리로 옮겨도 상태가 남는다.
+  Widget _content(int index, Widget slide) => KeyedSubtree(
+    key: _slideKeys.putIfAbsent(index, GlobalKey.new),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SlideCarousel.inset),
+      child: slide,
+    ),
   );
 
   @override
