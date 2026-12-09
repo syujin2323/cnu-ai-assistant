@@ -25,6 +25,9 @@ class SlideCarousel extends StatefulWidget {
 
   final int count;
   final int index;
+
+  /// [index]번째 장. 넘긴 순간에도(나가는 장의 모습) 불리므로 위젯만 만들고, `ref.watch` 같은 구독이나 부수
+  /// 효과는 두지 않는다. 부르는 쪽은 build에서 읽어 둔 값만 쓴다.
   final IndexedWidgetBuilder itemBuilder;
   final ValueChanged<int> onSelect;
 
@@ -118,43 +121,47 @@ class _SlideCarouselState extends State<SlideCarousel>
   Widget _slides(BuildContext context) {
     final outgoing = _outgoing;
     final offset = Offset(_direction.toDouble(), 0);
-    final slides = ClipRect(
-      child: Stack(
-        children: [
-          if (outgoing != null)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              // 나가는 장은 새 장과 함께 읽히지 않게 한다.
-              child: ExcludeSemantics(
-                child: SlideTransition(
-                  position: Tween(
-                    begin: Offset.zero,
-                    end: -offset,
-                  ).animate(_curve),
-                  child: _content(outgoing.index, outgoing.slide),
+    // 너비는 움직임 등급과 관계없이 늘 자리를 꽉 채운다(화면 테스트와 앱이 같은 너비로 그리게).
+    final slides = SizedBox(
+      width: double.infinity,
+      child: ClipRect(
+        child: Stack(
+          children: [
+            if (outgoing != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                // 나가는 장은 새 장과 함께 읽히지 않게 한다.
+                child: ExcludeSemantics(
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: Offset.zero,
+                      end: -offset,
+                    ).animate(_curve),
+                    child: _content(outgoing.index, outgoing.slide),
+                  ),
                 ),
               ),
+            SlideTransition(
+              position: outgoing == null
+                  ? const AlwaysStoppedAnimation(Offset.zero)
+                  : Tween(begin: offset, end: Offset.zero).animate(_curve),
+              child: _content(_index, widget.itemBuilder(context, _index)),
             ),
-          SlideTransition(
-            position: outgoing == null
-                ? const AlwaysStoppedAnimation(Offset.zero)
-                : Tween(begin: offset, end: Offset.zero).animate(_curve),
-            child: _content(_index, widget.itemBuilder(context, _index)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     final duration = MotionScope.of(context).duration(AppMotion.slide);
     // 높이는 늘 부드럽게 맞춘다. AnimatedSize는 시간이 0일 때 크기가 바뀌면 그리는 도중에 오류가 나므로
-    // 움직이지 않는 등급(화면 테스트)에서는 두지 않는다. 너비는 늘 자리를 꽉 채운다.
+    // 움직이지 않는 등급(화면 테스트)에서는 두지 않는다.
     if (duration == Duration.zero) return slides;
     return AnimatedSize(
       duration: duration,
       curve: AppEase.standard,
       alignment: Alignment.topCenter,
-      child: SizedBox(width: double.infinity, child: slides),
+      child: slides,
     );
   }
 
