@@ -15,6 +15,7 @@ class Event {
     this.prep,
     this.reminderMinutes,
     required this.source,
+    this.leisure,
   });
 
   final int id;
@@ -37,4 +38,8 @@ class Event {
   final int? reminderMinutes;
 
   final EventSource source;
+
+  /// 사용자가 고른 여가 표시. null이면 고르지 않았고, 제목 낱말로 짐작한다(docs/decisions.md 2026-12-09
+  /// '이번 주 돌아보기를 기획 명세 2판대로 넓힌다'의 약속).
+  final bool? leisure;
 }

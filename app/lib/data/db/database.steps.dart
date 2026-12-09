@@ -2595,10 +2595,480 @@ class Shape18 extends i0.VersionedTable {
       columnsByName['created_at']! as i1.GeneratedColumn<String>;
 }
 
+final class Schema5 extends i0.VersionedSchema {
+  Schema5({required super.database}) : super(version: 5);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    courses,
+    classSlots,
+    classExceptions,
+    fixedBlocks,
+    events,
+    lmsItems,
+    tasks,
+    planBlocks,
+    rules,
+    lmsItemChanges,
+    briefings,
+    syncRuns,
+    syncLease,
+    settings,
+    undoLog,
+    taskLevelDefaults,
+    weekPins,
+    homeNotices,
+    restMarks,
+    classExceptionsSlotDate,
+    planBlocksTaskId,
+  ];
+  late final Shape0 courses = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'courses',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(remote_id, semester)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 classSlots = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'class_slots',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(weekday BETWEEN 1 AND 7)',
+        'CHECK(start_min BETWEEN 0 AND 1439)',
+        'CHECK(end_min > start_min AND end_min < start_min + 1440)',
+        'CHECK(recorded = 0 OR online = 1)',
+        'CHECK(imported_weekday BETWEEN 1 AND 7)',
+        'CHECK(imported_start_min BETWEEN 0 AND 1439)',
+        'CHECK(imported_end_min > imported_start_min AND imported_end_min < imported_start_min + 1440)',
+        'CHECK((imported_weekday IS NULL)=(imported_start_min IS NULL)AND(imported_start_min IS NULL)=(imported_end_min IS NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 classExceptions = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'class_exceptions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(start_min BETWEEN 0 AND 1439)',
+        'CHECK(end_min > start_min AND end_min < start_min + 1440)',
+        'CHECK((start_min IS NULL)=(end_min IS NULL))',
+      ],
+      columns: [
+        _column_0,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_11,
+        _column_14,
+        _column_26,
+        _column_27,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 fixedBlocks = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'fixed_blocks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(json_valid(weekdays) AND json_type(weekdays) = \'array\')',
+        'CHECK(start_min BETWEEN 0 AND 1439)',
+        'CHECK(end_min > start_min AND end_min < start_min + 1440)',
+        'CHECK(buffer_min >= 0)',
+      ],
+      columns: [
+        _column_0,
+        _column_3,
+        _column_28,
+        _column_9,
+        _column_10,
+        _column_29,
+        _column_25,
+        _column_30,
+        _column_14,
+        _column_11,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 events = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(julianday(end_at) >= julianday(start_at))'],
+      columns: [
+        _column_0,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_11,
+        _column_30,
+        _column_35,
+        _column_14,
+        _column_115,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 lmsItems = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'lms_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(miss_count >= 0)'],
+      columns: [
+        _column_0,
+        _column_36,
+        _column_7,
+        _column_37,
+        _column_31,
+        _column_25,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+        _column_51,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 tasks = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'tasks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(actual_min IS NULL OR actual_min >= 0)',
+        'CHECK(partial_goal_min IS NULL OR partial_goal_min > 0)',
+      ],
+      columns: [
+        _column_0,
+        _column_31,
+        _column_25,
+        _column_38,
+        _column_39,
+        _column_52,
+        _column_53,
+        _column_54,
+        _column_55,
+        _column_56,
+        _column_57,
+        _column_58,
+        _column_59,
+        _column_60,
+        _column_61,
+        _column_62,
+        _column_6,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+        _column_67,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 planBlocks = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'plan_blocks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(julianday(end_at) >= julianday(start_at))'],
+      columns: [
+        _column_0,
+        _column_68,
+        _column_32,
+        _column_33,
+        _column_54,
+        _column_14,
+        _column_69,
+        _column_70,
+        _column_71,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 rules = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'rules',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_25,
+        _column_72,
+        _column_73,
+        _column_74,
+        _column_14,
+        _column_75,
+        _column_76,
+        _column_77,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 lmsItemChanges = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'lms_item_changes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_78,
+        _column_79,
+        _column_80,
+        _column_81,
+        _column_82,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 briefings = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'briefings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(edit_count >= 0)'],
+      columns: [
+        _column_0,
+        _column_83,
+        _column_76,
+        _column_84,
+        _column_85,
+        _column_86,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 syncRuns = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'sync_runs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_87,
+        _column_88,
+        _column_89,
+        _column_90,
+        _column_91,
+        _column_92,
+        _column_93,
+        _column_94,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 syncLease = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'sync_lease',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)', 'CHECK(id = 1)'],
+      columns: [_column_95, _column_96, _column_97, _column_98],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 settings = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_99, _column_100],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 undoLog = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'undo_log',
+      withoutRowId: true,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)', 'CHECK(id = 1)'],
+      columns: [
+        _column_95,
+        _column_101,
+        _column_102,
+        _column_103,
+        _column_104,
+        _column_76,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 taskLevelDefaults = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'task_level_defaults',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(course_id, kind)'],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_25,
+        _column_6,
+        _column_63,
+        _column_105,
+        _column_77,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 weekPins = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'week_pins',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(week_start, task_id)'],
+      columns: [_column_0, _column_106, _column_107, _column_108, _column_76],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 homeNotices = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'home_notices',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_109,
+        _column_25,
+        _column_107,
+        _column_110,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_76,
+        _column_114,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 restMarks = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'rest_marks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_32, _column_33, _column_76],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index classExceptionsSlotDate = i1.Index(
+    'class_exceptions_slot_date',
+    'CREATE INDEX IF NOT EXISTS class_exceptions_slot_date ON class_exceptions (class_slot_id, date)',
+  );
+  final i1.Index planBlocksTaskId = i1.Index(
+    'plan_blocks_task_id',
+    'CREATE INDEX IF NOT EXISTS plan_blocks_task_id ON plan_blocks (task_id)',
+  );
+}
+
+class Shape19 extends i0.VersionedTable {
+  Shape19({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get startAt =>
+      columnsByName['start_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get endAt =>
+      columnsByName['end_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get allDay =>
+      columnsByName['all_day']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get place =>
+      columnsByName['place']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get prep =>
+      columnsByName['prep']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get reminderMinutes =>
+      columnsByName['reminder_minutes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get source =>
+      columnsByName['source']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get leisure =>
+      columnsByName['leisure']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_115(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'leisure',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (leisure IN (0, 1))',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
+  required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -2617,6 +3087,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from3To4(migrator, schema);
         return 4;
+      case 4:
+        final schema = Schema5(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from4To5(migrator, schema);
+        return 5;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -2627,10 +3102,12 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
+  required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
     from2To3: from2To3,
     from3To4: from3To4,
+    from4To5: from4To5,
   ),
 );

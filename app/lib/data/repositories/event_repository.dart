@@ -64,8 +64,8 @@ class EventRepository {
     );
   }
 
-  /// 일정 [id]의 고칠 수 있는 값을 모두 바꾼다(되돌리면 이전 값). 일정이 없으면 false다. 제목이
-  /// 비었거나 끝이 시작보다 이르면 [ArgumentError]다.
+  /// 일정 [id]의 고칠 수 있는 값을 모두 바꾼다(되돌리면 이전 값). 여가 표시([Event.leisure])는 바꾸지
+  /// 않는다. 일정이 없으면 false다. 제목이 비었거나 끝이 시작보다 이르면 [ArgumentError]다.
   Future<Result<bool>> update(
     int id, {
     required String title,
