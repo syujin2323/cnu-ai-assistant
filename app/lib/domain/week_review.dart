@@ -254,30 +254,89 @@ NextItem? pickNextItem(
 
 typedef TodayProgress = ({int done, int total});
 
-/// 오늘 확정·완료·놓친 블록이 있는 할 일과 오늘 끝낸 할 일의 진행. 끝내면 남은 블록이 지워지므로 할 일로 센다.
-/// [blocks]는 오늘의 블록만 넘긴다([todayStart]·[todayEnd]는 끝낸 시각만 가른다).
+/// 끝낸 날과 오늘 진행에서 세는 블록인지. 제안·지운 블록은 그날 할 일로 보지 않는다.
+bool isCountedBlock(PlanBlock block) => switch (block.status) {
+  PlanBlockStatus.confirmed ||
+  PlanBlockStatus.done ||
+  PlanBlockStatus.missed => true,
+  PlanBlockStatus.suggested || PlanBlockStatus.dismissed => false,
+};
+
+/// [start]부터 [end] 전까지 시작하는 센 블록([isCountedBlock])을 할 일 id로 묶는다. 블록은 시작 시각의 논리적
+/// 하루에 속한다(decisions.md 2026-12-09의 날짜).
+Map<int, List<PlanBlock>> groupDayBlocksByTask(
+  Iterable<PlanBlock> blocks, {
+  required DateTime start,
+  required DateTime end,
+}) => blocks
+    .where(
+      (block) =>
+          isCountedBlock(block) &&
+          !block.startAt.isBefore(start) &&
+          block.startAt.isBefore(end),
+    )
+    .fold(
+      {},
+      (byTask, block) => byTask
+        ..update(
+          block.taskId,
+          (list) => list..add(block),
+          ifAbsent: () => [block],
+        ),
+    );
+
+/// [entry]를 [dayEnd]로 끝나는 논리적 하루에 끝낸 것으로 보는지(decisions.md 2026-12-09 '이번 주 돌아보기를 기획
+/// 명세 2판대로 넓힌다'의 끝낸 날). [dayBlocks]는 그날 시작하는 이 할 일의 블록이다.
+///
+/// 그날 끝보다 먼저 끝냈거나(`completedAt`), 그날 센 블록이 하나 이상 있고 모두 완료이면 끝낸 것이다. 할 일을
+/// 끝내면 남은 블록이 지워지므로 블록만으로는 셀 수 없다. [today]면 LMS가 제출·출석 인정을 알려 준 일처럼
+/// 끝낸 시각이 없는 일도 [TaskEntry.isDone]으로 끝낸 것으로 본다(지난 날은 그 시각을 몰라 블록으로만 셈).
+bool isFinishedOn(
+  TaskEntry entry,
+  Iterable<PlanBlock> dayBlocks, {
+  required DateTime dayEnd,
+  required bool today,
+}) {
+  final completedAt = entry.task.completedAt;
+  if (completedAt != null && completedAt.isBefore(dayEnd)) return true;
+  final counted = dayBlocks.where(isCountedBlock);
+  if (counted.isNotEmpty &&
+      counted.every((block) => block.status == PlanBlockStatus.done)) {
+    return true;
+  }
+  return today && entry.isDone;
+}
+
+/// 02 홈 카드의 오늘 진행. 오늘 시작하는 센 블록([groupDayBlocksByTask])이 있는 할 일과 오늘 끝낸 할 일을 세고,
+/// 끝냈는지는 [isFinishedOn]으로 본다(끝내면 남은 블록이 지워지므로 블록 수가 아니라 할 일 수로 셈). [blocks]는
+/// 오늘 일정의 블록이고, 어제(논리적 하루)에 시작해 오늘로 넘어온 블록은 세지 않는다.
 TodayProgress countTodayProgress(
   List<BlockItem> blocks,
   List<TaskEntry> tasks, {
   required DateTime todayStart,
   required DateTime todayEnd,
 }) {
-  const counted = {
-    PlanBlockStatus.confirmed,
-    PlanBlockStatus.done,
-    PlanBlockStatus.missed,
-  };
-  final blockTaskIds = blocks
-      .where((item) => counted.contains(item.block.status))
-      .map((item) => item.block.taskId)
-      .toSet();
+  final blocksByTask = groupDayBlocksByTask(
+    blocks.map((item) => item.block),
+    start: todayStart,
+    end: todayEnd,
+  );
   final today = tasks.where(
     (entry) =>
-        blockTaskIds.contains(entry.task.id) ||
+        blocksByTask.containsKey(entry.task.id) ||
         _completedIn(entry, todayStart, todayEnd),
   );
   return (
-    done: today.where((entry) => entry.isDone).length,
+    done: today
+        .where(
+          (entry) => isFinishedOn(
+            entry,
+            blocksByTask[entry.task.id] ?? const [],
+            dayEnd: todayEnd,
+            today: true,
+          ),
+        )
+        .length,
     total: today.length,
   );
 }
