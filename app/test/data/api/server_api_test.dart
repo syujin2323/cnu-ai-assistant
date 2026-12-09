@@ -2,7 +2,7 @@
 //
 // 네트워크 없이 dio의 HttpClientAdapter를 가짜로 바꿔, 응답을 Result로 바꾸는지(성공은 본문, 실패는
 // 상태 코드와 오류 본문의 code), 데모 모드에서 요청을 보내지 않는지, App Check·설치 토큰 헤더를 붙이는지,
-// 요청 전체 상한을 넘으면 취소하는지 본다. 토큰은 합성 값이다.
+// 요청 전체 상한을 넘으면 취소하는지 본다. GET도 같은 길을 지난다. 토큰은 합성 값이다.
 
 import 'dart:async';
 import 'dart:convert';
@@ -106,6 +106,31 @@ void main() {
     expect(adapter.requests, isEmpty);
   });
 
+  test('GET은 쿼리를 붙여 보내고 성공 응답의 본문을 Ok로 돌려준다', () async {
+    final adapter = _FakeAdapter((_) => _json(200, {'average': 57}));
+
+    final result = await apiWith(adapter)
+        .getJson('/v1/week-rate', query: {'week': '2026-11-30'});
+
+    expect(
+      result,
+      isA<Ok<Object?>>().having((ok) => ok.value, 'value', {'average': 57}),
+    );
+    final request = adapter.requests.single;
+    expect(request.method, 'GET');
+    expect(request.uri.toString(), '$base/v1/week-rate?week=2026-11-30');
+  });
+
+  test('데모 모드면 GET도 보내지 않는다', () async {
+    final adapter = _FakeAdapter((_) => _json(200, {}));
+
+    expect(
+      await apiWith(adapter, demo: true).getJson('/v1/week-rate'),
+      const Err<Object?>(ApiError(null, 'demo')),
+    );
+    expect(adapter.requests, isEmpty);
+  });
+
   group('토큰 헤더', () {
     const appCheckHeader = ServerTokenInterceptor.appCheckHeader;
     const installHeader = ServerTokenInterceptor.installTokenHeader;
@@ -114,11 +139,13 @@ void main() {
     ServerApi apiWithTokens(
       _FakeAdapter adapter, {
       TokenSource? appCheck,
+      TokenSource? limitedAppCheck,
       TokenSource? install,
     }) {
       final api = ServerApi(
         baseUrl: base,
         appCheckToken: appCheck,
+        limitedAppCheckToken: limitedAppCheck,
         installToken: install,
         adapter: adapter,
       );
@@ -157,6 +184,61 @@ void main() {
       expect(headers[appCheckHeader], 'app-check-synthetic');
       expect(headers.containsKey(installHeader), isFalse);
       expect(installCalls, 0);
+    });
+
+    test('/v1/week-rate에는 보내기와 읽기 모두 설치 토큰을 붙이지 않는다', () async {
+      final adapter = _FakeAdapter((_) => _json(200, {}));
+      var installCalls = 0;
+      final api = apiWithTokens(
+        adapter,
+        appCheck: () async => 'app-check-synthetic',
+        install: () async {
+          installCalls++;
+          return installToken;
+        },
+      );
+
+      await api.postJson('/v1/week-rate', {'week': '2026-11-30'});
+      await api.getJson('/v1/week-rate', query: {'week': '2026-11-30'});
+
+      expect(adapter.requests, hasLength(2));
+      for (final request in adapter.requests) {
+        expect(request.headers.containsKey(installHeader), isFalse);
+      }
+      expect(installCalls, 0);
+    });
+
+    test('limitedAppCheck면 제한 사용 토큰만 구해 붙이고, 없으면 보통 토큰으로 바꾸지 않는다', () async {
+      final adapter = _FakeAdapter((_) => _json(200, {}));
+      var normalCalls = 0;
+      Future<String?> normal() async {
+        normalCalls++;
+        return 'app-check-synthetic';
+      }
+
+      await apiWithTokens(
+        adapter,
+        appCheck: normal,
+        limitedAppCheck: () async => 'limited-synthetic',
+      ).postJson('/v1/week-rate', {}, limitedAppCheck: true);
+      await apiWithTokens(
+        adapter,
+        appCheck: normal,
+        limitedAppCheck: () async => throw PlatformException(code: 'x'),
+      ).postJson('/v1/week-rate', {}, limitedAppCheck: true);
+      await apiWithTokens(
+        adapter,
+        appCheck: normal,
+      ).postJson('/v1/week-rate', {}, limitedAppCheck: true);
+
+      expect(
+        adapter.requests.first.headers[appCheckHeader],
+        'limited-synthetic',
+      );
+      for (final request in adapter.requests.skip(1)) {
+        expect(request.headers.containsKey(appCheckHeader), isFalse);
+      }
+      expect(normalCalls, 0);
     });
 
     test('토큰을 구하지 못하면 그 헤더 없이 보낸다', () async {
