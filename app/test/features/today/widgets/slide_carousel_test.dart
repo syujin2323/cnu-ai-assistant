@@ -120,7 +120,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('keyOf를 주면 앞에 장이 끼어들어 순번이 바뀌어도 같은 장은 상태를 가진다', (tester) async {
+  testWidgets('idOf를 주면 앞에 장이 끼어들어 순번이 바뀌어도 같은 장은 상태를 가진다', (tester) async {
     final slides = ValueNotifier(['가']);
     addTearDown(slides.dispose);
     await tester.pumpWidget(
@@ -131,7 +131,7 @@ void main() {
             builder: (context, names, _) => SlideCarousel(
               count: names.length,
               index: names.indexOf('가'),
-              keyOf: (i) => names[i],
+              idOf: (i) => names[i],
               itemBuilder: (context, i) => _Counter(label: names[i]),
               onSelect: (_) {},
             ),

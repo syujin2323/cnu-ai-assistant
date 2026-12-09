@@ -25,7 +25,7 @@ class SlideCarousel extends StatefulWidget {
     required this.index,
     required this.itemBuilder,
     required this.onSelect,
-    this.keyOf,
+    this.idOf,
   }) : assert(count > 0 && index >= 0 && index < count);
 
   final int count;
@@ -38,7 +38,7 @@ class SlideCarousel extends StatefulWidget {
 
   /// [index]번째 장이 무엇인지 나타내는 값(장마다 달라야 함). 장의 상태(그래프가 늘어나는 애니메이션 등)는 이
   /// 값을 따라가서, 앞에 장이 끼어들어 순번이 바뀌어도 같은 장은 상태를 그대로 가진다. 없으면 순번을 쓴다.
-  final Object Function(int index)? keyOf;
+  final Object Function(int index)? idOf;
 
   /// 넘기는 데 필요한 가로 밀기(기획 명세의 임시값 60px).
   static const double swipeMin = 60;
@@ -72,19 +72,20 @@ class _SlideCarouselState extends State<SlideCarousel>
   /// 넘긴 방향. 1이면 새 장이 오른쪽에서, -1이면 왼쪽에서 들어온다.
   int _direction = 1;
 
-  /// 미끄러져 나가는 장. 넘긴 순간의 모습과 그 장의 값([SlideCarousel.keyOf])을 한 번 만들어 두고 움직이는
+  /// 미끄러져 나가는 장. 넘긴 순간의 모습과 그 장의 값([SlideCarousel.idOf])을 한 번 만들어 두고 움직이는
   /// 동안만 둔다. 그 뒤 목록이 바뀌어도 나가는 장은 그대로 나간다.
   ({Widget slide, Object id})? _outgoing;
 
-  /// 장마다([SlideCarousel.keyOf]의 값마다) 키. 나가는 장이 들어와 있던 장의 상태를 그대로 가지고 미끄러져
+  /// 장마다([SlideCarousel.idOf]의 값마다) 키. 나가는 장이 들어와 있던 장의 상태를 그대로 가지고 미끄러져
   /// 나가고, 순번이 바뀐 장도 상태를 잃지 않게 한다.
   final Map<Object, GlobalKey> _slideKeys = {};
 
   int get _count => widget.count;
   int get _index => widget.index;
 
-  /// [index]번째 장의 값. [SlideCarousel.keyOf]가 없으면 순번이다.
-  Object _idOf(int index) => widget.keyOf?.call(index) ?? index;
+  /// [carousel]의 [index]번째 장의 값. [SlideCarousel.idOf]가 없으면 순번이다.
+  static Object _idIn(SlideCarousel carousel, int index) =>
+      carousel.idOf?.call(index) ?? index;
 
   /// 밀기를 시작한 곳(손가락이 닿은 곳)과 마지막 곳. 밀기가 끝나면 둘의 차이로 넘길지 정한다.
   Offset? _dragFrom;
@@ -122,7 +123,7 @@ class _SlideCarouselState extends State<SlideCarousel>
     if (flipped) {
       _outgoing = (
         slide: oldWidget.itemBuilder(context, oldWidget.index),
-        id: oldWidget.keyOf?.call(oldWidget.index) ?? oldWidget.index,
+        id: _idIn(oldWidget, oldWidget.index),
       );
       _controller
         ..duration = duration
@@ -132,9 +133,17 @@ class _SlideCarouselState extends State<SlideCarousel>
       _outgoing = null;
       _controller.value = 1;
     }
+    // 같은 장이 나가면서 들어올 수는 없다(키가 겹침). 그런 목록이 오면 움직임을 멈춘다.
+    if (_outgoing?.id == _idIn(widget, _index)) {
+      _outgoing = null;
+      _controller.value = 1;
+    }
     // 부르는 쪽이 보낸 순번을 받기 전에 다시 그리면 움직임은 없던 것이 되고 바로 바뀐다(일부러 그렇게 둠).
     _sent = null;
-    final live = {...List.generate(_count, _idOf), ?_outgoing?.id};
+    final live = {
+      ...List.generate(_count, (index) => _idIn(widget, index)),
+      ?_outgoing?.id,
+    };
     _slideKeys.removeWhere((id, _) => !live.contains(id));
   }
 
@@ -182,7 +191,7 @@ class _SlideCarouselState extends State<SlideCarousel>
                   ? const AlwaysStoppedAnimation(Offset.zero)
                   : Tween(begin: offset, end: Offset.zero).animate(_curve),
               child: _content(
-                _idOf(_index),
+                _idIn(widget, _index),
                 widget.itemBuilder(context, _index),
               ),
             ),
@@ -213,6 +222,11 @@ class _SlideCarouselState extends State<SlideCarousel>
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      List.generate(_count, (index) => _idIn(widget, index)).toSet().length ==
+          _count,
+      'SlideCarousel.idOf는 장마다 달라야 한다',
+    );
     final slide = _slides(context);
     if (_count == 1) return slide;
     return Column(
