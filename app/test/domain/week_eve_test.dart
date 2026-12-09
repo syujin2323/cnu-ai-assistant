@@ -1,4 +1,5 @@
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/week_eve.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,5 +112,18 @@ void main() {
     ));
     final day3 = summarize([entry(1, due: nov(21, 18), estimateMin: 30)]);
     expect(eveCopy(day3!, today: nov(18)).fact, '미루면 모레 30분을 몰아서 해요');
+  });
+
+  test('전날이 다음 달이어도 요일로 쓰고, 문구는 문구 규칙을 지킨다', () {
+    // 28일(토) 10시에 12월 3일(목) 마감이면 5일 남았고 전날은 12월 2일(수)이다.
+    final load = summarize([
+      entry(1, due: DateTime(2026, 12, 3, 18), estimateMin: 200),
+    ], at: nov(28, 10));
+    expect(load, (days: 5, pileMin: 200, shareMin: 40, overflowMin: 20));
+    final copy = eveCopy(load!, today: nov(28));
+    expect(copy.fact, '미루면 수요일에 3시간 20분을 몰아서 해요');
+    for (final text in [copy.fact, copy.meaning]) {
+      expect(copyProblems(text), isEmpty, reason: text);
+    }
   });
 }
