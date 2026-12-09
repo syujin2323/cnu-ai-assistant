@@ -1,4 +1,5 @@
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/week_streak.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -160,6 +161,56 @@ void main() {
       expect(countStreak([done, done, done]), 2);
       expect(countStreak([notDone]), 0);
       expect(countStreak(const []), 0);
+    });
+  });
+
+  group('연속 달성 문장', () {
+    StreakCopy copy(int streak, int done, int total) =>
+        streakCopy(streak: streak, today: (done: done, total: total));
+
+    test('오늘 다 끝냈으면 오늘까지 넣어 센다', () {
+      expect(copy(3, 2, 2), (
+        fact: '4일 연속 오늘 할 일을 다 끝냈어요',
+        meaning: '내일도 끝내면 5일째예요',
+      ));
+      expect(copy(0, 1, 1), (
+        fact: '1일 연속 오늘 할 일을 다 끝냈어요',
+        meaning: '내일도 끝내면 2일째예요',
+      ));
+    });
+
+    test('오늘 남았으면 어제까지의 기록과 오늘 남은 수로 쓴다', () {
+      expect(copy(3, 1, 2), (
+        fact: '3일 연속 오늘 할 일을 다 끝냈어요',
+        meaning: '오늘도 끝내면 4일째예요',
+      ));
+      expect(copy(0, 1, 3), (
+        fact: '오늘 할 일을 다 끝내면 기록이 시작돼요',
+        meaning: '남은 할 일은 2개예요',
+      ));
+    });
+
+    test('오늘 센 할 일이 없으면 둘째 줄을 그렇게 쓴다', () {
+      expect(copy(3, 0, 0).meaning, '오늘 놓인 할 일이 없어요');
+      expect(copy(0, 0, 0).meaning, '오늘 놓인 할 일이 없어요');
+    });
+
+    test('문장은 문구 규칙(copyProblems)을 지킨다', () {
+      for (final (streak, done, total) in [
+        (56, 3, 3),
+        (56, 0, 3),
+        (0, 0, 9),
+        (0, 0, 0),
+      ]) {
+        final (:fact, :meaning) = copy(streak, done, total);
+        expect(copyProblems(fact), isEmpty, reason: fact);
+        expect(copyProblems(meaning), isEmpty, reason: meaning);
+      }
+    });
+
+    test('원 아래 글자는 오늘이면 오늘, 아니면 요일이다', () {
+      expect(streakDayText(nov(20, 23), today: today), '오늘');
+      expect(streakDayText(nov(16), today: today), '월');
     });
   });
 }
