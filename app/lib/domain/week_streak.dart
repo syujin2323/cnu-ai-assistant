@@ -101,6 +101,7 @@ WeekStreak summarizeStreak(
   required DateTime today,
   required int dayBoundaryMin,
 }) {
+  assert(Defaults.streakLookbackDays >= streakCircleCount - 1);
   final daily = countDailyProgress(
     blocks,
     tasks,
@@ -123,4 +124,18 @@ WeekStreak summarizeStreak(
         ),
     ],
   );
+}
+
+/// 연속 달성 원 7개를 화면 읽기 프로그램이 읽는 글. 날마다 요일과 상태를 쓴다(오늘 못 끝낸 일은 '남음').
+String streakCirclesLabel(List<StreakCircle> circles) {
+  final today = circles.last.date;
+  return [
+    for (final (:date, :day) in circles)
+      '${streakDayText(date, today: today)} ${switch (day) {
+        StreakDay.done => '끝냄',
+        StreakDay.notDone when date == today => '남음',
+        StreakDay.notDone => '못 끝냄',
+        StreakDay.empty => '할 일 없음',
+      }}',
+  ].join(', ');
 }

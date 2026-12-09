@@ -61,10 +61,8 @@ void main() {
     await scrollTo(tester, find.byType(WeekStreakCircles));
     expect(find.text('오늘 할 일을 다 끝내면 기록이 시작돼요'), findsOneWidget);
     expect(find.text('남은 할 일은 1개예요'), findsOneWidget);
-    expect(
-      find.semantics.byLabel(RegExp('최근 7일 가운데 다 끝낸 날 0일')),
-      findsOneWidget,
-    );
+    const past = '화 할 일 없음, 수 할 일 없음, 목 할 일 없음, 금 할 일 없음, 토 할 일 없음, 일 할 일 없음, ';
+    expect(find.semantics.byLabel('$past오늘 남음'), findsOneWidget);
     await scrollTo(tester, find.text('이번 주 남은 할 일 1개'));
     final row = find.semantics.byLabel('과제 1, D-4');
 
@@ -75,10 +73,7 @@ void main() {
     expect(find.text('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
     await scrollTo(tester, find.byType(WeekStreakCircles));
     expect(find.text('1일 연속 오늘 할 일을 다 끝냈어요'), findsOneWidget);
-    expect(
-      find.semantics.byLabel(RegExp('최근 7일 가운데 다 끝낸 날 1일')),
-      findsOneWidget,
-    );
+    expect(find.semantics.byLabel('$past오늘 끝냄'), findsOneWidget);
     await scrollTo(tester, find.text('이번 주 할 일을 모두 끝냈어요'));
 
     tester.semantics.tap(row);

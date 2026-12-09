@@ -11,23 +11,28 @@ class WeekStreakCircles extends StatelessWidget {
   /// 오래된 날부터 오늘까지. 마지막이 오늘이다.
   final List<StreakCircle> circles;
 
+  /// 원 지름과 테두리. 일곱 칸이 가장 좁은 폰(320pt)의 카드 안에도 들어가는 크기다.
   static const double _size = 24;
   static const double _border = 1.5;
 
   @override
   Widget build(BuildContext context) {
     final today = circles.last.date;
-    final done = circles.where((c) => c.day == StreakDay.done).length;
     return Semantics(
-      label: '최근 ${circles.length}일 가운데 다 끝낸 날 $done일',
+      container: true,
+      label: streakCirclesLabel(circles),
       excludeSemantics: true,
       child: Row(
         children: [
-          for (final circle in circles)
+          for (final (index, circle) in circles.indexed)
             Expanded(
               child: Column(
                 children: [
-                  _circle(context, circle.day, isToday: circle == circles.last),
+                  _circle(
+                    context,
+                    circle.day,
+                    isToday: index == circles.length - 1,
+                  ),
                   const SizedBox(height: AppSpace.s8),
                   // 글자 배율이 커도 일곱 칸에 들어가도록 줄인다.
                   FittedBox(

@@ -225,11 +225,18 @@ void main() {
       dayBoundaryMin: boundary,
     );
     expect(streak.circles.map((c) => c.date.day), [14, 15, 16, 17, 18, 19, 20]);
-    expect(streak.circles.map((c) => c.day).toSet(), {
-      StreakDay.done,
+    expect(streak.circles.map((c) => c.day), [
+      ...List.filled(6, StreakDay.done),
       StreakDay.empty,
-    });
-    expect(streak.circles.last.day, StreakDay.empty);
+    ]);
     expect(streak.copy.fact, '56일 연속 오늘 할 일을 다 끝냈어요');
+    expect(
+      streakCirclesLabel([
+        (date: nov(18), day: StreakDay.notDone),
+        (date: nov(19), day: StreakDay.empty),
+        (date: today, day: StreakDay.notDone),
+      ]),
+      '수 못 끝냄, 목 할 일 없음, 오늘 남음',
+    );
   });
 }
