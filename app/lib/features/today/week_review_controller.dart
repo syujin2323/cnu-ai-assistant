@@ -3,9 +3,11 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
+import 'package:cnu_ai_assistant/domain/free_slots.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/week_eve.dart';
+import 'package:cnu_ai_assistant/domain/week_promise.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
@@ -229,6 +231,82 @@ final eveNumbersProvider = Provider.autoDispose<AsyncValue<EveNumbers?>>((ref) {
   return AsyncData(load == null ? null : (load: load, today: today));
 });
 
+/// 지켜야 할 약속 장의 숫자([summarizePromise])와, 그래프가 날 이름과 날 축에 쓰는 오늘(논리적 날짜)·하루 경계.
+typedef PromiseView = ({
+  PromiseNumbers promise,
+  DateTime today,
+  int dayBoundaryMin,
+});
+
+/// 이번 주 돌아보기의 약속 장 숫자. 오늘부터 [Defaults.eveMaxDays]일 뒤까지 날마다의 일정
+/// ([dayScheduleProvider], 시간표와 같은 빈 시간 계산)과 할 일·규칙을 읽는다. 장을 보일 까닭이 없으면 null이다.
+final promiseNumbersProvider = Provider.autoDispose<AsyncValue<PromiseView?>>((
+  ref,
+) {
+  final now = ref.watch(minuteClockProvider);
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  final today = logicalDate(now, dayBoundaryMin: boundary);
+  final dates = List.generate(
+    Defaults.eveMaxDays + 1,
+    (i) => DateTime(today.year, today.month, today.day + i),
+  );
+  final schedules = [
+    for (final date in dates) ref.watch(dayScheduleProvider(date)),
+  ];
+  final tasks = ref.watch(taskEntriesProvider);
+  final config = ref.watch(plannerConfigProvider);
+  final failed = <AsyncValue<Object>>[
+    tasks,
+    ...schedules,
+  ].where((value) => value.hasError);
+  if (failed.isNotEmpty) {
+    return AsyncError(failed.first.error!, failed.first.stackTrace!);
+  }
+  final entries = tasks.value;
+  if (entries == null ||
+      config == null ||
+      schedules.any((schedule) => !schedule.hasValue)) {
+    return const AsyncLoading();
+  }
+  final days = [for (final schedule in schedules) schedule.requireValue];
+  // 여러 날에 걸친 일정과 하루 경계를 넘는 블록은 여러 날에 들어 있으므로 한 번만 센다.
+  final promise = summarizePromise(
+    entries,
+    events: {
+      for (final event in days.expand((day) => day.events)) event.id: event,
+    }.values.toList(),
+    days: [
+      for (final (i, schedule) in days.indexed)
+        (
+          date: dates[i],
+          availability: dayAvailability(
+            dates[i],
+            schedule: schedule,
+            config: config,
+            dayBoundaryMin: boundary,
+          ),
+        ),
+    ],
+    now: now,
+    dayBoundaryMin: boundary,
+    confirmedMinByTask: sumConfirmedMinByTask(
+      {
+        for (final block in days.expand((day) => day.planBlocks))
+          block.id: block,
+      }.values,
+      now,
+    ),
+    config: config,
+  );
+  return AsyncData(
+    promise == null
+        ? null
+        : (promise: promise, today: today, dayBoundaryMin: boundary),
+  );
+});
+
 /// 이번 주 돌아보기의 미루기 방지 슬라이드에 둘 장과 순서(decisions.md 2026-12-09의 슬라이드). 주말 여유 장은
 /// 늘 있으므로 그 장을 계산하지 못하면 오류가 되고, 화면은 슬라이드 영역을 두지 않는다. 다른 장은 계산하지
 /// 못하면 그 장만 빠진다. 모든 장의 계산이 끝날 때까지는 기다린다(늦게 끝난 장이 앞에 끼어들지 않게).
@@ -237,7 +315,9 @@ final weekSlidesProvider =
       final weekend = ref.watch(weekendCopyProvider);
       final sleep = ref.watch(sleepNumbersProvider);
       final eve = ref.watch(eveNumbersProvider);
-      if ([sleep, eve].any((slide) => slide.isLoading && !slide.hasValue)) {
+      final promise = ref.watch(promiseNumbersProvider);
+      final others = <AsyncValue<Object?>>[sleep, eve, promise];
+      if (others.any((slide) => slide.isLoading && !slide.hasValue)) {
         return const AsyncLoading();
       }
       return weekend.whenData(
@@ -263,6 +343,14 @@ final weekSlidesProvider =
               weight: slideWeight(
                 lostMin: eve.load.pileMin - eve.load.shareMin,
                 baseMin: Defaults.eveLineMin,
+              ),
+            ),
+          if (promise case AsyncData(value: final promise?))
+            (
+              kind: WeekSlideKind.promise,
+              weight: slideWeight(
+                lostMin: promise.promise.overlapMin,
+                baseMin: promise.promise.baseMin,
               ),
             ),
         ]),

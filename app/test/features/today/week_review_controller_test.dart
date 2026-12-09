@@ -77,6 +77,7 @@ ProviderContainer containerFor({
   AsyncValue<TodayHome>? tomorrowHome,
   int weekendMin = 0,
   AsyncValue<EveNumbers?> eve = const AsyncData(null),
+  AsyncValue<PromiseView?> promise = const AsyncData(null),
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -98,23 +99,26 @@ ProviderContainer containerFor({
         ),
       ),
       eveNumbersProvider.overrideWithValue(eve),
+      promiseNumbersProvider.overrideWithValue(promise),
     ],
   );
   addTearDown(container.dispose);
   return container;
 }
 
-/// 확정 블록 [blocks]만 있는 일정을 돌려주는 저장소. 마지막으로 읽은 구간을 [range]에 남긴다.
+/// 확정 블록 [blocks]와 일정 [events]만 있는 일정을 어느 구간이든 그대로 돌려주는 저장소. 마지막으로 읽은
+/// 구간을 [range]에 남긴다.
 class _Schedules implements ScheduleRepository {
-  _Schedules(this.blocks);
+  _Schedules(this.blocks, {this.events = const []});
 
   final List<PlanBlock> blocks;
+  final List<Event> events;
   ({DateTime start, DateTime end})? range;
 
   @override
   Stream<Schedule> watch({required DateTime start, required DateTime end}) {
     range = (start: start, end: end);
-    return Stream.value(Schedule(planBlocks: blocks));
+    return Stream.value(Schedule(planBlocks: blocks, events: events));
   }
 
   @override
@@ -234,6 +238,106 @@ void main() {
       ).read(weekSlidesProvider).isLoading,
       isTrue,
       reason: '늦게 끝난 장이 앞에 끼어들지 않게 기다린다',
+    );
+  });
+
+  test('약속 장은 날마다의 빈 시간으로 채워 보고, 여러 날에 든 블록은 한 번만 뺀다', () async {
+    // 금요일 18시 마감, 예상 4시간 중 목요일에 1시간을 확정했다. 금요일 14–17시는 친구 약속이다.
+    final report = TaskEntry(
+      task: Task(
+        id: 2,
+        title: '할 일 2',
+        kind: TaskKind.assignment,
+        dueAt: nov(20, 18),
+        dueTimeUnknown: false,
+        status: TaskStatus.todo,
+        estimateMin: 240,
+      ),
+    );
+    final friend = Event(
+      id: 1,
+      title: '친구 약속',
+      startAt: nov(20, 14),
+      endAt: nov(20, 17),
+      allDay: false,
+      source: EventSource.manual,
+    );
+    // 저장소는 어느 날을 읽든 이 블록과 일정을 준다(날마다 든 것처럼).
+    final schedules = _Schedules(
+      [
+        PlanBlock(
+          id: 2,
+          taskId: 2,
+          startAt: nov(19, 10),
+          endAt: nov(19, 11),
+          status: PlanBlockStatus.confirmed,
+          source: BlockSource.manual,
+        ),
+      ],
+      events: [friend],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        clockProvider.overrideWithValue(FixedClock(now)),
+        // 날마다의 일정은 하루 경계 설정을 읽은 뒤에 읽는다.
+        settingsProvider.overrideWith(
+          (ref) => Stream.value(AppSettings.defaults),
+        ),
+        taskEntriesProvider.overrideWithValue(AsyncData([report])),
+        plannerConfigProvider.overrideWithValue(PlannerConfig.from(const [])),
+        scheduleRepositoryProvider.overrideWithValue(schedules),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(promiseNumbersProvider, (_, _) {});
+    expect(container.read(promiseNumbersProvider).isLoading, isTrue);
+    await pumpEventQueue();
+
+    final view = container.read(promiseNumbersProvider).requireValue!;
+    // 남은 3시간을 마감 직전부터 채우면 17–18시와 약속 안 15–17시다. 오늘은 21–23시만 비어 내일 끝낸다.
+    expect(view.promise.overlaps, [TimeSpan(nov(20, 15), nov(20, 17))]);
+    expect(
+      (view.promise.event.id, view.promise.recommendDay, view.today),
+      (1, nov(19), nov(18)),
+    );
+  });
+
+  test('약속 장도 무게 순서로 두고, 계산하지 못하면 그 장만 빠진다', () {
+    // 약속 장의 무게: 2시간 일정 가운데 1시간 30분이 겹친다(0.75). 수면 장은 0.25다.
+    final club = Event(
+      id: 1,
+      title: '동아리 모임',
+      startAt: nov(19, 19),
+      endAt: nov(19, 21),
+      allDay: false,
+      source: EventSource.manual,
+    );
+    final promise = AsyncData<PromiseView?>((
+      promise: (
+        event: club,
+        task: task,
+        eventDay: nov(19),
+        recommendDay: nov(18),
+        overlaps: [TimeSpan(nov(19, 19, 30), nov(19, 21))],
+        overlapMin: 90,
+        baseMin: 120,
+      ),
+      today: nov(18),
+      dayBoundaryMin: 240,
+    ));
+    expect(
+      containerFor(
+        weekendMin: 120,
+        promise: promise,
+      ).read(weekSlidesProvider).requireValue,
+      [WeekSlideKind.promise, WeekSlideKind.sleep, WeekSlideKind.weekend],
+    );
+    expect(
+      containerFor(
+        weekendMin: 120,
+        promise: AsyncError(StateError('합성 오류'), StackTrace.empty),
+      ).read(weekSlidesProvider).requireValue,
+      [WeekSlideKind.sleep, WeekSlideKind.weekend],
     );
   });
 }

@@ -1,11 +1,13 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/week_eve.dart';
+import 'package:cnu_ai_assistant/domain/week_promise.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/eve_slide.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/promise_slide.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/sleep_slide.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
@@ -74,12 +76,13 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
     ref.read(shownWeekSlideProvider.notifier).show(slide);
   }
 
-  /// [kind] 장의 쪽. 목록에 수면·마감 전날 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
+  /// [kind] 장의 쪽. 목록에 수면·마감 전날·약속 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
   static Widget _pageOf(
     WeekSlideKind kind, {
     required WeekendCopy weekend,
     required SleepNumbers? sleep,
     required EveNumbers? eve,
+    required PromiseView? promise,
   }) {
     switch (kind) {
       case WeekSlideKind.weekend:
@@ -102,7 +105,18 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
           meaning: copy.meaning,
           chart: EveSlide(load: eve.load, today: eve.today),
         );
-      case WeekSlideKind.sleep || WeekSlideKind.eve:
+      case WeekSlideKind.promise when promise != null:
+        final copy = promiseCopy(promise.promise, today: promise.today);
+        return _SlidePage(
+          fact: copy.fact,
+          meaning: copy.meaning,
+          chart: PromiseSlide(
+            promise: promise.promise,
+            today: promise.today,
+            dayBoundaryMin: promise.dayBoundaryMin,
+          ),
+        );
+      case WeekSlideKind.sleep || WeekSlideKind.eve || WeekSlideKind.promise:
         return const SizedBox.shrink();
     }
   }
@@ -124,6 +138,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
     final weekend = ref.watch(weekendCopyProvider).value;
     final sleep = ref.watch(sleepNumbersProvider).value;
     final eve = ref.watch(eveNumbersProvider).value;
+    final promise = ref.watch(promiseNumbersProvider).value;
     final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -189,6 +204,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                       weekend: weekend,
                       sleep: sleep,
                       eve: eve,
+                      promise: promise,
                     ),
                     onSelect: (i) => _showSlide(slides[i]),
                   ),

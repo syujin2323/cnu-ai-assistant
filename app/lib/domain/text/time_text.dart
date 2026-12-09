@@ -165,6 +165,11 @@ String dayWord(
   );
 }
 
+/// 논리적 날짜 [date]를 오늘의 논리적 날짜 [today]에서 본 날짜 말([dayWord]와 같은 규칙). 두 값 모두 날짜만
+/// 본다. 이미 논리적 날짜로 바꾼 값을 넘긴다([dayWord]에 그날 0시를 넘기면 하루 경계 전이라 전날로 셈).
+String dayWordOn(DateTime date, {required DateTime today}) =>
+    _dayWordOf(_daysBetween(today, date), date);
+
 /// 오늘에서 [days]일 떨어진 날 [date]의 날짜 말([dayWord]의 규칙).
 String _dayWordOf(int days, DateTime date) => switch (days) {
   -1 => '어제',
