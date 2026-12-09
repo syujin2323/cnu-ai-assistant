@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/domain/week_streak.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,6 +78,40 @@ final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
     ),
   );
 });
+
+/// 이번 주 돌아보기의 미루기 방지 슬라이드에 둘 장과 순서. 주말 여유 장은 늘 있으므로 그 장을 계산하지 못하면
+/// 오류가 되고, 화면은 슬라이드 영역을 두지 않는다.
+final weekSlidesProvider =
+    Provider.autoDispose<AsyncValue<List<WeekSlideKind>>>(
+      (ref) => ref
+          .watch(weekendCopyProvider)
+          .whenData(
+            (weekend) => orderSlides([
+              (
+                kind: WeekSlideKind.weekend,
+                weight: slideWeight(
+                  lostMin: weekend.gainMin,
+                  baseMin: Defaults.weekendBaseMin,
+                ),
+              ),
+            ]),
+          ),
+    );
+
+/// 사용자가 마지막으로 넘겨 본 장. 이번 주 돌아보기를 닫았다 열면 이 장을 보인다(목록에 없으면 첫 장). 앱이 켜져
+/// 있는 동안만 기억하고, 숫자가 바뀌어 화면이 장을 바꿀 때는 쓰지 않는다(사용자가 넘겼을 때만 씀).
+final shownWeekSlideProvider = NotifierProvider<ShownWeekSlide, WeekSlideKind?>(
+  ShownWeekSlide.new,
+);
+
+/// [shownWeekSlideProvider]의 노티파이어.
+class ShownWeekSlide extends Notifier<WeekSlideKind?> {
+  @override
+  WeekSlideKind? build() => null;
+
+  /// 사용자가 [kind] 장으로 넘겼다.
+  void show(WeekSlideKind kind) => state = kind;
+}
 
 /// 이번 주 돌아보기의 할 일 체크.
 final weekChecklistProvider = Provider<AsyncValue<List<WeekChecklistRow>>>((

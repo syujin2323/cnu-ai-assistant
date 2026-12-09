@@ -1,7 +1,9 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
@@ -27,13 +29,47 @@ class WeekReviewTheme extends StatelessWidget {
 }
 
 /// 이번 주 돌아보기. 02 홈의 이번 주 카드가 제자리에서 펼쳐 연다.
-class WeekReviewScreen extends ConsumerWidget {
+class WeekReviewScreen extends ConsumerStatefulWidget {
   const WeekReviewScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WeekReviewScreen> createState() => _WeekReviewScreenState();
+}
+
+class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
+  /// 지난번에 그린 장의 목록과 그때 보인 장. 숫자가 바뀌어 목록이 바뀌면 이 둘로 보일 장을 정한다
+  /// ([resolveSlide]). 처음에는 닫기 전에 사용자가 보던 장에서 시작한다.
+  List<WeekSlideKind> _renderedSlides = const [];
+  WeekSlideKind? _renderedSlide;
+
+  @override
+  void initState() {
+    super.initState();
+    _renderedSlide = ref.read(shownWeekSlideProvider);
+  }
+
+  /// [slides]에서 보일 장. 보던 장이 남아 있으면 그대로, 빠졌으면 같은 순번의 장이다.
+  WeekSlideKind _resolveSlide(List<WeekSlideKind> slides) {
+    final slide = resolveSlide(
+      before: _renderedSlides,
+      after: slides,
+      current: _renderedSlide,
+    );
+    _renderedSlides = slides;
+    _renderedSlide = slide;
+    return slide;
+  }
+
+  void _showSlide(WeekSlideKind slide) {
+    setState(() => _renderedSlide = slide);
+    ref.read(shownWeekSlideProvider.notifier).show(slide);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tallies = ref.watch(weekTalliesProvider).value;
     final streak = ref.watch(weekStreakProvider).value;
+    final slides = ref.watch(weekSlidesProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
     final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
@@ -79,17 +115,19 @@ class WeekReviewScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (weekend != null) ...[
+                if (slides != null && slides.isNotEmpty && weekend != null) ...[
                   const SizedBox(height: AppSpace.s32),
-                  Text(weekend.fact, style: AppText.heading),
-                  Text(
-                    weekend.meaning,
-                    style: AppText.heading.copyWith(
-                      color: AppColors.dark.accent,
-                    ),
+                  SlideCarousel(
+                    count: slides.length,
+                    index: slides.indexOf(_resolveSlide(slides)),
+                    itemBuilder: (context, i) => switch (slides[i]) {
+                      WeekSlideKind.weekend => _WeekendSlide(copy: weekend),
+                      // 수면·마감 전날 장은 아직 목록에 넣지 않는다.
+                      WeekSlideKind.sleep ||
+                      WeekSlideKind.eve => const SizedBox.shrink(),
+                    },
+                    onSelect: (i) => _showSlide(slides[i]),
                   ),
-                  const SizedBox(height: AppSpace.s16),
-                  _ChartCard(child: WeekendCompareBars(copy: weekend)),
                 ],
                 // 이번 주 마감이 없으면 영역 1의 문구가 이미 말하므로 두지 않는다.
                 if (checklist != null && (tallies?.last.total ?? 0) > 0) ...[
@@ -110,6 +148,27 @@ class WeekReviewScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 주말 여유 장: 두 줄과 미룰 때·끝낼 때의 주말 여유 막대.
+class _WeekendSlide extends StatelessWidget {
+  const _WeekendSlide({required this.copy});
+
+  final WeekendCopy copy;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(copy.fact, style: AppText.heading),
+      Text(
+        copy.meaning,
+        style: AppText.heading.copyWith(color: AppColors.dark.accent),
+      ),
+      const SizedBox(height: AppSpace.s16),
+      _ChartCard(child: WeekendCompareBars(copy: copy)),
+    ],
+  );
 }
 
 /// 그래프를 담는 한 단계 밝은 카드.
