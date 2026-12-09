@@ -131,6 +131,7 @@ typedef WeekendCopy = ({
   String fact,
   String meaning,
   String onTimeLabel,
+  int unplacedMin,
   int postponeMin,
   int gainMin,
   int satMin,
@@ -140,7 +141,8 @@ typedef WeekendCopy = ({
 /// '주말 여유 시간'의 두 줄과 그래프(decisions.md 2026-12-09의 주말 여유). [shortMin]은 금요일까지 다 들어가지
 /// 않을 때 모자란 빈 시간(분)이다.
 ///
-/// 미루면 놓지 않은 시간이 주말로 넘어와 주말 기준([Defaults.weekendBaseMin])에서 빠지고([WeekendCopy.postponeMin]),
+/// [WeekendCopy.unplacedMin]은 이번 주에 아직 놓지 않은 시간 그대로다(슬라이드 순서의 잃는 양). 미루면 놓지 않은
+/// 시간이 주말로 넘어와 주말 기준([Defaults.weekendBaseMin])에서 빠지고([WeekendCopy.postponeMin]),
 /// 미루지 않으면 그만큼 더 쉰다([WeekendCopy.gainMin], 주말 기준을 넘지 않음). 넘어온 시간은 토요일부터 하루
 /// 기준(주말 기준의 절반)씩 채운다([WeekendCopy.satMin]·[WeekendCopy.sunMin]).
 WeekendCopy weekendCopy({
@@ -162,6 +164,7 @@ WeekendCopy weekendCopy({
     fact: fact,
     meaning: meaning,
     onTimeLabel: onTimeLabel,
+    unplacedMin: unplacedMin,
     postponeMin: base - gainMin,
     gainMin: gainMin,
     satMin: math.min(gainMin, dayBase),
