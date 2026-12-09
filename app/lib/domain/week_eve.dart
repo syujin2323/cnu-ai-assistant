@@ -24,31 +24,41 @@ typedef EveLoad = ({int days, int pileMin, int shareMin, int overflowMin});
 ///
 /// 하루 분량은 몰리는 시간을 `days`로 나눠 10분 단위로 올리되 몰리는 시간을 넘지 않는다(5분이면 하루 5분).
 /// [confirmedMinByTask]는 [sumConfirmedMinByTask]의 값이고, 놓지 않은 시간은 [unplacedMinOf]로 센다.
-EveLoad? findEveLoad(
+EveLoad? summarizeEve(
   List<TaskEntry> tasks, {
   required DateTime now,
   required int dayBoundaryMin,
   required Map<int, int> confirmedMinByTask,
   required PlannerConfig config,
 }) {
-  final pileByDays = <int, int>{};
-  for (final entry in tasks) {
-    final dueAt = entry.task.dueAt;
-    if (dueAt == null || !entry.isRemaining) continue;
-    final days = dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin);
-    if (days < 2 || days > Defaults.eveMaxDays) continue;
-    final minutes = unplacedMinOf(
-      entry,
-      confirmedMinByTask: confirmedMinByTask,
-      config: config,
-    );
-    if (minutes > 0) {
-      pileByDays.update(days, (sum) => sum + minutes, ifAbsent: () => minutes);
-    }
-  }
-  if (pileByDays.isEmpty) return null;
-  final days = pileByDays.keys.reduce(math.min);
-  final pileMin = pileByDays[days]!;
+  final candidates = tasks
+      .where((entry) => entry.task.dueAt != null && entry.isRemaining)
+      .map(
+        (entry) => (
+          days: dueDayOffset(
+            entry.task.dueAt!,
+            now: now,
+            dayBoundaryMin: dayBoundaryMin,
+          ),
+          minutes: unplacedMinOf(
+            entry,
+            confirmedMinByTask: confirmedMinByTask,
+            config: config,
+          ),
+        ),
+      )
+      .where(
+        (task) =>
+            task.days >= 2 &&
+            task.days <= Defaults.eveMaxDays &&
+            task.minutes > 0,
+      )
+      .toList();
+  if (candidates.isEmpty) return null;
+  final days = candidates.map((task) => task.days).reduce(math.min);
+  final pileMin = candidates
+      .where((task) => task.days == days)
+      .fold(0, (sum, task) => sum + task.minutes);
   return (
     days: days,
     pileMin: pileMin,
