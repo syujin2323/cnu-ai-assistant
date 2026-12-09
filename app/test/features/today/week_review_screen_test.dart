@@ -1,4 +1,6 @@
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
@@ -38,13 +40,14 @@ final _fakeAverageProvider = NotifierProvider<_FakeAverage, AsyncValue<int?>>(
   _FakeAverage.new,
 );
 
-/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면·마감 전날 장의 숫자는
-/// [sleep]·[eve]다. [tallies]를 주면 지킨 마감 영역도 보인다.
+/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면·마감 전날·약속 장의
+/// 숫자는 [sleep]·[eve]·[promise]다. [tallies]를 주면 지킨 마감 영역도 보인다.
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   ProviderContainer? container,
   SleepNumbers? sleep,
   EveNumbers? eve,
+  PromiseView? promise,
   List<WeekTally>? tallies,
 }) async {
   final scope =
@@ -74,6 +77,7 @@ Future<ProviderContainer> _pump(
           weekChecklistProvider.overrideWithValue(const AsyncLoading()),
           sleepNumbersProvider.overrideWithValue(AsyncData(sleep)),
           eveNumbersProvider.overrideWithValue(AsyncData(eve)),
+          promiseNumbersProvider.overrideWithValue(AsyncData(promise)),
         ],
       );
   if (container == null) addTearDown(scope.dispose);
@@ -212,5 +216,50 @@ void main() {
     expect(find.text('미루면 목요일에 6시간 50분을 몰아서 해요'), findsOneWidget);
     expect(find.text('나눠 하면 하루 1시간 50분이면 끝나요'), findsOneWidget);
     expect(find.text('하루 기준 3시간'), findsOneWidget);
+  });
+
+  testWidgets('약속 장은 두 줄과 그래프를 보인다', (tester) async {
+    DateTime nov(int day, [int hour = 0]) => DateTime(2026, 11, day, hour);
+    final container = await _pump(
+      tester,
+      promise: (
+        promise: (
+          event: Event(
+            id: 1,
+            title: '동아리 모임',
+            startAt: nov(19, 19),
+            endAt: nov(19, 21),
+            allDay: false,
+            source: EventSource.manual,
+          ),
+          task: TaskEntry(
+            task: Task(
+              id: 1,
+              title: '연결 리스트 구현',
+              kind: TaskKind.assignment,
+              dueAt: nov(20, 18),
+              dueTimeUnknown: false,
+              status: TaskStatus.todo,
+              estimateMin: 150,
+            ),
+          ),
+          eventDay: nov(19),
+          recommendDay: nov(18),
+          overlaps: [TimeSpan(nov(19, 20), nov(19, 21))],
+          overlapMin: 60,
+          baseMin: 120,
+        ),
+        today: nov(18),
+        dayBoundaryMin: 240,
+      ),
+    );
+    container
+        .read(_fakeSlidesProvider.notifier)
+        .set(const AsyncData([WeekSlideKind.promise]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('미루면 내일 동아리 모임 시간에 연결 리스트 구현을 해야 해요'), findsOneWidget);
+    expect(find.text('오늘 끝내면 동아리 모임에 집중해요'), findsOneWidget);
+    expect(find.text('겹침 1시간'), findsOneWidget);
   });
 }
