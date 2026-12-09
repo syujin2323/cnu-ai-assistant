@@ -1,5 +1,6 @@
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
@@ -102,9 +103,49 @@ void main() {
   test('지난주와 견주는 문구', () {
     expect(weekChangeText(thisWeek: 62, lastWeek: 58), '지난주보다 4%p 더 해냈어요');
     expect(weekChangeText(thisWeek: 50, lastWeek: 50), '지난주와 같은 속도예요');
-    expect(weekChangeText(thisWeek: 40, lastWeek: 55), '지난주 달성률까지 15%p 남았어요');
+    expect(weekChangeText(thisWeek: 40, lastWeek: 55), '지난주까지 15%p 남았어요');
     expect(weekChangeText(thisWeek: null, lastWeek: 55), '이번 주 마감인 할 일이 없어요');
     expect(weekChangeText(thisWeek: 40, lastWeek: null), '이번 주 40% 해냈어요');
+  });
+
+  test('고정 문구는 문구 규칙(motivation.dart의 copyProblems)을 지킨다', () {
+    final weekends = [
+      for (final (unplaced, target, today) in [
+        (0, null, DateTime.wednesday),
+        (210, DateTime.thursday, DateTime.wednesday),
+        (60, DateTime.wednesday, DateTime.wednesday),
+        (1500, null, DateTime.wednesday),
+        (60, null, DateTime.saturday),
+      ])
+        weekendCopy(
+          unplacedMin: unplaced,
+          targetWeekday: target,
+          todayWeekday: today,
+          shortMin: 90,
+        ),
+    ];
+    final texts = [
+      for (final (thisWeek, lastWeek) in [
+        (62, 58),
+        (50, 50),
+        (40, 55),
+        (null, 55),
+        (40, null),
+      ])
+        weekChangeText(thisWeek: thisWeek, lastWeek: lastWeek),
+      for (final copy in weekends) ...[
+        copy.fact,
+        copy.meaning,
+        copy.onTimeLabel,
+      ],
+      weekChecklistTitleText(const []),
+      weekChecklistTitleText([
+        WeekChecklistRow(entry: entry(1, due: nov(20)), dueDayOffset: 2),
+      ]),
+    ];
+    for (final text in texts) {
+      expect(copyProblems(text), isEmpty, reason: text);
+    }
   });
 
   test('놓지 않은 시간: 지금 뒤 마감인 남은 일의 작업 시간에서 남은 확정 블록을 뺀다', () {
