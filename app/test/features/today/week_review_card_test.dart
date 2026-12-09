@@ -1,5 +1,6 @@
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,10 +54,15 @@ void main() {
     });
   }
 
-  testWidgets('할 일을 체크하면 남은 수가 바뀌고, 풀면 남은 일로 돌린다', (tester) async {
+  testWidgets('할 일을 체크하면 남은 수와 연속 달성이 바뀌고, 풀면 남은 일로 돌린다', (tester) async {
     final (app, _) = await pumpHome(tester, textScale: 2.0);
     tester.semantics.tap(find.semantics.byLabel('이번 주 돌아보기 열기'));
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.byType(WeekStreakCircles));
+    expect(find.text('오늘 할 일을 다 끝내면 기록이 시작돼요'), findsOneWidget);
+    expect(find.text('남은 할 일은 1개예요'), findsOneWidget);
+    const past = '화 할 일 없음, 수 할 일 없음, 목 할 일 없음, 금 할 일 없음, 토 할 일 없음, 일 할 일 없음, ';
+    expect(find.semantics.byLabel('$past오늘 남음'), findsOneWidget);
     await scrollTo(tester, find.text('이번 주 남은 할 일 1개'));
     final row = find.semantics.byLabel('과제 1, D-4');
 
@@ -65,6 +71,10 @@ void main() {
     await tester.tap(find.text('건너뛰기'));
     await tester.pumpAndSettle();
     expect(find.text('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
+    await scrollTo(tester, find.byType(WeekStreakCircles));
+    expect(find.text('1일 연속 오늘 할 일을 다 끝냈어요'), findsOneWidget);
+    expect(find.semantics.byLabel('$past오늘 끝냄'), findsOneWidget);
+    await scrollTo(tester, find.text('이번 주 할 일을 모두 끝냈어요'));
 
     tester.semantics.tap(row);
     await tester.pumpAndSettle();

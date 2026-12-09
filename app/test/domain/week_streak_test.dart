@@ -213,4 +213,30 @@ void main() {
       expect(streakDayText(nov(16), today: today), '월');
     });
   });
+
+  test('카드는 최근 6일과 오늘의 원을 날짜와 함께 두고, 세는 범위 안에서 기록을 센다', () {
+    final streak = summarizeStreak(
+      [
+        for (var back = 1; back <= 60; back++)
+          block(1, 20 - back, 9, PlanBlockStatus.done),
+      ],
+      [entry(1)],
+      today: today,
+      dayBoundaryMin: boundary,
+    );
+    expect(streak.circles.map((c) => c.date.day), [14, 15, 16, 17, 18, 19, 20]);
+    expect(streak.circles.map((c) => c.day), [
+      ...List.filled(6, StreakDay.done),
+      StreakDay.empty,
+    ]);
+    expect(streak.copy.fact, '56일 연속 오늘 할 일을 다 끝냈어요');
+    expect(
+      streakCirclesLabel([
+        (date: nov(18), day: StreakDay.notDone),
+        (date: nov(19), day: StreakDay.empty),
+        (date: today, day: StreakDay.notDone),
+      ]),
+      '수 못 끝냄, 목 할 일 없음, 오늘 남음',
+    );
+  });
 }

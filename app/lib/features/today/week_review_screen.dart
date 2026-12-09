@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_rate_chart.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/weekend_compare_bars.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,7 @@ class WeekReviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tallies = ref.watch(weekTalliesProvider).value;
+    final streak = ref.watch(weekStreakProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
     final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
@@ -57,6 +59,25 @@ class WeekReviewScreen extends ConsumerWidget {
                   Text(weekChangeTextOf(tallies), style: AppText.heading),
                   const SizedBox(height: AppSpace.s16),
                   _ChartCard(child: WeekRateChart(tallies: tallies)),
+                ],
+                if (streak != null) ...[
+                  const SizedBox(height: AppSpace.s16),
+                  _ChartCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(streak.copy.fact, style: AppText.title),
+                        Text(
+                          streak.copy.meaning,
+                          style: AppText.title.copyWith(
+                            color: AppColors.dark.accent,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpace.s16),
+                        WeekStreakCircles(circles: streak.circles),
+                      ],
+                    ),
+                  ),
                 ],
                 if (weekend != null) ...[
                   const SizedBox(height: AppSpace.s32),

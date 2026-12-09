@@ -2,7 +2,9 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
+import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_streak.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,6 +127,60 @@ final weekReviewCardProvider = Provider<AsyncValue<WeekReviewCardContent>>((
               dayBoundaryMin: home.dayBoundaryMin,
             ),
           ),
+        ),
+      ),
+    (AsyncError(:final error, :final stackTrace), _) ||
+    (
+      _,
+      AsyncError(:final error, :final stackTrace),
+    ) => AsyncError(error, stackTrace),
+    _ => const AsyncLoading(),
+  };
+});
+
+/// 연속 달성이 보는 날들의 일정. 키는 오늘의 논리적 날짜와 하루 경계라, 1분마다 바뀌는 시각이 아니라 날이 바뀔
+/// 때만 다시 읽는다.
+final _streakScheduleProvider = StreamProvider.autoDispose
+    .family<Schedule, ({DateTime today, int dayBoundaryMin})>((ref, key) {
+      final (:today, :dayBoundaryMin) = key;
+      return ref
+          .watch(scheduleRepositoryProvider)
+          .watch(
+            start: logicalDayStart(
+              DateTime(
+                today.year,
+                today.month,
+                today.day - Defaults.streakLookbackDays,
+              ),
+              dayBoundaryMin: dayBoundaryMin,
+            ),
+            end: logicalDayEnd(today, dayBoundaryMin: dayBoundaryMin),
+          );
+    });
+
+/// 이번 주 돌아보기의 연속 달성(decisions.md 2026-12-09의 연속 달성). 할 일과 지난 [Defaults.streakLookbackDays]일의
+/// 블록을 읽는다. 할 일을 체크하면 두 스트림이 바뀌어 바로 다시 센다.
+final weekStreakProvider = Provider.autoDispose<AsyncValue<WeekStreak>>((ref) {
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  final today = ref.watch(
+    minuteClockProvider.select(
+      (now) => logicalDate(now, dayBoundaryMin: boundary),
+    ),
+  );
+  final schedule = ref.watch(
+    _streakScheduleProvider((today: today, dayBoundaryMin: boundary)),
+  );
+  final tasks = ref.watch(taskEntriesProvider);
+  return switch ((schedule, tasks)) {
+    (AsyncData(value: final schedule), AsyncData(value: final tasks)) =>
+      AsyncData(
+        summarizeStreak(
+          schedule.planBlocks,
+          tasks,
+          today: today,
+          dayBoundaryMin: boundary,
         ),
       ),
     (AsyncError(:final error, :final stackTrace), _) ||
