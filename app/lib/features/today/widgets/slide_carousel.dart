@@ -1,6 +1,7 @@
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 /// 이번 주 돌아보기의 슬라이드 한 자리(docs/screens.md '이번 주 돌아보기'의 슬라이드). 좌우 가장자리 세로 가운데의
@@ -11,6 +12,9 @@ import 'package:material_ui/material_ui.dart';
 /// 바꿔 다시 그린다. 슬라이드는 장 수와 관계없이 늘 좌우를 [inset]만큼 비워 그린다(장이 늘거나 줄어도 내용이
 /// 옮겨지지 않게). 삼각형은 그 빈자리 가운데에 그리고, 48pt 누르는 자리의 안쪽 절반은 내용 가장자리에 겹친다.
 /// 그래서 슬라이드의 좌우 가장자리 세로 가운데에는 누르는 것을 두지 않는다.
+///
+/// 좌우로 밀어도 넘긴다. 가로로 [swipeMin] 이상, 세로보다 많이 밀었을 때만 넘겨 화면의 세로 스크롤과 부딪히지
+/// 않는다(기획 명세 2판 '넘기는 방법').
 ///
 /// 사용자가 넘겼을 때만 가로로 미끄러지며 바뀐다(`slide`). 할 일을 체크해 숫자가 바뀌는 등 부르는 쪽이 [index]나
 /// [count]를 바꾸면 미끄러지지 않고 바로 바꾼다(읽는 도중에 화면이 움직이지 않게). 높이는 늘 부드럽게 맞춘다.
@@ -30,6 +34,9 @@ class SlideCarousel extends StatefulWidget {
   /// 효과는 두지 않는다. 부르는 쪽은 build에서 읽어 둔 값만 쓴다.
   final IndexedWidgetBuilder itemBuilder;
   final ValueChanged<int> onSelect;
+
+  /// 넘기는 데 필요한 가로 밀기(기획 명세의 임시값 60px).
+  static const double swipeMin = 60;
 
   /// 슬라이드 좌우의 빈자리. 누르는 자리(48pt)를 통째로 비우면 좁은 폰에서 그래프 폭이 모자라 절반만 비운다.
   static const double inset = AppSize.minTouch / 2;
@@ -70,6 +77,24 @@ class _SlideCarouselState extends State<SlideCarousel>
 
   int get _count => widget.count;
   int get _index => widget.index;
+
+  /// 밀기를 시작한 곳(손가락이 닿은 곳)과 마지막 곳. 밀기가 끝나면 둘의 차이로 넘길지 정한다.
+  Offset? _dragFrom;
+  Offset? _dragTo;
+
+  void _onDragEnd(DragEndDetails _) {
+    final (from, to) = (_dragFrom, _dragTo);
+    _dragFrom = _dragTo = null;
+    if (from == null || to == null) return;
+    final delta = to - from;
+    if (delta.dx.abs() < SlideCarousel.swipeMin ||
+        delta.dx.abs() <= delta.dy.abs()) {
+      return;
+    }
+    // 왼쪽으로 밀면 다음 장, 오른쪽으로 밀면 이전 장.
+    final direction = delta.dx < 0 ? 1 : -1;
+    _select((_index + direction + _count) % _count, direction);
+  }
 
   void _select(int to, int direction) {
     _sent = to;
@@ -184,7 +209,18 @@ class _SlideCarouselState extends State<SlideCarousel>
         Stack(
           alignment: Alignment.center,
           children: [
-            slide,
+            // 손가락이 닿은 곳부터 재야 하므로 시작을 down으로 둔다(기본값은 움직임을 알아챈 곳부터 잼).
+            // 가로 밀기는 세로보다 가로로 먼저 움직일 때만 받으므로 세로 스크롤은 목록이 그대로 받는다.
+            GestureDetector(
+              dragStartBehavior: DragStartBehavior.down,
+              onHorizontalDragStart: (details) =>
+                  _dragFrom = _dragTo = details.globalPosition,
+              onHorizontalDragUpdate: (details) =>
+                  _dragTo = details.globalPosition,
+              onHorizontalDragEnd: _onDragEnd,
+              onHorizontalDragCancel: () => _dragFrom = _dragTo = null,
+              child: slide,
+            ),
             Positioned(
               left: 0,
               child: _arrowButton(
