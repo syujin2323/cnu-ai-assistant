@@ -176,7 +176,8 @@ Future<void> fetchRemoteConfigAfterLaunch(ProviderContainer container) async {
     container.read(lmsAutoSyncProvider).start();
     // LMS에서 새로 받은 할 일이 마감 48시간 안이라 빈 자리만으로 다 놓을 수 없으면 02 홈에 재배치안을 띄운다.
     container.read(lmsUrgentWatcherProvider);
-    // 사용 지표는 켠 사람만 보내고, 앱을 켤 때와 돌아올 때 지난 날의 숫자를 보낸다(data/metrics_reporter.dart).
+    // 사용 지표는 켠 사람만 보내고, 앱을 켤 때와 돌아올 때 지난 날의 숫자와 지난주 지킨 비율을 보낸다
+    // (data/metrics_reporter.dart, data/week_rate_reporter.dart).
     container.read(metricsAutoSendProvider).start();
     // 켤 때마다 등록해 작업 설정을 맞춘다. 던지지 않고, 화면은 기다리지 않는다(platform/background.dart).
     unawaited(scheduleBackgroundSync());

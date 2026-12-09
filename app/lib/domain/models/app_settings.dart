@@ -25,6 +25,7 @@ abstract final class SettingKeys {
   static const metricsLastSentOn = 'metricsLastSentOn';
   static const metricsSuggestedDays = 'metricsSuggestedDays';
   static const metricsConfirmedDays = 'metricsConfirmedDays';
+  static const weekRateSentFor = 'weekRateSentFor';
   static const lmsSessionState = 'lmsSessionState';
   static const lmsLastSuccessAt = 'lmsLastSuccessAt';
   static const lmsLastConnectedAt = 'lmsLastConnectedAt';
@@ -49,6 +50,7 @@ abstract final class SettingKeys {
     metricsLastSentOn,
     metricsSuggestedDays,
     metricsConfirmedDays,
+    weekRateSentFor,
     lmsSessionState,
     lmsLastSuccessAt,
     lmsLastConnectedAt,
@@ -76,6 +78,7 @@ class AppSettings {
     required this.metricsLastSentOn,
     required this.metricsSuggestedDays,
     required this.metricsConfirmedDays,
+    required this.weekRateSentFor,
     required this.lmsSessionState,
     required this.lmsLastSuccessAt,
     required this.lmsLastConnectedAt,
@@ -101,6 +104,7 @@ class AppSettings {
     metricsLastSentOn: null,
     metricsSuggestedDays: [],
     metricsConfirmedDays: [],
+    weekRateSentFor: null,
     lmsSessionState: LmsSessionState.disconnected,
     lmsLastSuccessAt: null,
     lmsLastConnectedAt: null,
@@ -145,6 +149,9 @@ class AppSettings {
       metricsConfirmedDays:
           _isoDatesOrNull(values[SettingKeys.metricsConfirmedDays]) ??
           d.metricsConfirmedDays,
+      weekRateSentFor:
+          _isoDateOrNull(values[SettingKeys.weekRateSentFor]) ??
+          d.weekRateSentFor,
       lmsSessionState:
           tryEnumFromSnake(
             LmsSessionState.values,
@@ -225,6 +232,10 @@ class AppSettings {
   /// 켠 동안 이 둘의 확정을 적어 두었다가 지표의 `planConfirmed`에 함께 쓴다. 지표를 끄면 비운다.
   final List<String> metricsConfirmedDays;
 
+  /// (R1) 지난주 지킨 비율을 보낸 주의 월요일(`YYYY-MM-DD`). 보내기 전에 적으므로 이 주는 다시 보내지 않는다
+  /// (`data/week_rate_reporter.dart`). 사용 지표를 다시 켤 때 지난주 월요일로 적어 꺼 둔 동안의 주를 보내지 않는다.
+  final String? weekRateSentFor;
+
   /// LMS 세션 상태.
   final LmsSessionState lmsSessionState;
 
@@ -295,7 +306,9 @@ class AppSettings {
         value == null ? null : encodeDateTime(_require<DateTime>(key, value)),
       SettingKeys.aiConsentVersion =>
         value == null ? null : _requirePositiveInt(key, value),
-      SettingKeys.aiLimitReachedOn || SettingKeys.metricsLastSentOn =>
+      SettingKeys.aiLimitReachedOn ||
+      SettingKeys.metricsLastSentOn ||
+      SettingKeys.weekRateSentFor =>
         value == null ? null : _requireIsoDate(key, value),
       SettingKeys.lmsSessionState => snakeName(
         _require<LmsSessionState>(key, value),
@@ -323,6 +336,7 @@ class AppSettings {
     SettingKeys.metricsLastSentOn => metricsLastSentOn,
     SettingKeys.metricsSuggestedDays => metricsSuggestedDays,
     SettingKeys.metricsConfirmedDays => metricsConfirmedDays,
+    SettingKeys.weekRateSentFor => weekRateSentFor,
     SettingKeys.lmsSessionState => lmsSessionState,
     SettingKeys.lmsLastSuccessAt => lmsLastSuccessAt,
     SettingKeys.lmsLastConnectedAt => lmsLastConnectedAt,
@@ -349,6 +363,7 @@ class AppSettings {
     Object? metricsLastSentOn = _keep,
     List<String>? metricsSuggestedDays,
     List<String>? metricsConfirmedDays,
+    Object? weekRateSentFor = _keep,
     LmsSessionState? lmsSessionState,
     Object? lmsLastSuccessAt = _keep,
     Object? lmsLastConnectedAt = _keep,
@@ -382,6 +397,9 @@ class AppSettings {
           : metricsLastSentOn as String?,
       metricsSuggestedDays: metricsSuggestedDays ?? this.metricsSuggestedDays,
       metricsConfirmedDays: metricsConfirmedDays ?? this.metricsConfirmedDays,
+      weekRateSentFor: identical(weekRateSentFor, _keep)
+          ? this.weekRateSentFor
+          : weekRateSentFor as String?,
       lmsSessionState: lmsSessionState ?? this.lmsSessionState,
       lmsLastSuccessAt: identical(lmsLastSuccessAt, _keep)
           ? this.lmsLastSuccessAt
@@ -419,6 +437,7 @@ class AppSettings {
       other.metricsLastSentOn == metricsLastSentOn &&
       _sameStrings(other.metricsSuggestedDays, metricsSuggestedDays) &&
       _sameStrings(other.metricsConfirmedDays, metricsConfirmedDays) &&
+      other.weekRateSentFor == weekRateSentFor &&
       other.lmsSessionState == lmsSessionState &&
       other.lmsLastSuccessAt == lmsLastSuccessAt &&
       other.lmsLastConnectedAt == lmsLastConnectedAt &&
@@ -443,6 +462,7 @@ class AppSettings {
     metricsLastSentOn,
     Object.hashAll(metricsSuggestedDays),
     Object.hashAll(metricsConfirmedDays),
+    weekRateSentFor,
     lmsSessionState,
     lmsLastSuccessAt,
     lmsLastConnectedAt,

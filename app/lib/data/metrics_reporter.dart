@@ -21,6 +21,7 @@ import 'package:cnu_ai_assistant/data/repositories/metrics_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
+import 'package:cnu_ai_assistant/data/week_rate_reporter.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
@@ -261,9 +262,15 @@ class MetricsAutoSend {
   }
 }
 
-/// 앱의 지표 보내기 계기.
+/// 앱의 지표 보내기 계기. 같은 계기에 지난주 지킨 비율 보내기(`data/week_rate_reporter.dart`)도 돈다. 둘 다 사용 지표
+/// 스위치를 따르고 던지지 않는다.
 final metricsAutoSendProvider = Provider<MetricsAutoSend>((ref) {
-  final auto = MetricsAutoSend(() => ref.read(metricsReporterProvider).run());
+  final auto = MetricsAutoSend(
+    () => Future.wait([
+      ref.read(metricsReporterProvider).run(),
+      ref.read(weekRateReporterProvider).run(),
+    ]),
+  );
   ref.onDispose(auto.dispose);
   return auto;
 });
