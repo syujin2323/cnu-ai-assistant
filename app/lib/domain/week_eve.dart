@@ -48,17 +48,17 @@ EveLoad? summarizeEve(
         ),
       )
       .where(
-        (task) =>
-            task.days >= 2 &&
-            task.days <= Defaults.eveMaxDays &&
-            task.minutes > 0,
+        (candidate) =>
+            candidate.days >= 2 &&
+            candidate.days <= Defaults.eveMaxDays &&
+            candidate.minutes > 0,
       )
       .toList();
   if (candidates.isEmpty) return null;
-  final days = candidates.map((task) => task.days).reduce(math.min);
+  final days = candidates.map((candidate) => candidate.days).reduce(math.min);
   final pileMin = candidates
-      .where((task) => task.days == days)
-      .fold(0, (sum, task) => sum + task.minutes);
+      .where((candidate) => candidate.days == days)
+      .fold(0, (sum, candidate) => sum + candidate.minutes);
   return (
     days: days,
     pileMin: pileMin,
