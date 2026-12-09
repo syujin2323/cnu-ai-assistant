@@ -83,6 +83,21 @@ void main() {
     expect((await event(id))!.leisure, isTrue);
   });
 
+  test('여가 표시를 바꾸고 되돌리면 직전 값이다. 같은 값이거나 없는 일정이면 false이고 기록을 남기지 않는다', () async {
+    final id = await addMeeting();
+    expect(_ok(await repository.setLeisure(id, true, now: now)), isTrue);
+    expect((await event(id))!.leisure, isTrue);
+    expect(_ok(await undo.undoLast(now: now)), isTrue);
+    expect((await event(id))!.leisure, isNull);
+
+    expect(_ok(await repository.setLeisure(id, false, now: now)), isTrue);
+    expect(_ok(await repository.setLeisure(id, false, now: now)), isFalse);
+    expect(_ok(await repository.setLeisure(id + 1, true, now: now)), isFalse);
+    // 앞의 두 false는 기록을 덮지 않아 false로 바꾼 것을 되돌린다.
+    expect(_ok(await undo.undoLast(now: now)), isTrue);
+    expect((await event(id))!.leisure, isNull);
+  });
+
   test('고치면 모든 값을 바꾸고 되돌리면 이전 값으로 돌아간다', () async {
     final id = await addMeeting();
     final later = start.add(const Duration(hours: 2));

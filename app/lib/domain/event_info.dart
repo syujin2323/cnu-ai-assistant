@@ -2,10 +2,12 @@
 //
 // 02 홈·09 일간·11 주간에서 수업·일정·고정 일정을 누르면 여는 시트의 머리(종류, 제목, 날짜·시각·장소)와, 수업이면
 // 그날만 바꿀 수 있는지와 지금 바뀐 것을 정한다. 지난 수업과 보강은 바꾸지 않고 안내만 둔다(공휴일에도 수업은
-// 그대로라 막지 않는다. 쉬면 사용자가 휴강을 고른다). 문구는 최종 프로토타입의 문구다(임시). 그리기는
-// `design/widgets/event_info_sheet.dart`, 동작은 `features/today/event_info_actions.dart`가 한다.
+// 그대로라 막지 않는다. 쉬면 사용자가 휴강을 고른다). 일정이면 여가 일정인지(스위치 값)도 정한다. 문구는 최종
+// 프로토타입의 문구다(임시). 그리기는 `design/widgets/event_info_sheet.dart`, 동작은
+// `features/today/event_info_actions.dart`가 한다.
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/event_leisure.dart';
 import 'package:cnu_ai_assistant/domain/models/class_exception.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
@@ -42,6 +44,7 @@ final class EventInfoContent {
     this.lockText,
     this.canEditBySpeech = false,
     this.courseId,
+    this.leisure,
   });
 
   final EventInfoKind kind;
@@ -74,6 +77,10 @@ final class EventInfoContent {
 
   /// 수업 하루를 바꿀 수 있는지.
   bool get canChange => changeLabel != null;
+
+  /// 일정이면 여가 일정인지(시트의 '여가 일정' 스위치 값. `domain/event_leisure.dart`의 [isLeisure]).
+  /// 수업·고정 일정은 스위치가 없어 null이다.
+  final bool? leisure;
 
   /// 일정을 [말로 바꾸기]로 06 AI 비서에서 바꿀 수 있는지. 06은 오늘부터의 일정만 바꾸기 대상으로 찾으므로 지난
   /// 날의 일정(논리적 하루로 셈, 종일 일정은 끝날로 셈)은 false다. 수업·고정 일정도 false다.
@@ -167,6 +174,7 @@ EventInfoContent eventInfoContent(
         ),
         date: first,
         canEditBySpeech: !last.isBefore(today),
+        leisure: isLeisure(event),
       );
     case EventItem(:final event):
       return EventInfoContent(
@@ -177,6 +185,7 @@ EventInfoContent eventInfoContent(
         dayWord: word,
         date: day,
         canEditBySpeech: !day.isBefore(today),
+        leisure: isLeisure(event),
       );
     case FixedItem(:final block):
       return EventInfoContent(

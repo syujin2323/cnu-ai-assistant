@@ -6,6 +6,7 @@ import 'package:cnu_ai_assistant/domain/event_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/pump_app.dart' show phonePortrait;
 import '../../helpers/sheet_harness.dart';
 
 final day = DateTime(2026, 11, 16);
@@ -23,16 +24,19 @@ EventInfoContent lesson({ClassDayChange? change, String? lockText}) =>
       lockText: lockText,
     );
 
-EventInfoContent eventContent({bool canEditBySpeech = true}) =>
-    EventInfoContent(
-      kind: EventInfoKind.event,
-      kicker: '개인 일정',
-      title: '상담',
-      time: '11월 16일 (월) · 15:00–15:30 · 학생회관',
-      dayWord: '오늘',
-      date: day,
-      canEditBySpeech: canEditBySpeech,
-    );
+EventInfoContent eventContent({
+  bool canEditBySpeech = true,
+  bool leisure = false,
+}) => EventInfoContent(
+  kind: EventInfoKind.event,
+  kicker: '개인 일정',
+  title: '상담',
+  time: '11월 16일 (월) · 15:00–15:30 · 학생회관',
+  dayWord: '오늘',
+  date: day,
+  canEditBySpeech: canEditBySpeech,
+  leisure: leisure,
+);
 
 final event = eventContent();
 
@@ -49,11 +53,13 @@ Future<SheetHarness> pumpSheet(
   WidgetTester tester,
   EventInfoContent content, {
   double textScale = 1,
+  Size size = phonePortrait,
 }) async {
   final harness = await pumpSheetHarness(
     tester,
     (context, ref) => showEventInfoSheet(context, MotionLevel.off, content),
     textScale: textScale,
+    size: size,
   );
   await harness.open();
   return harness;
@@ -77,6 +83,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('말로 바꾸기'), findsNothing);
+    expect(find.text('여가 일정'), findsNothing);
 
     await tester.tap(find.text('휴강'));
     await tester.pumpAndSettle();
@@ -169,6 +176,20 @@ void main() {
     await harness.dispose();
   });
 
+  testWidgets('일정은 여가 일정 스위치를 지금 값으로 보이고, 누르면 반대 값을 돌려준다', (tester) async {
+    for (final leisure in [false, true]) {
+      final harness = await pumpSheet(tester, eventContent(leisure: leisure));
+      expect(tester.widget<Switch>(find.byType(Switch)).value, leisure);
+      await tester.tap(find.text('여가 일정'));
+      await tester.pumpAndSettle();
+      expect(
+        harness.result,
+        isA<SetEventLeisure>().having((a) => a.leisure, 'leisure', !leisure),
+      );
+      await harness.dispose();
+    }
+  });
+
   testWidgets('지난 일정은 [말로 바꾸기] 없이 [지우기]만 둔다', (tester) async {
     final harness = await pumpSheet(
       tester,
@@ -185,6 +206,7 @@ void main() {
     final harness = await pumpSheet(tester, fixed);
     expect(find.text('매주 반복하는 고정 일정이에요'), findsOneWidget);
     expect(find.text('말로 바꾸기'), findsNothing);
+    expect(find.text('여가 일정'), findsNothing);
     await tester.tap(find.text('시간표·고정 일정에서 바꾸기'));
     await tester.pumpAndSettle();
     expect(harness.result, isA<OpenFixedBlocks>());
@@ -215,5 +237,14 @@ void main() {
       }
       await harness.dispose();
     }
+    // 가장 좁은 폰(320pt)에서도 여가 일정 스위치 줄이 넘치지 않는다.
+    final narrow = await pumpSheet(
+      tester,
+      event,
+      textScale: 2,
+      size: const Size(320, 640),
+    );
+    expect(find.text('여가 일정'), findsOneWidget);
+    await narrow.dispose();
   });
 }
