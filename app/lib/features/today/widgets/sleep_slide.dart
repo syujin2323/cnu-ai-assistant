@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/guide_line.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 수면 장의 그래프(기획 명세 2판 '슬라이드 2'). 오늘 밤부터 내일 아침까지의 가로 시간축 위에 미룰 때와 지금
@@ -63,21 +64,7 @@ class SleepSlide extends StatelessWidget {
         const SizedBox(height: AppSpace.s4),
         ExcludeSemantics(child: _HourTicks(axis: axis)),
         const SizedBox(height: AppSpace.s12),
-        Row(
-          children: [
-            CustomPaint(
-              size: const Size(16, 12),
-              painter: _LegendDashPainter(colors.guide),
-            ),
-            const SizedBox(width: AppSpace.s8),
-            Flexible(
-              child: Text(
-                '목표 수면 ${durationText(Defaults.sleepTargetMin)}',
-                style: AppText.small.copyWith(color: colors.muted),
-              ),
-            ),
-          ],
-        ),
+        GuideLegend(label: '목표 수면 ${durationText(Defaults.sleepTargetMin)}'),
       ],
     );
   }
@@ -188,7 +175,7 @@ class _TrackPainter extends CustomPainter {
         Paint()..color = bar,
       );
     }
-    _drawDashes(
+    drawGuideLine(
       canvas,
       from: Offset(guide * size.width, -AppSpace.s4),
       to: Offset(guide * size.width, size.height + AppSpace.s4),
@@ -204,46 +191,6 @@ class _TrackPainter extends CustomPainter {
       track != old.track ||
       bar != old.bar ||
       line != old.line;
-}
-
-/// 범례의 짧은 가로 점선.
-class _LegendDashPainter extends CustomPainter {
-  const _LegendDashPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) => _drawDashes(
-    canvas,
-    from: Offset(0, size.height / 2),
-    to: Offset(size.width, size.height / 2),
-    color: color,
-  );
-
-  @override
-  bool shouldRepaint(_LegendDashPainter old) => color != old.color;
-}
-
-/// [from]에서 [to]까지 곧은 점선. 점은 선 굵기의 3배, 틈은 2배다(`DashedBorderPainter`와 같음).
-void _drawDashes(
-  Canvas canvas, {
-  required Offset from,
-  required Offset to,
-  required Color color,
-}) {
-  const width = 1.5;
-  const dash = width * 3;
-  const period = dash + width * 2;
-  final paint = Paint()
-    ..color = color
-    ..strokeWidth = width;
-  final length = (to - from).distance;
-  final direction = (to - from) / length;
-  final starts = Iterable.generate((length / period).ceil(), (i) => i * period);
-  for (final at in starts) {
-    final end = math.min(at + dash, length);
-    canvas.drawLine(from + direction * at, from + direction * end, paint);
-  }
 }
 
 /// 시간축 아래의 시각 눈금('23', '0', '1' …). 글자가 겹치지 않을 만큼 건너뛰어 쓰고, 글자 가운데를 그 시각
