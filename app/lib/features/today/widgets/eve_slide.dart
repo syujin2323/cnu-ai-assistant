@@ -5,6 +5,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_eve.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/guide_line.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/slide_parts.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +60,13 @@ class EveSlide extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.s4),
         ExcludeSemantics(
-          child: _DayLabels(count: days.length, today: today),
+          child: SlideDayLabels(
+            dates: List.generate(
+              days.length,
+              (i) => DateTime(today.year, today.month, today.day + i),
+            ),
+            today: today,
+          ),
         ),
         const SizedBox(height: AppSpace.s12),
         GuideLegend(label: '하루 기준 ${durationText(Defaults.eveLineMin)}'),
@@ -192,41 +199,4 @@ class _BarsPainter extends CustomPainter {
       overflow != old.overflow ||
       split != old.split ||
       line != old.line;
-}
-
-/// 막대 아래 날 이름. 오늘은 '오늘', 그 뒤는 요일 한 글자다. 칸이 좁으면 글자를 줄인다.
-class _DayLabels extends StatelessWidget {
-  const _DayLabels({required this.count, required this.today});
-
-  final int count;
-  final DateTime today;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = AppText.caption.copyWith(color: AppColors.of(context).muted);
-    return Row(
-      children: List.generate(
-        count,
-        (day) => Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              day == 0
-                  ? '오늘'
-                  : weekdayText(
-                      DateTime(
-                        today.year,
-                        today.month,
-                        today.day + day,
-                      ).weekday,
-                    ),
-              maxLines: 1,
-              softWrap: false,
-              style: style,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

@@ -6,6 +6,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/event.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_promise.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/slide_parts.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
@@ -54,7 +55,7 @@ class PromiseSlide extends StatelessWidget {
       ),
     );
     // 범례 한 줄: 띠의 색 칸과 제목(한 줄, 넘치면 말줄임).
-    Widget key(Color fill, String title, {Color? line}) => Row(
+    Widget legendRow(Color fill, String title, {Color? line}) => Row(
       children: [
         ExcludeSemantics(
           child: DecoratedBox(
@@ -80,51 +81,40 @@ class PromiseSlide extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Row(
+        SlideValueRow(
           label: '미룰 때',
           value: '겹침 ${durationText(promise.overlapMin)}',
-          strip: strip(late: true),
+          child: strip(late: true),
         ),
         const SizedBox(height: AppSpace.s16),
-        _Row(label: '미리 하면', value: '겹침 없음', strip: strip(late: false)),
+        SlideValueRow(
+          label: '미리 하면',
+          value: '겹침 없음',
+          child: strip(late: false),
+        ),
         const SizedBox(height: AppSpace.s4),
-        // 시각 축은 양 끝에, 날 축은 칸마다 가운데에 쓰고 자리보다 길면 줄인다.
         ExcludeSemantics(
-          child: Row(
-            children: [
-              for (final (i, text) in axis.labels.indexed)
-                Expanded(
-                  child: Align(
-                    alignment: !axis.hours
-                        ? Alignment.center
-                        : (i == 0
-                              ? Alignment.centerLeft
-                              : Alignment.centerRight),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        style: AppText.caption.copyWith(color: colors.muted),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          child: switch (axis.dates) {
+            final dates? => SlideDayLabels(dates: dates, today: today),
+            null => _HourLabels(axis: axis),
+          },
         ),
         const SizedBox(height: AppSpace.s12),
-        key(colors.personalTint, event.title, line: colors.personalInk),
+        legendRow(
+          colors.personalTint,
+          event.title.trim(),
+          line: colors.personalInk,
+        ),
         const SizedBox(height: AppSpace.s4),
-        key(colors.alert, promise.task.task.title),
+        legendRow(colors.alert, promise.task.task.title),
       ],
     );
   }
 }
 
-/// 띠의 축. [labels]는 시각 축이면 양 끝 시각 둘, 날 축이면 날마다 한 칸의 날 이름이다.
+/// 띠의 축. [dates]가 없으면 시각 축(양 끝이 정시), 있으면 그 날들의 날 축(날마다 한 칸)이다.
 final class _Axis {
-  const _Axis(this.start, this.end, this.labels, {required this.hours});
+  const _Axis(this.start, this.end, {this.dates});
 
   /// [event]를 그리는 축.
   factory _Axis.of(
@@ -138,19 +128,11 @@ final class _Axis {
     final first = dateOf(event.startAt);
     final last = dateOf(event.endAt.subtract(const Duration(minutes: 1)));
     if (!event.allDay && first == last) {
-      final from = _floorHour(event.startAt).subtract(const Duration(hours: 1));
-      // 끝을 정시로 올리고 한 시간 더 둔다.
-      final to = _floorHour(event.endAt.subtract(const Duration(minutes: 1)))
-          .add(const Duration(hours: 2));
+      // 앞은 정시로 내리고 뒤는 정시로 올려 한 시간씩 더 둔다.
       return _Axis(
-        from,
-        to,
-        // 자정에 끝나는 축은 '24:00'으로 쓴다.
-        [
-          hhmmText(from.hour * 60),
-          hhmmText(to.hour == 0 ? 1440 : to.hour * 60),
-        ],
-        hours: true,
+        _floorHour(event.startAt).subtract(const Duration(hours: 1)),
+        _floorHour(event.endAt.subtract(const Duration(minutes: 1)))
+            .add(const Duration(hours: 2)),
       );
     }
     final lastShown = DateTime(
@@ -159,35 +141,29 @@ final class _Axis {
       today.day + Defaults.eveMaxDays,
     );
     final from = first.isBefore(today) ? today : first;
-    // 겹치는 날은 이 범위 안이라 비지 않지만, 어긋난 값에도 한 칸은 남긴다.
-    final until = last.isAfter(lastShown)
-        ? lastShown
-        : (last.isBefore(from) ? from : last);
-    final dates = [
-      for (
-        var date = from;
-        !date.isAfter(until);
-        date = DateTime(date.year, date.month, date.day + 1)
-      )
-        date,
-    ];
+    final until = last.isAfter(lastShown) ? lastShown : last;
+    // 앱의 시각은 한국 벽시계 값이라 하루는 늘 1440분이다. 겹치는 날이 이 범위 안이라 비지 않지만, 어긋난
+    // 값에도 한 칸은 남긴다.
+    final count = math.max(
+      1,
+      until.difference(from).inMinutes ~/ Duration.minutesPerDay + 1,
+    );
+    final dates = List.generate(
+      count,
+      (i) => DateTime(from.year, from.month, from.day + i),
+    );
     return _Axis(
-      logicalDayStart(from, dayBoundaryMin: dayBoundaryMin),
-      logicalDayEnd(until, dayBoundaryMin: dayBoundaryMin),
-      [
-        for (final date in dates)
-          date == today ? '오늘' : weekdayText(date.weekday),
-      ],
-      hours: false,
+      logicalDayStart(dates.first, dayBoundaryMin: dayBoundaryMin),
+      logicalDayEnd(dates.last, dayBoundaryMin: dayBoundaryMin),
+      dates: dates,
     );
   }
 
   final DateTime start;
   final DateTime end;
-  final List<String> labels;
 
-  /// 시각 축이면 true(글자를 양 끝에 붙임), 날 축이면 false(칸 가운데).
-  final bool hours;
+  /// 날 축의 날들(논리적 날짜). 시각 축이면 null이다.
+  final List<DateTime>? dates;
 
   static DateTime _floorHour(DateTime at) =>
       DateTime(at.year, at.month, at.day, at.hour);
@@ -203,41 +179,26 @@ final class _Axis {
       );
 }
 
-/// 띠 한 줄: 이름과 겹치는 시간, 그 아래 띠.
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.value, required this.strip});
+/// 시각 축 아래 양 끝의 시각('18:00', '22:00'). 자정에 끝나는 축은 '24:00'이고, 자리보다 길면 줄인다.
+class _HourLabels extends StatelessWidget {
+  const _HourLabels({required this.axis});
 
-  final String label;
-  final String value;
-  final Widget strip;
+  final _Axis axis;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final style = AppText.caption.copyWith(color: AppColors.of(context).muted);
+    final end = axis.end.hour;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppText.small.copyWith(color: colors.muted),
-              ),
+        for (final minute in [axis.start.hour * 60, end == 0 ? 1440 : end * 60])
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(hhmmText(minute), maxLines: 1, style: style),
             ),
-            const SizedBox(width: AppSpace.s8),
-            // 좁은 폭·큰 글자에서는 두 줄로 내려간다('겹침 1시간 / 30분').
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: AppText.body.copyWith(fontWeight: AppText.semibold),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s4),
-        strip,
+          ),
       ],
     );
   }
