@@ -208,6 +208,7 @@ void main() {
       fact: '이번 주 몫을 다 해 뒀어요',
       meaning: '주말은 통째로 쉬어요',
       onTimeLabel: '이번 주',
+      unplacedMin: 0,
       postponeMin: Defaults.weekendBaseMin,
       gainMin: 0,
       satMin: 0,
@@ -217,6 +218,7 @@ void main() {
       fact: '미루면 주말이 3시간 30분 줄어요',
       meaning: '목요일까지 끝내면 토요일은 통째로 쉬어요',
       onTimeLabel: '목요일까지',
+      unplacedMin: 210,
       postponeMin: 990,
       gainMin: 210,
       satMin: 210,
@@ -227,7 +229,7 @@ void main() {
     final over = copy(1500, null, short: 90);
     expect(over.fact, '미루면 주말을 다 써도 모자라요');
     expect(over.meaning, '금요일까지 빈 시간이 1시간 30분 모자라요');
-    expect(over.postponeMin, 0);
+    expect((over.unplacedMin, over.postponeMin), (1500, 0));
     expect((over.gainMin, over.satMin, over.sunMin), (1200, 600, 600));
     final long = copy(700, null);
     expect((long.gainMin, long.satMin, long.sunMin), (700, 600, 100));

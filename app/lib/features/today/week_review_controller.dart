@@ -4,6 +4,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
+import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/domain/week_streak.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
@@ -79,24 +80,78 @@ final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
   );
 });
 
-/// 이번 주 돌아보기의 미루기 방지 슬라이드에 둘 장과 순서. 주말 여유 장은 늘 있으므로 그 장을 계산하지 못하면
-/// 오류가 되고, 화면은 슬라이드 영역을 두지 않는다.
+/// 이번 주 돌아보기의 수면 장 숫자([summarizeSleep]). 오늘과 내일의 하루([dayHomeProvider])와 할 일·규칙을
+/// 읽는다. 장을 보일 까닭이 없으면 null이다.
+final sleepNumbersProvider = Provider.autoDispose<AsyncValue<SleepNumbers?>>((
+  ref,
+) {
+  final now = ref.watch(minuteClockProvider);
+  final boundary =
+      ref.watch(settingsProvider.select((s) => s.value?.dayBoundaryMin)) ??
+      Defaults.dayBoundaryMin;
+  final today = logicalDate(now, dayBoundaryMin: boundary);
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+  final homes = [
+    for (final day in [today, tomorrow]) ref.watch(dayHomeProvider(day)),
+  ];
+  final tasks = ref.watch(taskEntriesProvider);
+  final config = ref.watch(plannerConfigProvider);
+  final failed = [tasks, ...homes].where((value) => value.hasError);
+  if (failed.isNotEmpty) {
+    return AsyncError(failed.first.error!, failed.first.stackTrace!);
+  }
+  final entries = tasks.value;
+  if (entries == null || config == null || homes.any((h) => !h.hasValue)) {
+    return const AsyncLoading();
+  }
+  final days = [for (final home in homes) home.requireValue];
+  return AsyncData(
+    summarizeSleep(
+      entries,
+      now: now,
+      dayBoundaryMin: boundary,
+      // 하루 경계를 넘는 블록은 두 날에 모두 들어 있으므로 한 번만 센다.
+      confirmedMinByTask: sumConfirmedMinByTask(
+        {
+          for (final item in days.expand((day) => day.blocks))
+            item.block.id: item.block,
+        }.values,
+        now,
+      ),
+      config: config,
+      tomorrowFirstAt: firstFixedItemAt(days.last.items),
+    ),
+  );
+});
+
+/// 이번 주 돌아보기의 미루기 방지 슬라이드에 둘 장과 순서(decisions.md 2026-12-09의 슬라이드). 주말 여유 장은
+/// 늘 있으므로 그 장을 계산하지 못하면 오류가 되고, 화면은 슬라이드 영역을 두지 않는다. 다른 장은 계산하지
+/// 못하면 그 장만 빠진다. 모든 장의 계산이 끝날 때까지는 기다린다(늦게 끝난 장이 앞에 끼어들지 않게).
 final weekSlidesProvider =
-    Provider.autoDispose<AsyncValue<List<WeekSlideKind>>>(
-      (ref) => ref
-          .watch(weekendCopyProvider)
-          .whenData(
-            (weekend) => orderSlides([
-              (
-                kind: WeekSlideKind.weekend,
-                weight: slideWeight(
-                  lostMin: weekend.gainMin,
-                  baseMin: Defaults.weekendBaseMin,
-                ),
-              ),
-            ]),
+    Provider.autoDispose<AsyncValue<List<WeekSlideKind>>>((ref) {
+      final weekend = ref.watch(weekendCopyProvider);
+      final sleep = ref.watch(sleepNumbersProvider);
+      if (sleep.isLoading && !sleep.hasValue) return const AsyncLoading();
+      return weekend.whenData(
+        (weekend) => orderSlides([
+          (
+            kind: WeekSlideKind.weekend,
+            weight: slideWeight(
+              lostMin: weekend.unplacedMin,
+              baseMin: Defaults.weekendBaseMin,
+            ),
           ),
-    );
+          if (sleep case AsyncData(value: final sleep?))
+            (
+              kind: WeekSlideKind.sleep,
+              weight: slideWeight(
+                lostMin: sleep.lostSleepMin,
+                baseMin: sleep.usualSleepMin,
+              ),
+            ),
+        ]),
+      );
+    });
 
 /// 사용자가 마지막으로 넘겨 본 장. 이번 주 돌아보기를 닫았다 열면 이 장을 보인다(목록에 없으면 첫 장). 앱이 켜져
 /// 있는 동안만 기억하고, 숫자가 바뀌어 화면이 장을 바꿀 때는 쓰지 않는다(사용자가 넘겼을 때만 씀).
