@@ -1,9 +1,11 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/domain/week_eve.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/eve_slide.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/sleep_slide.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_checklist.dart';
@@ -74,6 +76,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
     final slides = ref.watch(weekSlidesProvider).value;
     final weekend = ref.watch(weekendCopyProvider).value;
     final sleep = ref.watch(sleepNumbersProvider).value;
+    final eve = ref.watch(eveNumbersProvider).value;
     final checklist = ref.watch(weekChecklistProvider).value;
     return WeekReviewTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -127,13 +130,15 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                     idOf: (i) => slides[i],
                     itemBuilder: (context, i) => switch (slides[i]) {
                       WeekSlideKind.weekend => _WeekendSlide(copy: weekend),
-                      // 목록에 수면 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
+                      // 목록에 수면·마감 전날 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
                       WeekSlideKind.sleep =>
                         sleep == null
                             ? const SizedBox.shrink()
                             : _SleepSlide(sleep: sleep),
-                      // 마감 전날 장은 아직 목록에 넣지 않는다.
-                      WeekSlideKind.eve => const SizedBox.shrink(),
+                      WeekSlideKind.eve =>
+                        eve == null
+                            ? const SizedBox.shrink()
+                            : _EveSlide(eve: eve),
                     },
                     onSelect: (i) => _showSlide(slides[i]),
                   ),
@@ -215,6 +220,32 @@ class _SleepSlide extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.s16),
         _ChartCard(child: SleepSlide(sleep: sleep)),
+      ],
+    );
+  }
+}
+
+/// 마감 전날 부담 장: 두 줄과 그 아래 그래프 카드([EveSlide]).
+class _EveSlide extends StatelessWidget {
+  const _EveSlide({required this.eve});
+
+  final EveNumbers eve;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = eveCopy(eve.load, today: eve.today);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(copy.fact, style: AppText.heading),
+        Text(
+          copy.meaning,
+          style: AppText.heading.copyWith(color: AppColors.dark.accent),
+        ),
+        const SizedBox(height: AppSpace.s16),
+        _ChartCard(
+          child: EveSlide(load: eve.load, today: eve.today),
+        ),
       ],
     );
   }
