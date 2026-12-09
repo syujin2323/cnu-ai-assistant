@@ -1,4 +1,4 @@
-// 일정 저장소(`events` 표). 06 AI 비서·직접 추가 폼이 넣고, 일정 정보 시트가 고치고 지운다. 기간별
+// 일정 저장소(`events` 표). 06 AI 비서·직접 추가 폼이 넣고, 일정 정보 시트가 고치고 지우고 여가 표시를 바꾼다. 기간별
 // 읽기는 `ScheduleRepository`(겹치는 일정)가, 모든 일정 읽기([EventRepository.watchAll])는 검색 화면이 한다. 한 동작의 쓰기와 되돌리기 기록은 한 트랜잭션이다.
 // 폰 DB를 읽거나 쓰지 못하면 [StorageError]를 담은 [Err]다.
 
@@ -110,6 +110,30 @@ class EventRepository {
       await undo.before(_table, id);
       await (_db.delete(_db.events)..where((t) => t.id.equals(id))).go();
       await undo.write(table: _table, action: UndoAction.delete, now: now);
+      return true;
+    }),
+  );
+
+  /// 일정 [id]의 여가 표시를 [leisure]로 둔다(null이면 고르지 않은 것으로 돌려 제목 낱말로 짐작한다,
+  /// `domain/event_leisure.dart`). 일정이 없거나 값이 같으면 false이고 기록을 남기지 않는다(10초 되돌리기.
+  /// 되돌리면 이 열만 직전 값으로 돌린다).
+  Future<Result<bool>> setLeisure(
+    int id,
+    bool? leisure, {
+    required DateTime now,
+  }) => guardStorage(
+    'events.setLeisure',
+    () => _db.transaction(() async {
+      final event = await (_db.select(
+        _db.events,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (event == null || event.leisure == leisure) return false;
+      final undo = UndoRecorder(_db);
+      await undo.beforeColumns(_table, id, const {'leisure'});
+      await (_db.update(_db.events)..where((t) => t.id.equals(id))).write(
+        EventsCompanion(leisure: Value(leisure)),
+      );
+      await undo.write(table: _table, action: UndoAction.update, now: now);
       return true;
     }),
   );
