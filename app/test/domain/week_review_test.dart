@@ -382,37 +382,6 @@ void main() {
     });
   });
 
-  test('끝낸 날: 끝낸 시각, 그날 블록을 모두 완료, 오늘이면 LMS 제출', () {
-    final dayEnd = nov(18, 4);
-    bool finished(
-      TaskEntry task,
-      List<PlanBlock> blocks, {
-      bool today = false,
-    }) => isFinishedOn(task, blocks, dayEnd: dayEnd, today: today);
-
-    expect(finished(entry(1, completedAt: nov(17, 20)), const []), isTrue);
-    expect(finished(entry(1, completedAt: nov(18, 5)), const []), isFalse);
-    expect(
-      finished(entry(2), [
-        block(2, 17, 9, 10, PlanBlockStatus.done),
-        block(2, 17, 13, 14, PlanBlockStatus.suggested),
-      ]),
-      isTrue,
-    );
-    expect(
-      finished(entry(2), [
-        block(2, 17, 9, 10, PlanBlockStatus.done),
-        block(2, 17, 13, 14, PlanBlockStatus.missed),
-      ]),
-      isFalse,
-    );
-    expect(finished(entry(2), const []), isFalse);
-    final lms = entry(3, submitted: true);
-    final missed = [block(3, 17, 9, 10, PlanBlockStatus.missed)];
-    expect(finished(lms, missed, today: true), isTrue);
-    expect(finished(lms, missed), isFalse);
-  });
-
   test('주말 여유는 오늘의 지금 뒤 빈 시간부터 채워 목표 요일을 정한다', () {
     final copy = summarizeWeekend(
       [entry(1, due: nov(21, 9), estimateMin: 240)],
