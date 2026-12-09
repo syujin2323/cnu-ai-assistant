@@ -252,9 +252,10 @@ NextItem? pickNextItem(
   );
 }
 
-typedef TodayProgress = ({int done, int total});
+/// 하루의 진행: 그날 센 할 일 [total]개 가운데 끝낸 일 [done]개.
+typedef DayProgress = ({int done, int total});
 
-/// 끝낸 날과 오늘 진행에서 세는 블록인지. 제안·지운 블록은 그날 할 일로 보지 않는다.
+/// 끝낸 날과 하루 진행에서 세는 블록인지. 제안·지운 블록은 그날 할 일로 보지 않는다.
 bool isCountedBlock(PlanBlock block) => switch (block.status) {
   PlanBlockStatus.confirmed ||
   PlanBlockStatus.done ||
@@ -307,39 +308,55 @@ bool isFinishedOn(
   return today && entry.isDone;
 }
 
-/// 02 홈 카드의 오늘 진행. 오늘 시작하는 센 블록([groupDayBlocksByTask])이 있는 할 일과 오늘 끝낸 할 일을 세고,
-/// 끝냈는지는 [isFinishedOn]으로 본다(끝내면 남은 블록이 지워지므로 블록 수가 아니라 할 일 수로 셈). [blocks]는
-/// 오늘 일정의 블록이고, 어제(논리적 하루)에 시작해 오늘로 넘어온 블록은 세지 않는다.
-TodayProgress countTodayProgress(
-  List<BlockItem> blocks,
+/// 논리적 하루 [dayStart]–[dayEnd]의 진행. 그날 시작하는 센 블록([groupDayBlocksByTask])이 있는 할 일과 그날
+/// 끝낸 할 일을 세고, 끝냈는지는 [isFinishedOn]으로 본다(끝내면 남은 블록이 지워지므로 블록 수가 아니라 할 일
+/// 수로 셈). [tasks]에 없는 할 일(숨긴 일)의 블록은 세지 않는다. 02 홈 카드와 연속 달성이 같은 규칙을 쓴다.
+DayProgress countDayProgress(
+  Iterable<PlanBlock> blocks,
   List<TaskEntry> tasks, {
-  required DateTime todayStart,
-  required DateTime todayEnd,
+  required DateTime dayStart,
+  required DateTime dayEnd,
+  required bool today,
 }) {
   final blocksByTask = groupDayBlocksByTask(
-    blocks.map((item) => item.block),
-    start: todayStart,
-    end: todayEnd,
+    blocks,
+    start: dayStart,
+    end: dayEnd,
   );
-  final today = tasks.where(
+  final counted = tasks.where(
     (entry) =>
         blocksByTask.containsKey(entry.task.id) ||
-        _completedIn(entry, todayStart, todayEnd),
+        _completedIn(entry, dayStart, dayEnd),
   );
   return (
-    done: today
+    done: counted
         .where(
           (entry) => isFinishedOn(
             entry,
             blocksByTask[entry.task.id] ?? const [],
-            dayEnd: todayEnd,
-            today: true,
+            dayEnd: dayEnd,
+            today: today,
           ),
         )
         .length,
-    total: today.length,
+    total: counted.length,
   );
 }
+
+/// 02 홈 카드의 오늘 진행([countDayProgress]). [blocks]는 오늘 일정의 블록이고, 어제(논리적 하루)에 시작해
+/// 오늘로 넘어온 블록은 세지 않는다.
+DayProgress countTodayProgress(
+  List<BlockItem> blocks,
+  List<TaskEntry> tasks, {
+  required DateTime todayStart,
+  required DateTime todayEnd,
+}) => countDayProgress(
+  blocks.map((item) => item.block),
+  tasks,
+  dayStart: todayStart,
+  dayEnd: todayEnd,
+  today: true,
+);
 
 /// 이번 주 돌아보기의 할 일 체크 한 줄. [dueDayOffset]은 마감까지 남은 날(같은 이름의 함수 값)이다.
 final class WeekChecklistRow {

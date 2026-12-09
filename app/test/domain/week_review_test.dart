@@ -259,7 +259,7 @@ void main() {
   });
 
   group('오늘 진행', () {
-    TodayProgress progress(List<BlockItem> blocks, List<TaskEntry> tasks) =>
+    DayProgress progress(List<BlockItem> blocks, List<TaskEntry> tasks) =>
         countTodayProgress(
           blocks,
           tasks,
