@@ -56,7 +56,7 @@ final class SleepNumbers {
 ///
 /// [confirmedMinByTask]는 [sumConfirmedMinByTask]의 값이다. [tomorrowFirstAt]은 내일 첫 항목의 시작
 /// ([firstFixedItemAt])이고 없으면 null이다.
-SleepNumbers? countSleep(
+SleepNumbers? summarizeSleep(
   List<TaskEntry> tasks, {
   required DateTime now,
   required int dayBoundaryMin,
@@ -156,7 +156,7 @@ DateTime _later(DateTime a, DateTime b) => a.isAfter(b) ? a : b;
 
 DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
 
-/// 5분 단위로 올린 시각. 이미 5분 단위면(초까지 0) 그대로다.
+/// 5분 단위로 올린 시각. 초가 있어도 올리고(22:00:30은 22:05), 이미 5분 단위면(초까지 0) 그대로다.
 DateTime _ceilToFiveMin(DateTime at) {
   final floor = DateTime(
     at.year,

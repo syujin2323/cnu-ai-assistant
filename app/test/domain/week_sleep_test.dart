@@ -28,7 +28,7 @@ SleepNumbers? sleepAt(
   List<TaskEntry> tasks, {
   Map<int, int> confirmed = const {},
   DateTime? tomorrowFirstAt,
-}) => countSleep(
+}) => summarizeSleep(
   tasks,
   now: now,
   dayBoundaryMin: 240,
