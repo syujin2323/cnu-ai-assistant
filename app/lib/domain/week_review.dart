@@ -54,6 +54,17 @@ String weekChangeText({required int? thisWeek, required int? lastWeek}) {
   return '지난주까지 ${-gap}%p 남았어요';
 }
 
+/// 이번 주 돌아보기 첫 영역의 둘째 줄. 내 지난주 지킨 비율 [mine]을 지난주 이용자 평균 [average]와 견준다(이번
+/// 주는 주 중간이라 주 전체의 평균과 견주면 늘 낮게 나옴, decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세
+/// 2판대로 넓힌다'). 지난주 마감이 없었거나(`mine`이 null) 평균이 없으면 null이고, 화면은 그 줄을 두지 않는다.
+String? averageChangeText({required int? mine, required int? average}) {
+  if (mine == null || average == null) return null;
+  final gap = mine - average;
+  if (gap > 0) return '이용자 평균보다 $gap%p 앞서요';
+  if (gap == 0) return '이용자 평균과 나란히 가요';
+  return '이용자 평균까지 ${-gap}%p 남았어요';
+}
+
 /// 할 일마다 [now] 뒤에 남은 확정 블록의 분. 하고 있는 블록은 남은 만큼만 센다.
 Map<int, int> sumConfirmedMinByTask(
   Iterable<PlanBlock> blocks,

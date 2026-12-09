@@ -108,6 +108,18 @@ void main() {
     expect(weekChangeText(thisWeek: 40, lastWeek: null), '이번 주 40% 해냈어요');
   });
 
+  test('이용자 평균과 견주는 문구', () {
+    expect(averageChangeText(mine: 62, average: 57), '이용자 평균보다 5%p 앞서요');
+    expect(averageChangeText(mine: 57, average: 57), '이용자 평균과 나란히 가요');
+    expect(averageChangeText(mine: 40, average: 57), '이용자 평균까지 17%p 남았어요');
+    expect(
+      averageChangeText(mine: null, average: 57),
+      isNull,
+      reason: '지난주 마감 없음',
+    );
+    expect(averageChangeText(mine: 40, average: null), isNull, reason: '평균 없음');
+  });
+
   test('고정 문구는 문구 규칙(motivation.dart의 copyProblems)을 지킨다', () {
     final weekends = [
       for (final (unplaced, target, today) in [
@@ -133,6 +145,8 @@ void main() {
         (40, null),
       ])
         weekChangeText(thisWeek: thisWeek, lastWeek: lastWeek),
+      for (final (mine, average) in [(62, 57), (57, 57), (40, 57)])
+        averageChangeText(mine: mine, average: average)!,
       for (final copy in weekends) ...[
         copy.fact,
         copy.meaning,
