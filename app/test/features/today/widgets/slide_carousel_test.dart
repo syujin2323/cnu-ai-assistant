@@ -120,6 +120,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('idOf를 주면 앞에 장이 끼어들어 순번이 바뀌어도 같은 장은 상태를 가진다', (tester) async {
+    final slides = ValueNotifier(['가']);
+    addTearDown(slides.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: slides,
+            builder: (context, names, _) => SlideCarousel(
+              count: names.length,
+              index: names.indexOf('가'),
+              idOf: (i) => names[i],
+              itemBuilder: (context, i) => _Counter(label: names[i]),
+              onSelect: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('가'));
+    await tester.pump();
+
+    slides.value = ['나', '가'];
+    await tester.pump();
+    expect(find.text('가 · 1'), findsOneWidget);
+  });
+
   testWidgets('넘기는 도중에 장 수가 줄면 움직임을 멈추고 바로 바꾼다', (tester) async {
     final counts = ValueNotifier(3);
     addTearDown(counts.dispose);
