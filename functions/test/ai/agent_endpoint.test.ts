@@ -25,8 +25,9 @@ import agentResponseSchema from "../../src/schema/agent_response.schema.json" wi
 import {
   unusedFeedbackDeps,
   unusedMetricsDeps,
-  unusedWeekRateDeps,
   unusedParseDeps,
+  unusedWeekRateAverageDeps,
+  unusedWeekRateDeps,
 } from "../support/deps.js";
 import { withServer } from "../support/server.js";
 
@@ -123,6 +124,7 @@ async function post(
       metrics: unusedMetricsDeps,
       feedback: unusedFeedbackDeps,
       weekRate: unusedWeekRateDeps,
+      weekRateAverage: unusedWeekRateAverageDeps,
     }),
   });
   return withServer(app, async (base) => {
