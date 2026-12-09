@@ -243,6 +243,7 @@ void main() {
     expect(cell(510), '토 8.5시간');
     expect(cell(599), '토 10시간');
     expect(cell(600), '토 10시간');
+    expect(weekendCellText(DateTime.sunday, 1), '일 0.1시간');
     expect(cell(2), '토 0.1시간');
     expect(weekendCellText(DateTime.sunday, 100), '일 1.7시간');
   });

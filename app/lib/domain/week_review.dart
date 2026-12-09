@@ -140,7 +140,7 @@ WeekendCopy weekendCopy({
   const base = Defaults.weekendBaseMin;
   const dayBase = base ~/ 2;
   final gainMin = math.min(unplacedMin, base);
-  final (fact, meaning, onTimeLabel) = _weekendLines(
+  final (:fact, :meaning, :onTimeLabel) = _weekendLines(
     unplacedMin: unplacedMin,
     targetWeekday: targetWeekday,
     todayWeekday: todayWeekday,
@@ -158,27 +158,39 @@ WeekendCopy weekendCopy({
 }
 
 /// [weekendCopy]의 두 줄과 끝낼 때 막대의 이름.
-(String, String, String) _weekendLines({
+({String fact, String meaning, String onTimeLabel}) _weekendLines({
   required int unplacedMin,
   required int? targetWeekday,
   required int todayWeekday,
   required int shortMin,
 }) {
   if (unplacedMin == 0) {
-    return ('이번 주 몫을 다 해 뒀어요', '주말은 통째로 쉬어요', '이번 주');
+    return (
+      fact: '이번 주 몫을 다 해 뒀어요',
+      meaning: '주말은 통째로 쉬어요',
+      onTimeLabel: '이번 주',
+    );
   }
   final fact = unplacedMin >= Defaults.weekendBaseMin
       ? '미루면 주말을 다 써도 모자라요'
       : '미루면 주말이 ${durationText(unplacedMin)} 줄어요';
   if (todayWeekday >= DateTime.saturday) {
-    return (fact, '오늘 끝내면 그만큼 주말이 남아요', '오늘 끝내면');
+    return (fact: fact, meaning: '오늘 끝내면 그만큼 주말이 남아요', onTimeLabel: '오늘 끝내면');
   }
   if (targetWeekday == null) {
-    return (fact, '금요일까지 빈 시간이 ${durationText(shortMin)} 모자라요', '미루지 않으면');
+    return (
+      fact: fact,
+      meaning: '금요일까지 빈 시간이 ${durationText(shortMin)} 모자라요',
+      onTimeLabel: '미루지 않으면',
+    );
   }
   final today = targetWeekday == todayWeekday;
   final day = today ? '오늘' : '${weekdayText(targetWeekday)}요일';
-  return (fact, '${today ? day : '$day까지'} 끝내면 토요일은 통째로 쉬어요', '$day까지');
+  return (
+    fact: fact,
+    meaning: '${today ? day : '$day까지'} 끝내면 토요일은 통째로 쉬어요',
+    onTimeLabel: '$day까지',
+  );
 }
 
 /// 주말 칸 하나의 글: 그 요일([weekday])에 넘어온 시간([minutes])을 0.1시간 단위로 반올림해 '토 8.5시간',
