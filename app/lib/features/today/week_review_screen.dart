@@ -69,6 +69,39 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
     ref.read(shownWeekSlideProvider.notifier).show(slide);
   }
 
+  /// [kind] 장의 쪽. 목록에 수면·마감 전날 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
+  static Widget _pageOf(
+    WeekSlideKind kind, {
+    required WeekendCopy weekend,
+    required SleepNumbers? sleep,
+    required EveNumbers? eve,
+  }) {
+    switch (kind) {
+      case WeekSlideKind.weekend:
+        return _SlidePage(
+          fact: weekend.fact,
+          meaning: weekend.meaning,
+          chart: WeekendSlide(copy: weekend),
+        );
+      case WeekSlideKind.sleep when sleep != null:
+        final copy = sleepCopy(sleep);
+        return _SlidePage(
+          fact: copy.fact,
+          meaning: copy.meaning,
+          chart: SleepSlide(sleep: sleep),
+        );
+      case WeekSlideKind.eve when eve != null:
+        final copy = eveCopy(eve.load, today: eve.today);
+        return _SlidePage(
+          fact: copy.fact,
+          meaning: copy.meaning,
+          chart: EveSlide(load: eve.load, today: eve.today),
+        );
+      case WeekSlideKind.sleep || WeekSlideKind.eve:
+        return const SizedBox.shrink();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tallies = ref.watch(weekTalliesProvider).value;
@@ -128,18 +161,12 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                     index: slides.indexOf(_resolveSlide(slides)),
                     // 장의 상태(그래프가 늘어나는 애니메이션)는 순번이 아니라 장을 따라간다.
                     idOf: (i) => slides[i],
-                    itemBuilder: (context, i) => switch (slides[i]) {
-                      WeekSlideKind.weekend => _WeekendSlide(copy: weekend),
-                      // 목록에 수면·마감 전날 장이 있으면 그 숫자도 있다(같은 계산에서 나옴).
-                      WeekSlideKind.sleep =>
-                        sleep == null
-                            ? const SizedBox.shrink()
-                            : _SleepSlide(sleep: sleep),
-                      WeekSlideKind.eve =>
-                        eve == null
-                            ? const SizedBox.shrink()
-                            : _EveSlide(eve: eve),
-                    },
+                    itemBuilder: (context, i) => _pageOf(
+                      slides[i],
+                      weekend: weekend,
+                      sleep: sleep,
+                      eve: eve,
+                    ),
                     onSelect: (i) => _showSlide(slides[i]),
                   ),
                 ],
@@ -164,23 +191,29 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
   }
 }
 
-/// 주말 여유 장: 두 줄과 그 아래 그래프 카드([WeekendSlide]).
-class _WeekendSlide extends StatelessWidget {
-  const _WeekendSlide({required this.copy});
+/// 슬라이드 한 쪽: 사실 한 줄과 강조색 의미 한 줄, 그 아래 그래프 카드.
+class _SlidePage extends StatelessWidget {
+  const _SlidePage({
+    required this.fact,
+    required this.meaning,
+    required this.chart,
+  });
 
-  final WeekendCopy copy;
+  final String fact;
+  final String meaning;
+  final Widget chart;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(copy.fact, style: AppText.heading),
+      Text(fact, style: AppText.heading),
       Text(
-        copy.meaning,
+        meaning,
         style: AppText.heading.copyWith(color: AppColors.dark.accent),
       ),
       const SizedBox(height: AppSpace.s16),
-      _ChartCard(child: WeekendSlide(copy: copy)),
+      _ChartCard(child: chart),
     ],
   );
 }
@@ -199,54 +232,4 @@ class _ChartCard extends StatelessWidget {
     ),
     child: Padding(padding: const EdgeInsets.all(AppSpace.s20), child: child),
   );
-}
-
-/// 수면 장: 두 줄과 그 아래 그래프 카드([SleepSlide]).
-class _SleepSlide extends StatelessWidget {
-  const _SleepSlide({required this.sleep});
-
-  final SleepNumbers sleep;
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = sleepCopy(sleep);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(copy.fact, style: AppText.heading),
-        Text(
-          copy.meaning,
-          style: AppText.heading.copyWith(color: AppColors.dark.accent),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        _ChartCard(child: SleepSlide(sleep: sleep)),
-      ],
-    );
-  }
-}
-
-/// 마감 전날 부담 장: 두 줄과 그 아래 그래프 카드([EveSlide]).
-class _EveSlide extends StatelessWidget {
-  const _EveSlide({required this.eve});
-
-  final EveNumbers eve;
-
-  @override
-  Widget build(BuildContext context) {
-    final copy = eveCopy(eve.load, today: eve.today);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(copy.fact, style: AppText.heading),
-        Text(
-          copy.meaning,
-          style: AppText.heading.copyWith(color: AppColors.dark.accent),
-        ),
-        const SizedBox(height: AppSpace.s16),
-        _ChartCard(
-          child: EveSlide(load: eve.load, today: eve.today),
-        ),
-      ],
-    );
-  }
 }
