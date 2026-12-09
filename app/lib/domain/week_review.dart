@@ -94,8 +94,8 @@ int countUnplacedMin(
     )
     .fold(0, (sum, minutes) => sum + minutes);
 
-/// [entry]의 아직 놓지 않은 작업 시간(분): 남은 작업 시간에서 지금 뒤의 확정 블록([sumConfirmedMinByTask])을 뺀
-/// 것. 예상 시간을 모르는 일은 0이다.
+/// 할 일 하나의 아직 놓지 않은 작업 시간(분): 남은 작업 시간에서 [now] 뒤에 남은 확정 블록
+/// ([sumConfirmedMinByTask])을 뺀다. 예상 시간을 모르는 일은 0이다.
 int unplacedMinOf(
   TaskEntry entry, {
   required Map<int, int> confirmedMinByTask,
