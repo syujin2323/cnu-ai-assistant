@@ -97,7 +97,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
           meaning: copy.meaning,
           chart: EveSlide(load: eve.load, today: eve.today),
         );
-      case WeekSlideKind.sleep || WeekSlideKind.eve:
+      case WeekSlideKind.sleep || WeekSlideKind.eve || WeekSlideKind.promise:
         return const SizedBox.shrink();
     }
   }

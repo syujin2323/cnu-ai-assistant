@@ -13,6 +13,9 @@ enum WeekSlideKind {
 
   /// 마감 전날 부담.
   eve,
+
+  /// 지켜야 할 약속.
+  promise,
 }
 
 /// 보일 장 하나와 순서를 정하는 무게([slideWeight]).
