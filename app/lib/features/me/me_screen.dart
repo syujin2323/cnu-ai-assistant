@@ -407,7 +407,7 @@ class _AiGroup extends ConsumerWidget {
           MeSwitchRow(
             icon: AppIconName.send,
             label: '사용 지표 보내기',
-            sub: 'AI와 따로 정해요. 날짜별 숫자와 지난주 지킨 비율만 보내고 내용은 보내지 않아요',
+            sub: 'AI와 따로 정해요. 날짜별 숫자와 지난주 마감을 지킨 비율만 보내고 내용은 보내지 않아요',
             value: settings?.metricsEnabled ?? true,
             onChanged: settings == null
                 ? null
@@ -426,11 +426,9 @@ class _AiGroup extends ConsumerWidget {
       now,
       dayBoundaryMin: dayBoundaryMin,
     ).subtract(const Duration(days: 1));
-    final thisMonday = logicalWeekStart(now, dayBoundaryMin: dayBoundaryMin);
-    final lastMonday = DateTime(
-      thisMonday.year,
-      thisMonday.month,
-      thisMonday.day - 7,
+    final lastMonday = lastLogicalWeekStart(
+      now,
+      dayBoundaryMin: dayBoundaryMin,
     );
     final saved = await repository.writeAll(
       on

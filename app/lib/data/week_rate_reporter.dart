@@ -59,14 +59,9 @@ class WeekRateReporter {
     }
     if (!settings.metricsEnabled) return;
 
-    final thisMonday = logicalWeekStart(
+    final lastMonday = lastLogicalWeekStart(
       _clock.now(),
       dayBoundaryMin: settings.dayBoundaryMin,
-    );
-    final lastMonday = DateTime(
-      thisMonday.year,
-      thisMonday.month,
-      thisMonday.day - 7,
     );
     final week = isoDate(lastMonday);
     if (settings.weekRateSentFor == week) return;
