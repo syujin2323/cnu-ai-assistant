@@ -1,5 +1,5 @@
-// 일정 저장소(`events` 표). 06 AI 비서·직접 추가 폼이 넣고, 일정 정보 시트가 고치고 지운다. 여가 표시는
-// [EventRepository.setLeisure]로 바꾼다. 기간별 읽기는 `ScheduleRepository`(겹치는 일정)가, 모든 일정 읽기
+// 일정 저장소(`events` 표). 06 AI 비서·직접 추가 폼이 넣고, 일정 정보 시트가 고치고 지우고 여가 표시를
+// 바꾼다([EventRepository.setLeisure]). 기간별 읽기는 `ScheduleRepository`(겹치는 일정)가, 모든 일정 읽기
 // ([EventRepository.watchAll])는 검색 화면이 한다. 한 동작의 쓰기와 되돌리기 기록은 한 트랜잭션이다.
 // 폰 DB를 읽거나 쓰지 못하면 [StorageError]를 담은 [Err]다.
 

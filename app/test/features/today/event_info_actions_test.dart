@@ -172,6 +172,24 @@ void main() {
     await app.dispose(tester);
   });
 
+  testWidgets('일정의 여가 일정 스위치를 누르면 여가로 표시하고, 되돌리면 고르지 않은 것으로 돌린다', (
+    tester,
+  ) async {
+    final app = await pumpHome(tester);
+    Future<bool?> leisure() async =>
+        (await app.db.select(app.db.events).getSingle()).leisure;
+
+    await openCard(tester, '상담');
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tapText(tester, '여가 일정');
+    expect(find.text('상담을 여가 일정으로 표시했어요'), findsOneWidget);
+    expect(await leisure(), isTrue);
+
+    await tapText(tester, '되돌리기');
+    expect(await leisure(), isNull);
+    await app.dispose(tester);
+  });
+
   testWidgets('고정 일정을 누르면 13 시간표·고정 일정의 고정 일정 탭을 연다', (tester) async {
     final app = await pumpHome(tester);
 
