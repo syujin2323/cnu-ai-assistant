@@ -9,6 +9,7 @@ import { apiRoutes } from "../../src/routes.js";
 import {
   unusedAgentDeps,
   unusedMetricsDeps,
+  unusedWeekRateDeps,
   unusedParseDeps,
 } from "../support/deps.js";
 import { withServer } from "../support/server.js";
@@ -83,6 +84,7 @@ async function post(
         }),
         now: () => NOW,
       },
+      weekRate: unusedWeekRateDeps,
     }),
   });
   return withServer(app, async (base) => {
