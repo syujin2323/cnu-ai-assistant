@@ -294,8 +294,9 @@ final class WeekChecklistRow {
       entry.lmsItem?.submitted != true && entry.lmsItem?.officiallyDone != true;
 }
 
-/// 이번 주 마감([isDueInWeek]) 가운데 남은 일과 오늘 끝낸 일. 마감 순(같으면 id 순)이고, 체크해도 줄이 제자리에
-/// 남아 다시 누르면 남은 일로 돌린다(끝내며 지운 확정 블록은 되살리지 않고, 토스트의 [되돌리기]만 되살림).
+/// 이번 주 마감([isDueInWeek]) 가운데 남은 일과 오늘 끝낸 일. 남은 일을 먼저, 그 안에서 마감 순(같으면 id 순)으로
+/// 두므로 체크한 줄은 끝낸 일 묶음으로 내려간다. 끝낸 줄을 다시 누르면 남은 일로 돌린다(끝내며 지운 확정 블록은
+/// 되살리지 않고, 토스트의 [되돌리기]만 되살림).
 List<WeekChecklistRow> listWeekChecklist(
   List<TaskEntry> tasks, {
   required DateTime monday,
@@ -316,6 +317,7 @@ List<WeekChecklistRow> listWeekChecklist(
           )
           .toList()
         ..sort((a, b) {
+          if (a.isRemaining != b.isRemaining) return a.isRemaining ? -1 : 1;
           final byDue = a.task.dueAt!.compareTo(b.task.dueAt!);
           return byDue != 0 ? byDue : a.task.id.compareTo(b.task.id);
         });
