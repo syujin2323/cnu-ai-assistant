@@ -3,6 +3,7 @@ import type { AgentDeps } from "../../src/ai/agent/endpoint.js";
 import type { ParseDeps } from "../../src/ai/parse.js";
 import type { FeedbackDeps } from "../../src/feedback/feedback.js";
 import type { MetricsDeps } from "../../src/metrics/metrics.js";
+import type { WeekRateAverageDeps } from "../../src/week_rate/average.js";
 import type { WeekRateDeps } from "../../src/week_rate/week_rate.js";
 
 function unused(name: string): never {
@@ -38,6 +39,12 @@ export const unusedAgentDeps: AgentDeps = {
 
 export const unusedWeekRateDeps: WeekRateDeps = {
   store: { add: async () => unused("store") },
+  verifyAppCheck: async () => unused("verifyAppCheck"),
+  config: () => unused("config"),
+};
+
+export const unusedWeekRateAverageDeps: WeekRateAverageDeps = {
+  store: { totals: async () => unused("store") },
   verifyAppCheck: async () => unused("verifyAppCheck"),
   config: () => unused("config"),
 };

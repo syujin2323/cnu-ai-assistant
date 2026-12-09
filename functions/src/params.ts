@@ -38,6 +38,14 @@ export const weekRateDailyLimitTotal = defineInt(
 );
 
 /**
+ * 주간 비율 평균을 주는 최소 보고 수. 이보다 적게 받은 주는 평균 대신 null을 준다(몇 사람의 비율이 드러나지 않게).
+ * 임시값이다.
+ */
+export const weekRateMinUsers = defineInt("WEEK_RATE_MIN_USERS", {
+  default: 20,
+});
+
+/**
  * true면 App Check 검증 실패를 401로 거부하고, false면 로그의 appCheck 필드에만 남긴다. /v1/week-rate POST는 이 값과
  * 관계없이 늘 강제한다.
  */

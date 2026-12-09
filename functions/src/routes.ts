@@ -6,6 +6,10 @@ import { agentHandler, type AgentDeps } from "./ai/agent/endpoint.js";
 import { parseHandler, type ParseDeps } from "./ai/parse.js";
 import { feedbackHandler, type FeedbackDeps } from "./feedback/feedback.js";
 import { metricsHandler, type MetricsDeps } from "./metrics/metrics.js";
+import {
+  weekRateAverageHandler,
+  type WeekRateAverageDeps,
+} from "./week_rate/average.js";
 import { weekRateHandler, type WeekRateDeps } from "./week_rate/week_rate.js";
 
 export interface ApiDeps {
@@ -14,6 +18,7 @@ export interface ApiDeps {
   metrics: MetricsDeps;
   feedback: FeedbackDeps;
   weekRate: WeekRateDeps;
+  weekRateAverage: WeekRateAverageDeps;
 }
 
 /** API 경로를 붙인 라우터. */
@@ -24,5 +29,6 @@ export function apiRoutes(deps: ApiDeps): Router {
   router.post("/v1/metrics", metricsHandler(deps.metrics));
   router.post("/v1/feedback", feedbackHandler(deps.feedback));
   router.post("/v1/week-rate", weekRateHandler(deps.weekRate));
+  router.get("/v1/week-rate", weekRateAverageHandler(deps.weekRateAverage));
   return router;
 }

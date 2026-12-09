@@ -3,7 +3,8 @@
 //
 // 합계는 비공개 컬렉션 week_rates의 `<주 월요일>`이고 보고마다 보낸 수(users)와 비율 합(percentSum)에 더하기만 한다.
 // 설치 토큰을 받지 않으므로 누가 보냈는지는 남지 않고, 합계에는 개인을 가리키는 값이 없어 지우는 기한을 두지 않는다.
-// 하루 받은 수는 week_rate_usage의 `<YYYY-MM-DD>`(서비스 전체)에 세고 이틀 뒤 TTL로 지운다.
+// 하루 받은 수는 week_rate_usage의 `<YYYY-MM-DD>`(서비스 전체)에 세고 이틀 뒤 TTL로 지운다. 평균 읽기는 합계 문서
+// 하나만 읽는다.
 import {
   FieldValue,
   Timestamp,
@@ -28,8 +29,42 @@ export interface WeekRateStore {
   ): Promise<WeekRateDecision>;
 }
 
-/** Firestore의 week_rates에 더하는 합계. 하루 받은 수와 합계를 트랜잭션 하나로 쓴다. */
-export class FirestoreWeekRateStore implements WeekRateStore {
+/** 한 주의 합계. 문서가 없거나 필드가 숫자가 아니면 그 값은 0이다. */
+export interface WeekRateTotals {
+  /** 받은 보고 수. */
+  users: number;
+  /** 받은 비율의 합. */
+  percentSum: number;
+}
+
+export interface WeekRateTotalsReader {
+  /** [week](그 주 월요일)의 합계를 읽는다. */
+  totals(week: string): Promise<WeekRateTotals>;
+}
+
+/** 합계 문서의 값에서 합계를 꺼낸다. 문서가 없으면(undefined) 둘 다 0이다. */
+export function totalsOf(data: unknown): WeekRateTotals {
+  const fields = (typeof data === "object" && data !== null ? data : {}) as {
+    users?: unknown;
+    percentSum?: unknown;
+  };
+  return {
+    users: finiteOrZero(fields.users),
+    percentSum: finiteOrZero(fields.percentSum),
+  };
+}
+
+function finiteOrZero(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Firestore의 week_rates에 더하고 읽는 합계. 더할 때는 하루 받은 수와 합계를 트랜잭션 하나로 쓰고, 읽을 때는 합계
+ * 문서 하나만 읽는다.
+ */
+export class FirestoreWeekRateStore
+  implements WeekRateStore, WeekRateTotalsReader
+{
   constructor(private readonly db: () => Firestore) {}
 
   async add(
@@ -59,5 +94,13 @@ export class FirestoreWeekRateStore implements WeekRateStore {
       );
       return "ok";
     });
+  }
+
+  async totals(week: string): Promise<WeekRateTotals> {
+    const snapshot = await this.db()
+      .collection(WEEK_RATE_COLLECTION)
+      .doc(week)
+      .get();
+    return totalsOf(snapshot.data());
   }
 }
