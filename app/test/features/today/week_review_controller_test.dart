@@ -1,7 +1,9 @@
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
+import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
@@ -74,6 +76,7 @@ final tomorrow = home(nov(19), [
 ProviderContainer containerFor({
   AsyncValue<TodayHome>? tomorrowHome,
   int weekendMin = 0,
+  AsyncValue<EveNumbers?> eve = const AsyncData(null),
 }) {
   final container = ProviderContainer(
     overrides: [
@@ -94,10 +97,28 @@ ProviderContainer containerFor({
           ),
         ),
       ),
+      eveNumbersProvider.overrideWithValue(eve),
     ],
   );
   addTearDown(container.dispose);
   return container;
+}
+
+/// 확정 블록 [blocks]만 있는 일정을 돌려주는 저장소. 마지막으로 읽은 구간을 [range]에 남긴다.
+class _Schedules implements ScheduleRepository {
+  _Schedules(this.blocks);
+
+  final List<PlanBlock> blocks;
+  ({DateTime start, DateTime end})? range;
+
+  @override
+  Stream<Schedule> watch({required DateTime start, required DateTime end}) {
+    range = (start: start, end: end);
+    return Stream.value(Schedule(planBlocks: blocks));
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -137,5 +158,82 @@ void main() {
     expect(container.read(weekSlidesProvider).requireValue, [
       WeekSlideKind.weekend,
     ]);
+  });
+
+  test('마감 전날 장은 마감일까지 읽은 확정 블록을 빼고 센다', () async {
+    // 토요일(21일) 18시 마감, 예상 4시간 중 금요일에 1시간을 확정했다. 내일 마감인 할 일 1은 이 장이 아니다.
+    final report = TaskEntry(
+      task: Task(
+        id: 2,
+        title: '할 일 2',
+        kind: TaskKind.assignment,
+        dueAt: nov(21, 18),
+        dueTimeUnknown: false,
+        status: TaskStatus.todo,
+        estimateMin: 240,
+      ),
+    );
+    final schedules = _Schedules([
+      PlanBlock(
+        id: 2,
+        taskId: 2,
+        startAt: nov(20, 10),
+        endAt: nov(20, 11),
+        status: PlanBlockStatus.confirmed,
+        source: BlockSource.manual,
+      ),
+    ]);
+    final container = ProviderContainer(
+      overrides: [
+        clockProvider.overrideWithValue(FixedClock(now)),
+        settingsProvider.overrideWith((ref) => const Stream.empty()),
+        taskEntriesProvider.overrideWithValue(AsyncData([task, report])),
+        plannerConfigProvider.overrideWithValue(PlannerConfig.from(const [])),
+        scheduleRepositoryProvider.overrideWithValue(schedules),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(eveNumbersProvider, (_, _) {});
+    expect(container.read(eveNumbersProvider).isLoading, isTrue);
+    await pumpEventQueue();
+
+    expect(container.read(eveNumbersProvider).requireValue, (
+      load: (days: 3, pileMin: 180, shareMin: 60, overflowMin: 0),
+      today: nov(18),
+    ));
+    expect(schedules.range, (
+      start: nov(18, 4),
+      end: nov(25, 4),
+    ), reason: '이 장이 보는 가장 먼 마감일(6일 뒤)까지 읽는다');
+  });
+
+  test('마감 전날 장도 무게 순서로 두고, 계산하지 못하면 그 장만 빠진다', () {
+    // 마감 전날 장의 무게: 몰리는 2시간 − 하루 1시간을 하루 3시간으로 나눈다(0.33). 수면 장은 0.25다.
+    final eve = AsyncData<EveNumbers?>((
+      load: (days: 2, pileMin: 120, shareMin: 60, overflowMin: 0),
+      today: nov(18),
+    ));
+    expect(
+      containerFor(
+        weekendMin: 120,
+        eve: eve,
+      ).read(weekSlidesProvider).requireValue,
+      [WeekSlideKind.eve, WeekSlideKind.sleep, WeekSlideKind.weekend],
+    );
+    expect(
+      containerFor(
+        weekendMin: 120,
+        eve: AsyncError(StateError('합성 오류'), StackTrace.empty),
+      ).read(weekSlidesProvider).requireValue,
+      [WeekSlideKind.sleep, WeekSlideKind.weekend],
+    );
+    expect(
+      containerFor(
+        weekendMin: 120,
+        eve: const AsyncLoading(),
+      ).read(weekSlidesProvider).isLoading,
+      isTrue,
+      reason: '늦게 끝난 장이 앞에 끼어들지 않게 기다린다',
+    );
   });
 }

@@ -26,11 +26,13 @@ final _fakeSlidesProvider =
       _FakeSlides.new,
     );
 
-/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면 장의 숫자는 [sleep]이다.
+/// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면·마감 전날 장의 숫자는
+/// [sleep]·[eve]다.
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   ProviderContainer? container,
   SleepNumbers? sleep,
+  EveNumbers? eve,
 }) async {
   final scope =
       container ??
@@ -53,6 +55,7 @@ Future<ProviderContainer> _pump(
           weekStreakProvider.overrideWithValue(const AsyncLoading()),
           weekChecklistProvider.overrideWithValue(const AsyncLoading()),
           sleepNumbersProvider.overrideWithValue(AsyncData(sleep)),
+          eveNumbersProvider.overrideWithValue(AsyncData(eve)),
         ],
       );
   if (container == null) addTearDown(scope.dispose);
@@ -151,5 +154,23 @@ void main() {
     expect(find.text('미루면 오늘 밤 잠을 못 자요'), findsOneWidget);
     expect(find.text('지금 10시간만 하면 23:30에 잘 수 있어요'), findsOneWidget);
     expect(find.text('목표 수면 7시간'), findsOneWidget);
+  });
+
+  testWidgets('마감 전날 장은 두 줄과 그래프를 보인다', (tester) async {
+    final container = await _pump(
+      tester,
+      eve: (
+        load: (days: 4, pileMin: 410, shareMin: 110, overflowMin: 230),
+        today: DateTime(2026, 11, 16),
+      ),
+    );
+    container
+        .read(_fakeSlidesProvider.notifier)
+        .set(const AsyncData([WeekSlideKind.eve]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('미루면 목요일에 6시간 50분을 몰아서 해요'), findsOneWidget);
+    expect(find.text('나눠 하면 하루 1시간 50분이면 끝나요'), findsOneWidget);
+    expect(find.text('하루 기준 3시간'), findsOneWidget);
   });
 }
