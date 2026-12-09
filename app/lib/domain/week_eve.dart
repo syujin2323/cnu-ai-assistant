@@ -67,6 +67,17 @@ EveLoad? summarizeEve(
   );
 }
 
+/// 오늘부터 마감 전날까지 날마다 할 시간(분). `postponeMin`은 미룰 때로 전날에만 몰리는 시간을 다 하고,
+/// `splitMin`은 나눠 할 때로 날마다 하루 분량을 하되 몰리는 시간을 다 채운 날부터는 그만큼만 한다(5분을 사흘에
+/// 나누면 5분, 0분, 0분).
+List<({int postponeMin, int splitMin})> eveDays(EveLoad load) => List.generate(
+  load.days,
+  (day) => (
+    postponeMin: day == load.days - 1 ? load.pileMin : 0,
+    splitMin: (load.pileMin - load.shareMin * day).clamp(0, load.shareMin),
+  ),
+);
+
 /// 마감 전날 부담의 두 줄(문구는 기획 명세 2판).
 typedef EveCopy = ({String fact, String meaning});
 
