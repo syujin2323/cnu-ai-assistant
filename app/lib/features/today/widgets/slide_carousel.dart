@@ -1,3 +1,4 @@
+import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,10 @@ import 'package:material_ui/material_ui.dart';
 /// 바꿔 다시 그린다. 슬라이드는 장 수와 관계없이 늘 좌우를 [inset]만큼 비워 그린다(장이 늘거나 줄어도 내용이
 /// 옮겨지지 않게). 삼각형은 그 빈자리 가운데에 그리고, 48pt 누르는 자리의 안쪽 절반은 내용 가장자리에 겹친다.
 /// 그래서 슬라이드의 좌우 가장자리 세로 가운데에는 누르는 것을 두지 않는다.
-class SlideCarousel extends StatelessWidget {
+///
+/// 사용자가 넘겼을 때만 가로로 미끄러지며 바뀐다(`slide`). 할 일을 체크해 숫자가 바뀌는 등 부르는 쪽이 [index]나
+/// [count]를 바꾸면 미끄러지지 않고 바로 바꾼다(읽는 도중에 화면이 움직이지 않게). 높이는 늘 부드럽게 맞춘다.
+class SlideCarousel extends StatefulWidget {
   const SlideCarousel({
     super.key,
     required this.count,
@@ -21,6 +25,9 @@ class SlideCarousel extends StatelessWidget {
 
   final int count;
   final int index;
+
+  /// [index]번째 장. 넘긴 순간에도(나가는 장의 모습) 불리므로 위젯만 만들고, `ref.watch` 같은 구독이나 부수
+  /// 효과는 두지 않는다. 부르는 쪽은 build에서 읽어 둔 값만 쓴다.
   final IndexedWidgetBuilder itemBuilder;
   final ValueChanged<int> onSelect;
 
@@ -35,12 +42,142 @@ class SlideCarousel extends StatelessWidget {
   static const double _currentDot = 20;
 
   @override
-  Widget build(BuildContext context) {
-    final slide = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: inset),
-      child: itemBuilder(context, index),
+  State<SlideCarousel> createState() => _SlideCarouselState();
+}
+
+class _SlideCarouselState extends State<SlideCarousel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this)
+    ..addStatusListener(_onStatus);
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppEase.emphasized,
+  );
+
+  /// 이 위젯이 [SlideCarousel.onSelect]로 마지막에 보낸 순번. 부르는 쪽이 그 순번으로 바꿔 그릴 때만 움직인다.
+  int? _sent;
+
+  /// 넘긴 방향. 1이면 새 장이 오른쪽에서, -1이면 왼쪽에서 들어온다.
+  int _direction = 1;
+
+  /// 미끄러져 나가는 장. 넘긴 순간의 모습과 순번을 한 번 만들어 두고 움직이는 동안만 둔다. 그 뒤 목록이
+  /// 바뀌어도 나가는 장은 그대로 나간다.
+  ({Widget slide, int index})? _outgoing;
+
+  /// 순번마다 장의 키. 나가는 장이 들어와 있던 장의 상태(그래프가 늘어나는 애니메이션 등)를 그대로 가지고
+  /// 미끄러져 나가게 한다.
+  final Map<int, GlobalKey> _slideKeys = {};
+
+  int get _count => widget.count;
+  int get _index => widget.index;
+
+  void _select(int to, int direction) {
+    _sent = to;
+    _direction = direction;
+    widget.onSelect(to);
+  }
+
+  @override
+  void didUpdateWidget(SlideCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final duration = MotionScope.of(context).duration(AppMotion.slide);
+    final flipped =
+        _index != oldWidget.index &&
+        _index == _sent &&
+        _count == oldWidget.count &&
+        duration > Duration.zero;
+    if (flipped) {
+      _outgoing = (
+        slide: oldWidget.itemBuilder(context, oldWidget.index),
+        index: oldWidget.index,
+      );
+      _controller
+        ..duration = duration
+        ..forward(from: 0);
+    } else if (_index != oldWidget.index || _count != oldWidget.count) {
+      // 장 수가 바뀌면 움직이던 장도 멈춘다(나가던 장의 순번이 새 목록에 없을 수 있음).
+      _outgoing = null;
+      _controller.value = 1;
+    }
+    // 부르는 쪽이 보낸 순번을 받기 전에 다시 그리면 움직임은 없던 것이 되고 바로 바뀐다(일부러 그렇게 둠).
+    _sent = null;
+    _slideKeys.removeWhere((index, _) => index >= _count);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (status.isCompleted && _outgoing != null) {
+      setState(() => _outgoing = null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 지금 장. 움직이는 동안에는 나가는 장을 뒤에 겹쳐 함께 미끄러뜨린다. 자리의 높이는 들어오는 장을 따른다.
+  Widget _slides(BuildContext context) {
+    final outgoing = _outgoing;
+    final offset = Offset(_direction.toDouble(), 0);
+    // 너비는 움직임 등급과 관계없이 늘 자리를 꽉 채운다(화면 테스트와 앱이 같은 너비로 그리게).
+    final slides = SizedBox(
+      width: double.infinity,
+      child: ClipRect(
+        child: Stack(
+          children: [
+            if (outgoing != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                // 나가는 장은 새 장과 함께 읽히지 않게 한다.
+                child: ExcludeSemantics(
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: Offset.zero,
+                      end: -offset,
+                    ).animate(_curve),
+                    child: _content(outgoing.index, outgoing.slide),
+                  ),
+                ),
+              ),
+            SlideTransition(
+              position: outgoing == null
+                  ? const AlwaysStoppedAnimation(Offset.zero)
+                  : Tween(begin: offset, end: Offset.zero).animate(_curve),
+              child: _content(_index, widget.itemBuilder(context, _index)),
+            ),
+          ],
+        ),
+      ),
     );
-    if (count == 1) return slide;
+    final duration = MotionScope.of(context).duration(AppMotion.slide);
+    // 높이는 늘 부드럽게 맞춘다. AnimatedSize는 시간이 0일 때 크기가 바뀌면 그리는 도중에 오류가 나므로
+    // 움직이지 않는 등급(화면 테스트)에서는 두지 않는다.
+    if (duration == Duration.zero) return slides;
+    return AnimatedSize(
+      duration: duration,
+      curve: AppEase.standard,
+      alignment: Alignment.topCenter,
+      child: slides,
+    );
+  }
+
+  /// [index]번째 장. 키가 순번마다 같아서 들어온 자리에서 나가는 자리로 옮겨도 상태가 남는다.
+  Widget _content(int index, Widget slide) => KeyedSubtree(
+    key: _slideKeys.putIfAbsent(index, GlobalKey.new),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SlideCarousel.inset),
+      child: slide,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = _slides(context);
+    if (_count == 1) return slide;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -54,7 +191,8 @@ class SlideCarousel extends StatelessWidget {
                 context,
                 label: '이전 슬라이드',
                 pointsLeft: true,
-                to: (index - 1 + count) % count,
+                to: (_index - 1 + _count) % _count,
+                direction: -1,
               ),
             ),
             Positioned(
@@ -63,14 +201,15 @@ class SlideCarousel extends StatelessWidget {
                 context,
                 label: '다음 슬라이드',
                 pointsLeft: false,
-                to: (index + 1) % count,
+                to: (_index + 1) % _count,
+                direction: 1,
               ),
             ),
           ],
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [for (var i = 0; i < count; i++) _dotButton(context, i)],
+          children: [for (var i = 0; i < _count; i++) _dotButton(context, i)],
         ),
       ],
     );
@@ -81,22 +220,23 @@ class SlideCarousel extends StatelessWidget {
     required String label,
     required bool pointsLeft,
     required int to,
+    required int direction,
   }) => Semantics(
     button: true,
     label: label,
-    onTap: () => onSelect(to),
+    onTap: () => _select(to, direction),
     excludeSemantics: true,
     child: Press(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onSelect(to),
+        onTap: () => _select(to, direction),
         child: SizedBox.square(
           dimension: AppSize.minTouch,
           // 삼각형은 바깥쪽 절반(빈자리 [inset]) 가운데에 그려 내용에 겹치지 않게 한다.
           child: Align(
             alignment: Alignment(pointsLeft ? -0.5 : 0.5, 0),
             child: CustomPaint(
-              size: _arrow,
+              size: SlideCarousel._arrow,
               painter: _TrianglePainter(
                 color: AppColors.of(context).icon,
                 pointsLeft: pointsLeft,
@@ -110,24 +250,25 @@ class SlideCarousel extends StatelessWidget {
 
   Widget _dotButton(BuildContext context, int i) {
     final colors = AppColors.of(context);
-    final current = i == index;
+    final current = i == _index;
+    void select() => _select(i, i > _index ? 1 : -1);
     return Semantics(
       button: true,
       selected: current,
       label: '${i + 1}번째 슬라이드',
-      onTap: current ? null : () => onSelect(i),
+      onTap: current ? null : select,
       excludeSemantics: true,
       child: Press(
         enabled: !current,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: current ? null : () => onSelect(i),
+          onTap: current ? null : select,
           child: SizedBox.square(
             dimension: AppSize.minTouch,
             child: Center(
               child: Container(
-                width: current ? _currentDot : _dot,
-                height: _dot,
+                width: current ? SlideCarousel._currentDot : SlideCarousel._dot,
+                height: SlideCarousel._dot,
                 decoration: BoxDecoration(
                   color: current ? colors.accent : colors.faint,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
