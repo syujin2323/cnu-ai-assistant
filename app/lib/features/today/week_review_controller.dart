@@ -1,6 +1,8 @@
+import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/schedule.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
@@ -38,6 +40,36 @@ String weekChangeTextOf(List<WeekTally> tallies) => weekChangeText(
   thisWeek: computeKeptPercent(tallies.last),
   lastWeek: computeKeptPercent(tallies[tallies.length - 2]),
 );
+
+/// [monday] 주(그 주 월요일)의 이용자 평균(0–100, `GET /v1/week-rate`). 서버가 평균을 주지 않거나(보고가 정한
+/// 수보다 적음) 받지 못하면(데모 모드, 연결 실패 등) null이다. 받지 못한 것을 오류로 던지지 않는 것은, 화면에서는
+/// 평균이 없을 때와 같고(점선·범례·둘째 줄을 두지 않음) 던지면 Riverpod이 스스로 다시 시도해 서버를 거듭 부르기
+/// 때문이다.
+///
+/// 평균을 받았을 때만 화면을 닫아도 값을 남겨, 앱이 켜져 있는 동안 다시 묻지 않는다. null은 남기지 않아 다음에
+/// 화면을 열 때 다시 묻는다(그사이 보고가 정한 수를 넘을 수 있음). 클라이언트를 보므로 모드가 바뀌면 다시 읽는다.
+final weekAverageProvider = FutureProvider.autoDispose.family<int?, DateTime>((
+  ref,
+  monday,
+) async {
+  final result = await ref.watch(weekRateClientProvider).fetchAverage(monday);
+  switch (result) {
+    case Ok(value: final average?):
+      if (ref.mounted) ref.keepAlive();
+      return average;
+    case Ok():
+      return null;
+    case Err(error: ApiError(code: 'demo')):
+      return null;
+    case Err(:final error):
+      appLog(
+        'week_average_failed',
+        area: 'week_rate',
+        data: errorLogData(error),
+      );
+      return null;
+  }
+});
 
 /// 이번 주 돌아보기의 주말 여유. 오늘부터 일요일까지의 하루([dayHomeProvider])와 할 일·규칙을 읽는다.
 final weekendCopyProvider = Provider<AsyncValue<WeekendCopy>>((ref) {
