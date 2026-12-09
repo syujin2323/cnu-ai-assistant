@@ -2,6 +2,7 @@
 // 날마다의 진행은 02 홈 카드와 같은 규칙([countDayProgress])으로 센다. 기록은 저장하지 않고 화면을 그릴 때마다 센다.
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
@@ -82,3 +83,44 @@ String streakDayText(DateTime day, {required DateTime today}) =>
     day.year == today.year && day.month == today.month && day.day == today.day
     ? '오늘'
     : weekdayText(day.weekday);
+
+/// 연속 달성 원 하나: 그날의 날짜와 상태.
+typedef StreakCircle = ({DateTime date, StreakDay day});
+
+/// 연속 달성 카드: 두 줄과 최근 6일·오늘의 원 7개(오래된 날부터).
+typedef WeekStreak = ({StreakCopy copy, List<StreakCircle> circles});
+
+/// 연속 달성 원의 수(최근 6일과 오늘).
+const int streakCircleCount = 7;
+
+/// 연속 달성 카드. 오늘과 그 전 [Defaults.streakLookbackDays]일을 세어, 연속 기록은 그 범위까지만 센다. [blocks]는 그
+/// 날들에 시작하는 블록이 모두 들어 있어야 한다(밖의 블록은 세지 않음).
+WeekStreak summarizeStreak(
+  Iterable<PlanBlock> blocks,
+  List<TaskEntry> tasks, {
+  required DateTime today,
+  required int dayBoundaryMin,
+}) {
+  final daily = countDailyProgress(
+    blocks,
+    tasks,
+    today: today,
+    pastDays: Defaults.streakLookbackDays,
+    dayBoundaryMin: dayBoundaryMin,
+  );
+  final recent = daily.sublist(daily.length - streakCircleCount);
+  return (
+    copy: streakCopy(streak: countStreak(daily), today: daily.last),
+    circles: [
+      for (final (index, progress) in recent.indexed)
+        (
+          date: DateTime(
+            today.year,
+            today.month,
+            today.day - (streakCircleCount - 1 - index),
+          ),
+          day: StreakDay.of(progress),
+        ),
+    ],
+  );
+}
