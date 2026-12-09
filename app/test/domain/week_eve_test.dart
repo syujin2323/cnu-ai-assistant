@@ -126,4 +126,18 @@ void main() {
       expect(copyProblems(text), isEmpty, reason: text);
     }
   });
+
+  test('날마다 할 시간: 미룰 때는 전날에 다, 나눠 하면 다 채울 때까지 하루 분량', () {
+    expect(eveDays((days: 4, pileMin: 410, shareMin: 110, overflowMin: 230)), [
+      (postponeMin: 0, splitMin: 110),
+      (postponeMin: 0, splitMin: 110),
+      (postponeMin: 0, splitMin: 110),
+      (postponeMin: 410, splitMin: 80),
+    ]);
+    expect(
+      eveDays((days: 3, pileMin: 5, shareMin: 5, overflowMin: 0))
+          .map((day) => day.splitMin),
+      [5, 0, 0],
+    );
+  });
 }
