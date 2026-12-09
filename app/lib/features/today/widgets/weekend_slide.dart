@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 /// 막대, 막대마다 토·일 칸을 그린다. 막대 길이는 주말 기준 시간([Defaults.weekendBaseMin])에 견준다.
 ///
 /// 끝낼 때 막대는 미룰 때 막대와 같은 길이의 회색 구간 뒤에 더 쉬는 시간을 강조색 꼬리로 잇는다. 꼬리는 장이
-/// 나타날 때 한 번 0에서 늘어나고(`grow`), 숫자가 바뀌면 움직이지 않고 바로 그린다.
+/// 나타날 때 한 번 0에서 늘어나고(`grow`), 숫자가 바뀌면 움직이지 않고 바로 그린다. 사용자가 보는 동안 늘어나도록
+/// 화면이 다 열리고(이번 주 돌아보기가 펼쳐지는 동안은 내용이 가려 있음) 끝낼 때 막대가 스크롤 안에 들어온 뒤에
+/// 시작한다.
 class WeekendSlide extends StatefulWidget {
   const WeekendSlide({super.key, required this.copy});
 
@@ -27,19 +29,63 @@ class _WeekendSlideState extends State<WeekendSlide>
     curve: AppEase.standard,
   );
 
+  /// 끝낼 때 막대. 스크롤 안에 들어왔는지 볼 때 쓴다.
+  final GlobalKey _targetBar = GlobalKey();
+
+  /// 늘리기를 기다리는 동안 지켜보는 화면 열림과 스크롤. 늘리기를 시작하면 놓는다.
+  Animation<double>? _route;
+  ScrollPosition? _scroll;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 처음 한 번만 늘린다. 동작 줄이기면 시간이 0이라 바로 다 그린다.
-    if (_grow.isDismissed) {
-      _grow
-        ..duration = MotionScope.of(context).duration(AppMotion.grow)
-        ..forward();
+    // 처음 한 번만 늘린다.
+    if (!_grow.isDismissed) return;
+    final duration = MotionScope.of(context).duration(AppMotion.grow);
+    if (duration == Duration.zero) {
+      // 모션 등급이 꺼져 있으면(화면 테스트) 기다리지 않고 끝 상태로 그린다.
+      _stopWatching();
+      _grow.value = 1;
+      return;
     }
+    _grow.duration = duration;
+    _stopWatching();
+    _route = ModalRoute.of(context)?.animation?..addStatusListener(_onRoute);
+    _scroll = Scrollable.maybeOf(context)?.position?..addListener(_maybeGrow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeGrow());
+  }
+
+  void _onRoute(AnimationStatus _) => _maybeGrow();
+
+  /// 화면이 다 열렸고 끝낼 때 막대가 스크롤 안에 보이면 늘리기를 시작한다.
+  void _maybeGrow() {
+    if (!mounted || !_grow.isDismissed) return;
+    if (!(_route?.isCompleted ?? true) || !_targetBarVisible()) return;
+    _stopWatching();
+    _grow.forward();
+  }
+
+  /// 끝낼 때 막대가 스크롤의 보이는 자리와 세로로 겹치는지. 스크롤 밖에 있으면 늘 보인다고 본다.
+  bool _targetBarVisible() {
+    final bar = _targetBar.currentContext?.findRenderObject() as RenderBox?;
+    final viewport = _scroll?.context.notificationContext?.findRenderObject();
+    if (bar == null || !bar.hasSize) return false;
+    if (viewport is! RenderBox || !viewport.hasSize) return true;
+    final barRect = bar.localToGlobal(Offset.zero) & bar.size;
+    final viewRect = viewport.localToGlobal(Offset.zero) & viewport.size;
+    return barRect.top < viewRect.bottom && barRect.bottom > viewRect.top;
+  }
+
+  void _stopWatching() {
+    _route?.removeStatusListener(_onRoute);
+    _scroll?.removeListener(_maybeGrow);
+    _route = null;
+    _scroll = null;
   }
 
   @override
   void dispose() {
+    _stopWatching();
     _curve.dispose();
     _grow.dispose();
     super.dispose();
@@ -78,6 +124,7 @@ class _WeekendSlideState extends State<WeekendSlide>
           label: copy.onTimeLabel,
           restMin: copy.postponeMin + gain,
           bar: AnimatedBuilder(
+            key: _targetBar,
             animation: _curve,
             builder: (context, _) =>
                 _Bar(base: copy.postponeMin, tail: gain * _curve.value),
@@ -121,9 +168,14 @@ class _Scenario extends StatelessWidget {
                 style: AppText.small.copyWith(color: colors.muted),
               ),
             ),
-            Text(
-              durationText(restMin),
-              style: AppText.body.copyWith(fontWeight: AppText.semibold),
+            const SizedBox(width: AppSpace.s8),
+            // 좁은 폭·큰 글자에서는 시간이 두 줄로 내려간다('19시간 / 59분').
+            Flexible(
+              child: Text(
+                durationText(restMin),
+                textAlign: TextAlign.end,
+                style: AppText.body.copyWith(fontWeight: AppText.semibold),
+              ),
             ),
           ],
         ),
@@ -209,7 +261,7 @@ class _DayCell extends StatelessWidget {
               child: FractionallySizedBox(
                 alignment: AlignmentDirectional.centerStart,
                 widthFactor: fill.clamp(0, 1).toDouble(),
-                child: ColoredBox(color: colors.edge2),
+                child: ColoredBox(color: colors.faint),
               ),
             ),
             Padding(
