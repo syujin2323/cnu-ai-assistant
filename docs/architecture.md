@@ -68,7 +68,7 @@ cnu-ai-assistant/
 │   ├── src/ai/               /v1/parse(parse.ts: 경로, provider.ts: 제공사 인터페이스, claude.ts: Claude 어댑터, agent/: AI 비서 에이전트의 도구와 한 걸음, prompts/: 프롬프트, convert.ts·validate.ts: 제공사용 응답 변환·검증, quota.ts: 호출 한도, 요청·제공사용 스키마 JSON), /v1/extract(스토어 공개 뒤)
 │   ├── src/metrics/          /v1/metrics(metrics.ts: 경로, report.ts: 본문 검증·합계 계산, store.ts: 날짜별 합계 문서, 요청 스키마 JSON)
 │   ├── src/feedback/         /v1/feedback(feedback.ts: 경로, submission.ts: 본문 검증·글 길이, store.ts: 의견 문서와 하루 횟수, 요청 스키마 JSON)
-│   ├── src/week_rate/        /v1/week-rate(week_rate.ts: 보내기 경로, request.ts: 본문 검증·받는 주, store.ts: 주별 합계 문서와 하루 받은 수, 요청 스키마 JSON)
+│   ├── src/week_rate/        /v1/week-rate(week_rate.ts: 보내기 경로, average.ts: 평균 읽기 경로, request.ts: 본문·쿼리 검증과 받는 주, store.ts: 주별 합계 문서와 하루 받은 수, 요청 스키마 JSON)
 │   ├── scripts/              copy-schema.mjs(레포 루트 schema/*.schema.json을 src/schema/로 복사. build·lint·test 앞에 돎)
 │   ├── src/push/             서버 신호 푸시(sync_signal.ts: 토픽·보낼 때·메시지와 예약 실행 처리, R1)
 │   ├── test/                 vitest 테스트(src/와 같은 경로의 *.test.ts)
@@ -455,6 +455,7 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
 | `POST /v1/metrics` | 앱: 하루 1회 지표 집계값 | R1 |
 | `POST /v1/feedback` | 앱: 10 나의 의견 보내기(글, 하루 3번) | R1 (`feedback_open`을 켠 뒤) |
 | `POST /v1/week-rate` | 앱: 지난주의 지킨 마감 비율(이용자 평균, 한 주 1번) | R1 (Play 비공개 테스트·TestFlight 빌드부터 받음) |
+| `GET /v1/week-rate?week=` | 앱: 그 주의 이용자 평균 | R1 |
 | FCM 토픽 `sync-0`–`sync-11` | 서버 → 앱: 동기화 신호(무음 푸시) | R1 |
 
 지표(R1. 첫 테스터 빌드로 당김, decisions.md 2026-11-15 '스토어 1.0 범위와 배포 경로'): `/v1/metrics` 요청에는 App Check 토큰만 붙이고 설치 토큰은 붙이지 않습니다. 지표 전송은 AI 동의와 별개로 설정(`metricsEnabled`, 10 나 › AI의 '사용 지표 보내기')에서 켜고 끄며 기본은 켜짐이고(decisions.md 2026-11-19 '사용 지표 보내기의 기본값을 켜짐으로 바꾼다'), 폰은 `metricsLastSentOn`으로 같은 날 두 번 보내지 않습니다. 본문은 논리적 하루 하나의 숫자이고 키는 모두 늘 있습니다(decisions.md 2026-11-15 '사용 지표 본문과 합계 문서의 꼴'). 요청 스키마는 서버만 쓰므로 `functions/src/metrics/metrics_request.schema.json`에 둡니다.
@@ -486,6 +487,7 @@ AI 경로(`/v1/parse`, `/v1/extract`(스토어 공개 뒤))는 `settings`의 `ai
 
 - 본문 `{"week", "percent"}`. `week`는 그 주 월요일(`YYYY-MM-DD`), `percent`는 0–100 정수(앱의 이번 주 돌아보기 막대와 같은 반올림 값)입니다. 모르는 필드는 버립니다. 받는 주는 서버의 오늘(한국 달력 날짜)에서 21일 전부터 오늘까지의 월요일이고(`functions/src/week_rate/request.ts`의 `isAcceptedWeek`), 아니면 400 `invalid_request`입니다.
 - 저장: 비공개 컬렉션 `week_rates`의 `<주 월요일>` 문서에 `users`(받은 보고 수) 1과 `percentSum`(비율 합)을 더하기만 합니다(`FieldValue.increment`). 하루 받은 수는 `week_rate_usage/<YYYY-MM-DD>`(서비스 전체)에 `count`·`expireAt`(그 날짜 00:00 KST + 2일)으로 세고, `WEEK_RATE_DAILY_LIMIT_TOTAL` 이상이면 503 `service_limit`이고 더하지 않습니다. 두 문서는 트랜잭션 하나로 읽고 씁니다. 보고가 몰리면 모든 보고가 그날의 받은 수 문서 하나에서 부딪히고, 계속 충돌한 트랜잭션은 500 `internal`로 끝나 그 보고를 잃습니다(지금 규모에서는 받아들임). 개별 요청과 본문은 저장하거나 로그에 남기지 않고, 합계에는 개인을 가리키는 값이 없어 `week_rates`에는 지우는 기한(TTL)을 두지 않습니다.
+- 평균 읽기: `GET /v1/week-rate?week=<그 주 월요일>`. 헤더는 보내기와 같이 App Check 토큰만이지만, 합계를 바꾸지 않으므로 App Check는 다른 경로처럼 `APP_CHECK_ENFORCE`를 따르고 보통 토큰을 받습니다(토큰을 쓴 것으로 적지 않음). 순서는 App Check → 쿼리 검증과 받는 주(보내기와 같은 `isAcceptedWeek`, 아니면 400 `invalid_request`. 같은 키를 두 번 주어도 400) → 그 주의 합계 문서 읽기 → 200 `{"week": "<그 주 월요일>", "average": <0–100 정수 또는 null>}`입니다. `average`는 `percentSum / users`를 반올림한 값(`functions/src/week_rate/average.ts`의 `averageOf`)이고, 받은 보고가 `WEEK_RATE_MIN_USERS`보다 적은 주(문서가 없는 주 포함)는 몇 사람의 비율이 드러나지 않도록 `null`입니다. 앱은 `null`이거나 받지 못하면 점선·범례·둘째 줄을 두지 않습니다.
 - 같은 보고를 두 번 받아도 서버는 가려내지 못합니다(설치 토큰이 없음). 앱은 보내기 전에 보낸 주를 적어 한 주를 많아야 한 번 보냅니다(decisions.md 2026-12-09 '이번 주 돌아보기를 기획 명세 2판대로 넓힌다'). 앱이 이 경로를 부르는 코드는 아직 없습니다.
 
 의견 보내기(decisions.md 2026-11-30 '의견 보내기는 서버에 90일 두고 원격 스위치로 연다'): 10 나에서 쓴 글을 `POST /v1/feedback`으로 받아 Firestore에 90일 둡니다. 헤더는 `/v1/parse`와 같고(App Check 토큰, 설치 토큰), 순서는 설치 토큰(401) → App Check → 본문 검증(400) → 하루 횟수와 저장(429·503) → 204(본문 없음)입니다. 요청 스키마는 서버만 쓰므로 `functions/src/feedback/feedback_request.schema.json`에 둡니다.
@@ -637,6 +639,7 @@ AI 비서 에이전트의 한 걸음입니다(decisions.md 2026-12-03 'AI 비서
 | `FEEDBACK_DAILY_LIMIT_PER_INSTALL` | Functions 설정값, 기본 3 | 설치당 하루 의견 보내기 횟수 |
 | `FEEDBACK_DAILY_LIMIT_TOTAL` | Functions 설정값, 기본 300 | 서비스 전체 하루 의견 보내기 상한(남용 방지) |
 | `WEEK_RATE_DAILY_LIMIT_TOTAL` | Functions 설정값, 기본 5000(임시) | 서비스 전체 하루 주간 비율 보고 상한(남용 방지). 넘으면 503 `service_limit` |
+| `WEEK_RATE_MIN_USERS` | Functions 설정값, 기본 20(임시) | 이용자 평균을 주는 최소 보고 수. 그 주에 받은 보고가 이보다 적으면 `GET /v1/week-rate`의 `average`가 `null` |
 | `SYNC_SIGNAL_ENABLED` | Functions 설정값, 기본 true | false면 서버 신호 푸시(예약 함수 `syncSignal`)를 보내지 않음. 구독한 앱이 없는 토픽에 보내도 해가 없어 켜 둡니다 |
 | `lms_enabled` | Remote Config | LMS 연동 원격 스위치. 앱이 화면에 있을 때는 실시간 업데이트(`onConfigUpdated` → `activate()`)로 받고, 앱 시작과 백그라운드 작업 시작 때는 `fetchAndActivate()`를 부릅니다 |
 | `lms_request_params` | Remote Config | LMS·통합정보시스템 요청 상수(주소, 판별 표식, User-Agent, 로그인 요청 틀, 암호). 레포에는 두지 않습니다 |
