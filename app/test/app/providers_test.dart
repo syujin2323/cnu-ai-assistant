@@ -370,10 +370,28 @@ void main() {
       return (container, db);
     }
 
-    /// DB 스트림이 새 값을 낼 때까지 기다린 뒤의 상태 줄 문구.
-    Future<String?> textOf(ProviderContainer container) async {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      return container.read(lmsStatusProvider)?.text;
+    /// 상태 줄 문구가 [expected]가 될 때까지 기다린다.
+    ///
+    /// DB 스트림이 새 값을 언제 내는지는 정해져 있지 않으므로 정해진 시간만큼 쉬지 않고 값을
+    /// 기다린다. 5초 안에 되지 않으면 마지막으로 본 문구를 적고 실패한다.
+    Future<void> expectText(
+      ProviderContainer container,
+      String expected,
+    ) async {
+      final reached = Completer<void>();
+      final sub = container.listen(lmsStatusProvider, (_, next) {
+        if (next?.text == expected && !reached.isCompleted) reached.complete();
+      }, fireImmediately: true);
+      try {
+        await reached.future.timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        fail(
+          "상태 줄이 '$expected'가 되지 않았다. "
+          "마지막 문구: '${container.read(lmsStatusProvider)?.text}'",
+        );
+      } finally {
+        sub.close();
+      }
     }
 
     Future<void> addRun(
@@ -410,7 +428,7 @@ void main() {
         trigger: SyncTrigger.manual,
         result: SyncResultKind.normal,
       );
-      expect(await textOf(container), 'LMS 정보 방금');
+      await expectText(container, 'LMS 정보 방금');
 
       // 그 뒤 자동 동기화가 실패하면 연결할 수 없어요를 붙인다.
       await addRun(
@@ -419,7 +437,7 @@ void main() {
         trigger: SyncTrigger.periodic,
         result: SyncResultKind.networkFailure,
       );
-      expect(await textOf(container), 'LMS 정보 방금 · 연결할 수 없어요');
+      await expectText(container, 'LMS 정보 방금 · 연결할 수 없어요');
       expect(
         container.read(lmsStatusProvider)?.kind,
         LmsStatusKind.connectionFailed,
@@ -432,13 +450,20 @@ void main() {
         ),
         isA<Ok<void>>(),
       );
-      expect(await textOf(container), 'LMS 정보 방금 · 다시 로그인');
+      await expectText(container, 'LMS 정보 방금 · 다시 로그인');
     });
 
     test('마지막 확인을 남긴 동기화가 자동이면 방금이 아니다', () async {
       final (container, db) = await start();
       final settings = SettingsRepository(db);
       final threeMinutesAgo = now.subtract(const Duration(minutes: 3));
+      // 동기화 기록을 먼저 넣어 확인 시각이 생기는 때 기록도 이미 보이게 한다(기록을 보기 전 문구도 3분 전이다).
+      await addRun(
+        db,
+        startedAt: threeMinutesAgo,
+        trigger: SyncTrigger.open,
+        result: SyncResultKind.normal,
+      );
       expect(
         await settings.writeAll({
           SettingKeys.lmsSessionState: LmsSessionState.active,
@@ -446,18 +471,19 @@ void main() {
         }),
         isA<Ok<void>>(),
       );
-      await addRun(
-        db,
-        startedAt: threeMinutesAgo,
-        trigger: SyncTrigger.open,
-        result: SyncResultKind.normal,
-      );
-      expect(await textOf(container), 'LMS 정보 3분 전');
+      await expectText(container, 'LMS 정보 3분 전');
     });
 
     test('새로 고침이 남긴 확인 시각이 아니면(더 늦은 확인이 따로 있음) 방금이 아니다', () async {
       final (container, db) = await start();
       final settings = SettingsRepository(db);
+      // 위 테스트처럼 동기화 기록을 먼저 넣는다.
+      await addRun(
+        db,
+        startedAt: now.subtract(const Duration(minutes: 5)),
+        trigger: SyncTrigger.manual,
+        result: SyncResultKind.normal,
+      );
       expect(
         await settings.writeAll({
           SettingKeys.lmsSessionState: LmsSessionState.active,
@@ -467,13 +493,7 @@ void main() {
         }),
         isA<Ok<void>>(),
       );
-      await addRun(
-        db,
-        startedAt: now.subtract(const Duration(minutes: 5)),
-        trigger: SyncTrigger.manual,
-        result: SyncResultKind.normal,
-      );
-      expect(await textOf(container), 'LMS 정보 3분 전');
+      await expectText(container, 'LMS 정보 3분 전');
     });
 
     test('데모 모드면 샘플 데이터 · 데모로 고정이다', () async {
@@ -484,7 +504,7 @@ void main() {
         ).write(SettingKeys.lmsSessionState, LmsSessionState.reconnectRequired),
         isA<Ok<void>>(),
       );
-      expect(await textOf(container), '샘플 데이터 · 데모');
+      await expectText(container, '샘플 데이터 · 데모');
     });
 
     test('원격 스위치가 꺼졌으면 연동 멈춤이고, 설정을 받는 동안은 켜진 것으로 본다', () async {
@@ -496,7 +516,7 @@ void main() {
             .write(SettingKeys.lmsSessionState, LmsSessionState.active),
         isA<Ok<void>>(),
       );
-      expect(await textOf(paused), 'LMS 연동을 잠시 멈췄어요');
+      await expectText(paused, 'LMS 연동을 잠시 멈췄어요');
 
       // Remote Config를 가져오는 중(테스트에서는 끝나지 않음)이면 스위치가 켜진 것으로 본다.
       final (loading, loadingDb) = await start();
@@ -505,7 +525,7 @@ void main() {
             .write(SettingKeys.lmsSessionState, LmsSessionState.active),
         isA<Ok<void>>(),
       );
-      expect(await textOf(loading), 'LMS 정보 받기 전');
+      await expectText(loading, 'LMS 정보 받기 전');
     });
   });
 
