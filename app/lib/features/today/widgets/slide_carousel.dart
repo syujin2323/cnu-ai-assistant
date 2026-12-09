@@ -7,8 +7,9 @@ import 'package:material_ui/material_ui.dart';
 /// 두지 않는다.
 ///
 /// 지금 슬라이드는 부르는 쪽이 갖는다([index]). 넘기면 [onSelect]로 새 순번을 알리고, 부르는 쪽이 [index]를
-/// 바꿔 다시 그린다. 삼각형이 내용을 가리지 않도록 슬라이드는 장 수와 관계없이 늘 좌우를 삼각형 자리만큼 비워
-/// 그린다(장이 늘거나 줄어도 내용이 옮겨지지 않게).
+/// 바꿔 다시 그린다. 슬라이드는 장 수와 관계없이 늘 좌우를 [inset]만큼 비워 그린다(장이 늘거나 줄어도 내용이
+/// 옮겨지지 않게). 삼각형은 그 빈자리 가운데에 그리고, 48pt 누르는 자리의 안쪽 절반은 내용 가장자리에 겹친다.
+/// 그래서 슬라이드의 좌우 가장자리 세로 가운데에는 누르는 것을 두지 않는다.
 class SlideCarousel extends StatelessWidget {
   const SlideCarousel({
     super.key,
@@ -23,6 +24,9 @@ class SlideCarousel extends StatelessWidget {
   final IndexedWidgetBuilder itemBuilder;
   final ValueChanged<int> onSelect;
 
+  /// 슬라이드 좌우의 빈자리. 누르는 자리(48pt)를 통째로 비우면 좁은 폰에서 그래프 폭이 모자라 절반만 비운다.
+  static const double inset = AppSize.minTouch / 2;
+
   /// 삼각형 하나의 크기(가로, 세로).
   static const Size _arrow = Size(9, 14);
 
@@ -33,7 +37,7 @@ class SlideCarousel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final slide = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSize.minTouch),
+      padding: const EdgeInsets.symmetric(horizontal: inset),
       child: itemBuilder(context, index),
     );
     if (count == 1) return slide;
@@ -88,7 +92,9 @@ class SlideCarousel extends StatelessWidget {
         onTap: () => onSelect(to),
         child: SizedBox.square(
           dimension: AppSize.minTouch,
-          child: Center(
+          // 삼각형은 바깥쪽 절반(빈자리 [inset]) 가운데에 그려 내용에 겹치지 않게 한다.
+          child: Align(
+            alignment: Alignment(pointsLeft ? -0.5 : 0.5, 0),
             child: CustomPaint(
               size: _arrow,
               painter: _TrianglePainter(
