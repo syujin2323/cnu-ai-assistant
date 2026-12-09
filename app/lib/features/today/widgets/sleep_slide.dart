@@ -5,6 +5,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_sleep.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/guide_line.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/slide_parts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 수면 장의 그래프(기획 명세 2판 '슬라이드 2'). 오늘 밤부터 내일 아침까지의 가로 시간축 위에 미룰 때와 지금
@@ -47,19 +48,19 @@ class SleepSlide extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Row(
+        SlideValueRow(
           label: '미룰 때',
-          sleepMin: late,
-          bar: bar(
+          value: durationText(late),
+          child: bar(
             sleep.lateBedAt,
             late < Defaults.sleepTargetMin ? colors.alert : colors.icon,
           ),
         ),
         const SizedBox(height: AppSpace.s16),
-        _Row(
+        SlideValueRow(
           label: '지금 하면',
-          sleepMin: sleep.nowSleepMin,
-          bar: bar(sleep.nowBedAt, colors.accent),
+          value: durationText(sleep.nowSleepMin),
+          child: bar(sleep.nowBedAt, colors.accent),
         ),
         const SizedBox(height: AppSpace.s4),
         ExcludeSemantics(child: _HourTicks(axis: axis)),
@@ -98,46 +99,6 @@ final class _Axis {
         0.0,
         1.0,
       );
-}
-
-/// 막대 한 줄: 이름과 잠, 그 아래 막대.
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.sleepMin, required this.bar});
-
-  final String label;
-  final int sleepMin;
-  final Widget bar;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: AppText.small.copyWith(color: colors.muted),
-              ),
-            ),
-            const SizedBox(width: AppSpace.s8),
-            // 좁은 폭·큰 글자에서는 두 줄로 내려간다('8시간 / 30분').
-            Flexible(
-              child: Text(
-                durationText(sleepMin),
-                textAlign: TextAlign.end,
-                style: AppText.body.copyWith(fontWeight: AppText.semibold),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.s4),
-        bar,
-      ],
-    );
-  }
 }
 
 /// 시간축 위의 막대 하나와 목표 수면 점선. 자리는 축에 견준 비율(0–1)이다. 점선은 막대 위아래로 조금 넘쳐 두
