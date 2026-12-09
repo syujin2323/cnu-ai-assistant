@@ -303,7 +303,7 @@ void main() {
     expect(copy.meaning, '목요일까지 끝내면 토요일은 통째로 쉬어요');
   });
 
-  test('할 일 체크는 이번 주 마감의 남은 일과 오늘 끝낸 일을 마감 순으로 둔다', () {
+  test('할 일 체크는 이번 주 마감의 남은 일을 먼저, 그 뒤에 오늘 끝낸 일을 마감 순으로 둔다', () {
     final rows = listWeekChecklist(
       [
         entry(1, due: nov(20, 9)),
@@ -328,10 +328,10 @@ void main() {
       dayBoundaryMin: Defaults.dayBoundaryMin,
     );
 
-    expect([for (final row in rows) row.entry.task.id], [5, 2, 1]);
-    expect([for (final row in rows) row.dueDayOffset], [-1, 0, 2]);
-    expect([for (final row in rows) row.canToggle], [false, true, true]);
+    expect([for (final row in rows) row.entry.task.id], [1, 5, 2]);
+    expect([for (final row in rows) row.dueDayOffset], [2, -1, 0]);
+    expect([for (final row in rows) row.canToggle], [true, false, true]);
     expect(weekChecklistTitleText(rows), '이번 주 남은 할 일 1개');
-    expect(weekChecklistTitleText(rows.sublist(0, 2)), '이번 주 할 일을 모두 끝냈어요');
+    expect(weekChecklistTitleText(rows.sublist(1)), '이번 주 할 일을 모두 끝냈어요');
   });
 }
