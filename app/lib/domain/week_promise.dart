@@ -10,6 +10,7 @@ import 'package:cnu_ai_assistant/domain/event_leisure.dart';
 import 'package:cnu_ai_assistant/domain/models/event.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
+import 'package:cnu_ai_assistant/domain/planner/placement.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
 import 'package:cnu_ai_assistant/domain/text/josa.dart';
@@ -67,6 +68,8 @@ PromiseCopy promiseCopy(PromiseNumbers numbers, {required DateTime today}) {
 /// 2. 마감이 0일부터 [Defaults.eveMaxDays]일 남은 남은 일 가운데 놓지 않은 시간([unplacedMinOf])이 있는 일을
 ///    마감 순서로 하나씩, 마감 직전 시간부터 거꾸로 채운다. 앞 일이 쓴 시간은 뒤 일이 쓰지 않는다.
 /// 3. 놓인 조각이 시각 일정과 겹치거나 종일 일정의 날(조각이 시작하는 논리적 날짜)에 놓이면 그 일정과 겹친다.
+///    겹친 시간이 그 할 일의 최소 조각([minChunkMinFor])보다 짧으면 겹치지 않은 것으로 본다. 배치 엔진은 그보다
+///    짧은 조각을 놓지 않으므로, 몇 분 겹친다고 그 일정 시간에 할 일을 해야 하는 것은 아니다.
 /// 4. 끝낼 날은 오늘부터 겹치는 날까지 가운데 종일 여가 일정이 없고, 그날 빈 시간(지금 뒤, 마감과 시각 일정의
 ///    시작 전)에 그 할 일의 놓지 않은 시간이 다 들어가는 가장 이른 날이다.
 /// 5. 겹치는 (일정, 할 일)을 일정 시작·할 일 마감 순서로 보아 끝낼 날이 있는 것 가운데 가장 이른 것을 고른다.
@@ -155,7 +158,7 @@ PromiseNumbers? summarizePromise(
       .firstOrNull;
 }
 
-/// [event]와 [item]이 겹치고 끝낼 날이 있으면 그 숫자, 아니면 null이다([summarizePromise]의 3–4).
+/// [event]와 [item]이 최소 조각 이상 겹치고 끝낼 날이 있으면 그 숫자, 아니면 null이다([summarizePromise]의 3–4).
 PromiseNumbers? _promiseOf(
   Event event,
   _Placed item, {
@@ -165,7 +168,8 @@ PromiseNumbers? _promiseOf(
   required int dayBoundaryMin,
 }) {
   final overlaps = _overlapsOf(event, item.pieces, dayBoundaryMin);
-  if (overlaps.isEmpty) return null;
+  final overlapMin = overlaps.fold(0, (sum, span) => sum + span.minutes);
+  if (overlapMin < minChunkMinFor(item.entry.task.kind)) return null;
   final dueAt = item.entry.task.dueAt!;
   final eventDay = logicalDate(
     overlaps.first.start,
@@ -191,7 +195,7 @@ PromiseNumbers? _promiseOf(
     eventDay: eventDay,
     recommendDay: recommend.date,
     overlaps: overlaps,
-    overlapMin: overlaps.fold(0, (sum, span) => sum + span.minutes),
+    overlapMin: overlapMin,
     // 종일 일정은 그날들의 하루 창 길이를 기준으로 한다.
     baseMin: event.allDay
         ? days

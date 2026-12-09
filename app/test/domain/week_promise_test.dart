@@ -118,6 +118,15 @@ void main() {
     ));
   });
 
+  test('최소 조각보다 짧게 겹치면 겹치지 않은 것으로 본다', () {
+    // 목 21–22시 60분 뒤의 나머지가 모임과 겹친다. 과제의 최소 조각은 25분이다.
+    expect(summarize([task(1, due: dueFri, estimateMin: 84)], [club]), isNull);
+    expect(
+      summarize([task(1, due: dueFri, estimateMin: 85)], [club])!.overlapMin,
+      25,
+    );
+  });
+
   test('사흘 뒤부터는 요일로 쓰고 끝낼 날 뒤에 에를 붙인다', () {
     final numbers = summarize([task(1, due: dueFri, estimateMin: 150)], [club]);
     final copy = promiseCopy((
