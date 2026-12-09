@@ -4,6 +4,7 @@
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
+import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 
 /// 연속 달성 원 하나가 보여 주는 그날의 상태.
@@ -52,3 +53,32 @@ int countStreak(List<DayProgress> daily) => daily.reversed
     .where((day) => day != StreakDay.empty)
     .takeWhile((day) => day == StreakDay.done)
     .length;
+
+typedef StreakCopy = ({String fact, String meaning});
+
+/// 연속 달성 카드의 두 줄(기획 명세 2판의 표). [streak]은 [countStreak], [today]는 오늘 진행이다. 오늘 할 일을 다
+/// 끝냈으면 오늘까지 넣어 세고(기록이 0일이어도 '1일 연속'), 오늘 센 할 일이 없으면 둘째 줄을 그렇게 쓴다(임시).
+StreakCopy streakCopy({required int streak, required DayProgress today}) {
+  final day = StreakDay.of(today);
+  if (day == StreakDay.done) {
+    return (
+      fact: '${streak + 1}일 연속 오늘 할 일을 다 끝냈어요',
+      meaning: '내일도 끝내면 ${streak + 2}일째예요',
+    );
+  }
+  final fact = streak == 0
+      ? '오늘 할 일을 다 끝내면 기록이 시작돼요'
+      : '$streak일 연속 오늘 할 일을 다 끝냈어요';
+  final meaning = switch ((day, streak)) {
+    (StreakDay.empty, _) => '오늘 놓인 할 일이 없어요',
+    (_, 0) => '남은 할 일은 ${today.total - today.done}개예요',
+    _ => '오늘도 끝내면 ${streak + 1}일째예요',
+  };
+  return (fact: fact, meaning: meaning);
+}
+
+/// 연속 달성 원 아래 글자: 오늘은 '오늘', 다른 날은 요일 한 글자. [day]와 [today]는 날짜만 본다.
+String streakDayText(DateTime day, {required DateTime today}) =>
+    day.year == today.year && day.month == today.month && day.day == today.day
+    ? '오늘'
+    : weekdayText(day.weekday);
