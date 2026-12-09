@@ -15,7 +15,7 @@ final class WeekReviewCardContent {
 
   final String changeText;
   final NextItem? next;
-  final TodayProgress progress;
+  final DayProgress progress;
 }
 
 /// 4주 전부터 이번 주까지의 마감과 지킨 마감. 할 일만 읽으므로 카드가 다른 데이터를 기다리지 않는다.
