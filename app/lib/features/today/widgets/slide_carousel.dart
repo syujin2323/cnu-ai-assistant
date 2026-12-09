@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 /// 두지 않는다.
 ///
 /// 지금 슬라이드는 부르는 쪽이 갖는다([index]). 넘기면 [onSelect]로 새 순번을 알리고, 부르는 쪽이 [index]를
-/// 바꿔 다시 그린다.
+/// 바꿔 다시 그린다. 삼각형이 내용을 가리지 않도록 슬라이드는 장 수와 관계없이 늘 좌우를 삼각형 자리만큼 비워
+/// 그린다(장이 늘거나 줄어도 내용이 옮겨지지 않게).
 class SlideCarousel extends StatelessWidget {
   const SlideCarousel({
     super.key,
@@ -31,7 +32,10 @@ class SlideCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final slide = itemBuilder(context, index);
+    final slide = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSize.minTouch),
+      child: itemBuilder(context, index),
+    );
     if (count == 1) return slide;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -40,8 +44,8 @@ class SlideCarousel extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             slide,
-            PositionedDirectional(
-              start: 0,
+            Positioned(
+              left: 0,
               child: _arrowButton(
                 context,
                 label: '이전 슬라이드',
@@ -49,8 +53,8 @@ class SlideCarousel extends StatelessWidget {
                 to: (index - 1 + count) % count,
               ),
             ),
-            PositionedDirectional(
-              end: 0,
+            Positioned(
+              right: 0,
               child: _arrowButton(
                 context,
                 label: '다음 슬라이드',
@@ -107,19 +111,21 @@ class SlideCarousel extends StatelessWidget {
       label: '${i + 1}번째 슬라이드',
       onTap: current ? null : () => onSelect(i),
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: current ? null : () => onSelect(i),
-        child: SizedBox(
-          width: AppSize.minTouch / 2 + _dot,
-          height: AppSize.minTouch,
-          child: Center(
-            child: Container(
-              width: current ? _currentDot : _dot,
-              height: _dot,
-              decoration: BoxDecoration(
-                color: current ? colors.accent : colors.faint,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: Press(
+        enabled: !current,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: current ? null : () => onSelect(i),
+          child: SizedBox.square(
+            dimension: AppSize.minTouch,
+            child: Center(
+              child: Container(
+                width: current ? _currentDot : _dot,
+                height: _dot,
+                decoration: BoxDecoration(
+                  color: current ? colors.accent : colors.faint,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
               ),
             ),
           ),

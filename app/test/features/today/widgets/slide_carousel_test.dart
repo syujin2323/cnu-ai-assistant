@@ -38,7 +38,7 @@ void main() {
     await tester.pump();
     expect(find.text('슬라이드 3'), findsOneWidget);
 
-    tester.semantics.tap(find.semantics.byLabel('다음 슬라이드'));
+    await tester.tap(find.bySemanticsLabel('다음 슬라이드'));
     await tester.pump();
     expect(find.text('슬라이드 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -65,5 +65,14 @@ void main() {
     expect(find.text('슬라이드 1'), findsOneWidget);
     expect(find.semantics.byLabel('다음 슬라이드'), findsNothing);
     expect(find.semantics.byLabel('1번째 슬라이드'), findsNothing);
+  });
+
+  testWidgets('삼각형과 점은 48pt 이상 눌리는 자리를 갖는다', (tester) async {
+    await _pump(tester, 4);
+    for (final label in ['이전 슬라이드', '다음 슬라이드', '1번째 슬라이드', '4번째 슬라이드']) {
+      final size = tester.getSize(find.bySemanticsLabel(label));
+      expect(size.width, greaterThanOrEqualTo(48), reason: label);
+      expect(size.height, greaterThanOrEqualTo(48), reason: label);
+    }
   });
 }
