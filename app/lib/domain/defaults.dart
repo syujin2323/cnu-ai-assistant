@@ -119,6 +119,38 @@ abstract final class Defaults {
   /// 이번 주 돌아보기의 주말 여유 기준: 토·일 합계 20시간(하루 10시간). 기획 명세의 임시값.
   static const int weekendBaseMin = 20 * 60;
 
+  /// 이번 주 돌아보기의 연속 달성을 어제부터 거꾸로 세는 날 수(8주). 이보다 길게 이어지면 이 수까지만 센다.
+  static const int streakLookbackDays = 56;
+
+  /// 수면 슬라이드의 평소 취침 시각(23:30, 자정부터 분). 기획 명세의 임시값.
+  static const int bedtimeMin = 23 * 60 + 30;
+
+  /// 수면 슬라이드의 평소 기상 시각(08:00, 자정부터 분). 다음 날 첫 일정 1시간 전이 더 이르면 그때다.
+  static const int wakeMin = 8 * 60;
+
+  /// 수면 슬라이드의 목표 수면 시간(7시간). 기획 명세의 임시값.
+  static const int sleepTargetMin = 7 * 60;
+
+  /// 마감 전날 부담 슬라이드의 하루 부담 기준선(3시간). 미룰 때 막대가 이 선을 넘은 부분을 붉게 칠한다.
+  static const int eveLineMin = 3 * 60;
+
+  /// 마감 전날 부담·약속 슬라이드가 보는 마감의 가장 먼 날(오늘부터 논리적 하루로 6일 뒤).
+  static const int eveMaxDays = 6;
+
+  /// 여가를 고르지 않은 일정을 여가로 보는 제목 낱말. 제목에 하나라도 들어 있으면 여가다.
+  static const List<String> leisureKeywords = [
+    '약속',
+    '모임',
+    '여행',
+    '동아리',
+    '회식',
+    '데이트',
+    '생일',
+    '공연',
+    '파티',
+    '놀이',
+  ];
+
   /// 옮기기 시트('어디로 옮길까요?', `suggestSlots`)가 보이는 다른 시간 수.
   static const int alternativeSlotCount = 3;
 
