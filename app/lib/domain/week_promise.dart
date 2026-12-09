@@ -12,6 +12,7 @@ import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
+import 'package:cnu_ai_assistant/domain/text/josa.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 
@@ -36,6 +37,26 @@ typedef PromiseNumbers = ({
   int overlapMin,
   int baseMin,
 });
+
+/// 약속 장의 두 줄(문구는 기획 명세 2판).
+typedef PromiseCopy = ({String fact, String meaning});
+
+/// [numbers]의 두 줄. 날은 오늘·내일·모레, 그 밖에는 '{요일}요일'로 쓰고, 끝낼 날 뒤의 '에'는 요일에만 붙인다.
+/// 종일 일정은 '시간에' 대신 '날에'(임시)다. [today]는 오늘의 논리적 날짜(`logicalDate`)다.
+PromiseCopy promiseCopy(PromiseNumbers numbers, {required DateTime today}) {
+  final title = numbers.event.title.trim();
+  final eventDay = dayWordOn(numbers.eventDay, today: today);
+  final recommend = dayWordOn(numbers.recommendDay, today: today);
+  final task = withJosa(numbers.task.task.title, Josa.eulReul);
+  return (
+    fact:
+        '미루면 $eventDay $title ${numbers.event.allDay ? '날에' : '시간에'} '
+        '$task 해야 해요',
+    meaning:
+        '$recommend${recommend.endsWith('요일') ? '에' : ''} 끝내면 $title에 '
+        '집중해요',
+  );
+}
 
 /// 오늘부터 [Defaults.eveMaxDays]일 뒤까지의 [days](첫날이 오늘, 날짜 순서)에서 약속 장의 숫자를 정한다. 여가
 /// 일정과 겹치지 않거나 끝낼 날이 없으면 null이다(이 장을 보이지 않음).

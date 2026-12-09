@@ -286,6 +286,15 @@ void main() {
     });
   });
 
+  test('dayWordOn은 논리적 날짜끼리 센다', () {
+    final today = DateTime(2026, 10, 12);
+    String word(int day) => dayWordOn(DateTime(2026, 10, day), today: today);
+    expect(
+      [word(12), word(13), word(14), word(15), word(19)],
+      ['오늘', '내일', '모레', '목요일', '7일 뒤'],
+    );
+  });
+
   group('monthDayText', () {
     final today = DateTime(2026, 10, 12);
 
