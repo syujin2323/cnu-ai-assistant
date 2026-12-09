@@ -3,6 +3,7 @@ import type { AgentDeps } from "../../src/ai/agent/endpoint.js";
 import type { ParseDeps } from "../../src/ai/parse.js";
 import type { FeedbackDeps } from "../../src/feedback/feedback.js";
 import type { MetricsDeps } from "../../src/metrics/metrics.js";
+import type { WeekRateDeps } from "../../src/week_rate/week_rate.js";
 
 function unused(name: string): never {
   throw new Error(`${name} should not be called in this test`);
@@ -31,6 +32,12 @@ export const unusedAgentDeps: AgentDeps = {
   provider: () => unused("provider"),
   stateKey: () => unused("stateKey"),
   quota: { take: async () => unused("quota") },
+  verifyAppCheck: async () => unused("verifyAppCheck"),
+  config: () => unused("config"),
+};
+
+export const unusedWeekRateDeps: WeekRateDeps = {
+  store: { add: async () => unused("store") },
   verifyAppCheck: async () => unused("verifyAppCheck"),
   config: () => unused("config"),
 };
