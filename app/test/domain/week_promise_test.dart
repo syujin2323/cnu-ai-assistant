@@ -1,4 +1,5 @@
 import 'package:cnu_ai_assistant/domain/models/models.dart';
+import 'package:cnu_ai_assistant/domain/motivation.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:cnu_ai_assistant/domain/rules.dart';
@@ -82,6 +83,15 @@ PromiseNumbers? summarize(
   config: PlannerConfig.from(const []),
 );
 
+/// [numbers]의 두 줄이 [expected]이고 문구 규칙([copyProblems])을 지키는지 본다. 오늘은 18일이다.
+void expectCopy(PromiseNumbers? numbers, PromiseCopy expected) {
+  final copy = promiseCopy(numbers!, today: nov(18));
+  expect(copy, expected);
+  for (final text in [copy.fact, copy.meaning]) {
+    expect(copyProblems(text), isEmpty, reason: text);
+  }
+}
+
 void main() {
   // 목요일 19–21시 동아리 모임. 목요일 빈 시간은 21–22시뿐이다.
   final club = event(1, '동아리 모임', nov(19, 19), nov(19, 21));
@@ -102,6 +112,27 @@ void main() {
     expect(numbers!.overlaps, [TimeSpan(nov(19, 19, 30), nov(19, 21))]);
     expect((numbers.overlapMin, numbers.baseMin), (90, 120));
     expect((numbers.eventDay, numbers.recommendDay), (nov(19), nov(18)));
+    expectCopy(numbers, (
+      fact: '미루면 내일 동아리 모임 시간에 할 일 1을 해야 해요',
+      meaning: '오늘 끝내면 동아리 모임에 집중해요',
+    ));
+  });
+
+  test('사흘 뒤부터는 요일로 쓰고 끝낼 날 뒤에 에를 붙인다', () {
+    final numbers = summarize([task(1, due: dueFri, estimateMin: 150)], [club]);
+    final copy = promiseCopy((
+      event: numbers!.event,
+      task: numbers.task,
+      eventDay: nov(22),
+      recommendDay: nov(21),
+      overlaps: numbers.overlaps,
+      overlapMin: numbers.overlapMin,
+      baseMin: numbers.baseMin,
+    ), today: nov(18));
+    expect(copy, (
+      fact: '미루면 일요일 동아리 모임 시간에 할 일 1을 해야 해요',
+      meaning: '토요일에 끝내면 동아리 모임에 집중해요',
+    ));
   });
 
   test('수업과 겹치는 여가 일정은 수업 밖 부분만 쓴다', () {
@@ -119,6 +150,10 @@ void main() {
     );
     expect(numbers!.overlaps, [TimeSpan(nov(21, 21), nov(21, 22))]);
     expect((numbers.overlapMin, numbers.baseMin), (60, 13 * 60));
+    expectCopy(numbers, (
+      fact: '미루면 토요일 당일치기 여행 날에 할 일 1을 해야 해요',
+      meaning: '오늘 끝내면 당일치기 여행에 집중해요',
+    ));
   });
 
   test('겹치는 여가 일정끼리는 서로 막지 않고, 먼저 시작하는 일정을 말한다', () {
@@ -161,6 +196,10 @@ void main() {
       at: nov(18, 21),
     );
     expect(numbers!.recommendDay, nov(19));
+    expectCopy(numbers, (
+      fact: '미루면 내일 동아리 모임 시간에 할 일 1을 해야 해요',
+      meaning: '내일 끝내면 동아리 모임에 집중해요',
+    ));
   });
 
   test('먼저 겹친 일에 끝낼 날이 없으면 그다음으로 겹친 일을 본다', () {
