@@ -33,14 +33,7 @@ void main() {
       expect(find.text('–'), findsNWidgets(4));
       await scrollTo(tester, find.text('이번 주 몫을 다 해 뒀어요'));
       expect(find.text('20시간'), findsNWidgets(2));
-      expect(
-        tester
-            .widgetList<LinearProgressIndicator>(
-              find.byType(LinearProgressIndicator),
-            )
-            .map((bar) => bar.value),
-        [1.0, 1.0],
-      );
+      expect(find.text('토 휴일'), findsNWidgets(2));
 
       await tester.dragUntilVisible(
         find.byType(BackButton),
