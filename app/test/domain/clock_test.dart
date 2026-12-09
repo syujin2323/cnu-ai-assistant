@@ -124,6 +124,18 @@ void main() {
     });
   });
 
+  test('lastLogicalWeekStart는 논리적 주의 바로 앞 주 월요일이다', () {
+    // 월요일 02:00은 하루 경계 전이라 아직 지난주이므로 그 앞 주다.
+    expect(
+      lastLogicalWeekStart(DateTime(2026, 10, 26, 2), dayBoundaryMin: boundary),
+      DateTime(2026, 10, 12),
+    );
+    expect(
+      lastLogicalWeekStart(DateTime(2026, 10, 26, 5), dayBoundaryMin: boundary),
+      DateTime(2026, 10, 19),
+    );
+  });
+
   group('dayOffset', () {
     // 2026-10-12(월) 낮 12시.
     final now = DateTime(2026, 10, 12, 12);

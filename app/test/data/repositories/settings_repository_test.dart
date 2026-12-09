@@ -88,6 +88,7 @@ void main() {
         'metricsLastSentOn': null,
         'metricsSuggestedDays': <String>[],
         'metricsConfirmedDays': <String>[],
+        'weekRateSentFor': null,
         'lmsSessionState': 'disconnected',
         'lmsLastSuccessAt': null,
         'lmsLastConnectedAt': null,
@@ -221,6 +222,7 @@ void main() {
         (SettingKeys.aiConsentAt, '2026-10-29'),
         (SettingKeys.privacyConsentAt, true),
         (SettingKeys.metricsLastSentOn, '2026-10-32'),
+        (SettingKeys.weekRateSentFor, '2026-11-16T00:00'),
         (SettingKeys.aiLimitReachedOn, '2026-11-18T00:00'),
         // 제안이 있던 날은 YYYY-MM-DD의 중복 없는 오름차순 목록만 쓴다.
         (SettingKeys.metricsSuggestedDays, ['2026-11-18', '2026-11-17']),

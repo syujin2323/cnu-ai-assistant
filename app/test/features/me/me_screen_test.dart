@@ -409,7 +409,7 @@ void main() {
       });
 
       testWidgets(
-        '사용 지표 보내기는 처음부터 켜져 있고, 끄면 적어 둔 제안·확정 날짜를 비우고, 다시 켜면 어제를 보낸 날로 적는다',
+        '사용 지표 보내기는 처음부터 켜져 있고, 끄면 적어 둔 제안·확정 날짜를 비우고, 다시 켜면 어제를 보낸 날로, 지난주를 비율을 보낸 주로 적는다',
         (tester) async {
           final app = await pumpMe(
             tester,
@@ -440,6 +440,8 @@ void main() {
           expect(settings.metricsEnabled, isTrue);
           // 2026-11-16(월) 10:00의 어제. 다시 켠 날(오늘)부터의 숫자만 보낸다.
           expect(settings.metricsLastSentOn, '2026-11-15');
+          // 지난주(11/9–15)는 꺼 둔 동안이므로 지킨 비율을 보낸 주로 적는다.
+          expect(settings.weekRateSentFor, '2026-11-09');
           expect(find.textContaining('사용 지표를 보내요'), findsOneWidget);
 
           await app.dispose(tester);

@@ -101,6 +101,12 @@ DateTime logicalWeekStart(DateTime at, {required int dayBoundaryMin}) {
   );
 }
 
+/// [at]이 속한 논리적 주의 바로 앞 주의 월요일(날짜만 남긴 값). 지난주 지킨 비율을 보내고 적는 주다.
+DateTime lastLogicalWeekStart(DateTime at, {required int dayBoundaryMin}) {
+  final monday = logicalWeekStart(at, dayBoundaryMin: dayBoundaryMin);
+  return DateTime(monday.year, monday.month, monday.day - 7);
+}
+
 /// [at]이 속한 논리적 하루가 [now]가 속한 논리적 하루에서 며칠 뒤인지 센다.
 /// 0은 오늘, 1은 내일, -1은 어제다.
 ///

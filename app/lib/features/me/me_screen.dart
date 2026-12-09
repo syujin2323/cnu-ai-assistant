@@ -407,7 +407,7 @@ class _AiGroup extends ConsumerWidget {
           MeSwitchRow(
             icon: AppIconName.send,
             label: '사용 지표 보내기',
-            sub: 'AI와 따로 정해요. 날짜별 숫자만 보내고 내용은 보내지 않아요',
+            sub: 'AI와 따로 정해요. 날짜별 숫자와 지난주 마감을 지킨 비율만 보내고 내용은 보내지 않아요',
             value: settings?.metricsEnabled ?? true,
             onChanged: settings == null
                 ? null
@@ -417,19 +417,25 @@ class _AiGroup extends ConsumerWidget {
     );
   }
 
-  /// 사용 지표 보내기를 켜고 끈다(기본은 켜짐). 다시 켤 때는 어제를 보낸 날로 적어 켠 날부터의 숫자만 보내고, 끌 때는 적어 둔 제안·
-  /// 확정 날짜를 비운다.
+  /// 사용 지표 보내기를 켜고 끈다(기본은 켜짐). 다시 켤 때는 어제를 보낸 날로, 지난주를 지킨 비율을 보낸 주로 적어 켠 뒤의
+  /// 숫자만 보내고, 끌 때는 적어 둔 제안·확정 날짜를 비운다.
   Future<void> _setMetrics(WidgetRef ref, bool on, int dayBoundaryMin) async {
     final repository = SettingsRepository(ref.read(realDatabaseProvider));
+    final now = ref.read(clockProvider).now();
     final yesterday = logicalDate(
-      ref.read(clockProvider).now(),
+      now,
       dayBoundaryMin: dayBoundaryMin,
     ).subtract(const Duration(days: 1));
+    final lastMonday = lastLogicalWeekStart(
+      now,
+      dayBoundaryMin: dayBoundaryMin,
+    );
     final saved = await repository.writeAll(
       on
           ? {
               SettingKeys.metricsEnabled: true,
               SettingKeys.metricsLastSentOn: isoDate(yesterday),
+              SettingKeys.weekRateSentFor: isoDate(lastMonday),
             }
           : {
               SettingKeys.metricsEnabled: false,
