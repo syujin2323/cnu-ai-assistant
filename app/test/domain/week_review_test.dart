@@ -258,13 +258,7 @@ void main() {
     expect(pickNextItem(items, now: nov(18, 15), courseNames: {}), isNull);
   });
 
-  test('오늘 진행은 오늘 블록이 있는 할 일과 오늘 끝낸 할 일로 센다', () {
-    final tasks = [
-      entry(1, status: TaskStatus.done),
-      entry(2),
-      entry(3, status: TaskStatus.done, completedAt: nov(18, 8)),
-      entry(4, status: TaskStatus.done, completedAt: nov(17, 8)),
-    ];
+  group('오늘 진행', () {
     TodayProgress progress(List<BlockItem> blocks, List<TaskEntry> tasks) =>
         countTodayProgress(
           blocks,
@@ -273,14 +267,119 @@ void main() {
           todayEnd: nov(19, 4),
         );
 
-    expect(
-      progress([
-        blockItem(1, 18, 9, 10, PlanBlockStatus.done),
-        blockItem(2, 18, 16, 17, PlanBlockStatus.confirmed),
-      ], tasks),
-      (done: 2, total: 3),
+    test('오늘 블록이 있는 할 일과 오늘 끝낸 할 일로 센다', () {
+      final tasks = [
+        entry(1, status: TaskStatus.done),
+        entry(2),
+        entry(3, status: TaskStatus.done, completedAt: nov(18, 8)),
+        entry(4, status: TaskStatus.done, completedAt: nov(17, 8)),
+      ];
+      expect(
+        progress([
+          blockItem(1, 18, 9, 10, PlanBlockStatus.done),
+          blockItem(2, 18, 16, 17, PlanBlockStatus.confirmed),
+        ], tasks),
+        (done: 2, total: 3),
+      );
+      expect(progress(const [], const []), (done: 0, total: 0));
+    });
+
+    test('오늘 블록을 다 한 남은 일은 끝낸 일로 센다', () {
+      expect(
+        progress([blockItem(1, 18, 11, 12, PlanBlockStatus.done)], [entry(1)]),
+        (done: 1, total: 1),
+      );
+    });
+
+    test('LMS가 제출을 알려 준 일은 놓친 블록이 있어도 끝낸 일이다', () {
+      expect(
+        progress(
+          [blockItem(1, 18, 13, 14, PlanBlockStatus.missed)],
+          [entry(1, submitted: true)],
+        ),
+        (done: 1, total: 1),
+      );
+    });
+
+    test('어제 시작한 블록과 제안 블록은 세지 않는다', () {
+      expect(
+        progress(
+          [
+            blockItem(1, 18, 3, 5, PlanBlockStatus.confirmed),
+            blockItem(2, 18, 18, 19, PlanBlockStatus.suggested),
+          ],
+          [entry(1), entry(2)],
+        ),
+        (done: 0, total: 0),
+      );
+    });
+  });
+
+  test('그날 시작하는 센 블록만 할 일로 묶는다', () {
+    final grouped = groupDayBlocksByTask(
+      [
+        block(1, 18, 3, 5, PlanBlockStatus.done),
+        block(1, 18, 4, 5, PlanBlockStatus.done),
+        block(1, 18, 9, 10, PlanBlockStatus.missed),
+        block(2, 18, 12, 13, PlanBlockStatus.suggested),
+        block(2, 18, 14, 15, PlanBlockStatus.confirmed),
+        block(3, 19, 4, 5, PlanBlockStatus.confirmed),
+      ],
+      start: nov(18, 4),
+      end: nov(19, 4),
     );
-    expect(progress(const [], const []), (done: 0, total: 0));
+    expect(
+      {
+        for (final MapEntry(:key, :value) in grouped.entries)
+          key: [for (final block in value) block.startAt.hour],
+      },
+      {
+        1: [4, 9],
+        2: [14],
+      },
+    );
+  });
+
+  group('끝낸 날', () {
+    final dayEnd = nov(18, 4);
+    bool finished(
+      TaskEntry task,
+      List<PlanBlock> blocks, {
+      bool today = false,
+    }) => isFinishedOn(task, blocks, dayEnd: dayEnd, today: today);
+
+    test('그날 끝보다 먼저 끝냈으면 끝낸 날이다', () {
+      expect(finished(entry(1, completedAt: nov(17, 20)), const []), isTrue);
+      expect(finished(entry(1, completedAt: nov(18, 5)), const []), isFalse);
+    });
+
+    test('그날 센 블록이 모두 완료면 끝낸 날이고, 제안 블록은 보지 않는다', () {
+      expect(
+        finished(entry(1), [
+          block(1, 17, 9, 10, PlanBlockStatus.done),
+          block(1, 17, 13, 14, PlanBlockStatus.suggested),
+        ]),
+        isTrue,
+      );
+    });
+
+    test('놓친 블록이 있거나 블록이 없으면 끝낸 날이 아니다', () {
+      expect(
+        finished(entry(1), [
+          block(1, 17, 9, 10, PlanBlockStatus.done),
+          block(1, 17, 13, 14, PlanBlockStatus.missed),
+        ]),
+        isFalse,
+      );
+      expect(finished(entry(1), const []), isFalse);
+    });
+
+    test('LMS 제출은 오늘만 끝낸 날로 보고, 지난 날은 블록으로만 센다', () {
+      final lms = entry(1, submitted: true);
+      final missed = [block(1, 17, 9, 10, PlanBlockStatus.missed)];
+      expect(finished(lms, missed, today: true), isTrue);
+      expect(finished(lms, missed), isFalse);
+    });
   });
 
   test('주말 여유는 오늘의 지금 뒤 빈 시간부터 채워 목표 요일을 정한다', () {
@@ -303,7 +402,7 @@ void main() {
     expect(copy.meaning, '목요일까지 끝내면 토요일은 통째로 쉬어요');
   });
 
-  test('할 일 체크는 이번 주 마감의 남은 일과 오늘 끝낸 일을 마감 순으로 둔다', () {
+  test('할 일 체크는 이번 주 마감의 남은 일을 먼저, 그 뒤에 오늘 끝낸 일을 마감 순으로 둔다', () {
     final rows = listWeekChecklist(
       [
         entry(1, due: nov(20, 9)),
@@ -328,10 +427,10 @@ void main() {
       dayBoundaryMin: Defaults.dayBoundaryMin,
     );
 
-    expect([for (final row in rows) row.entry.task.id], [5, 2, 1]);
-    expect([for (final row in rows) row.dueDayOffset], [-1, 0, 2]);
-    expect([for (final row in rows) row.canToggle], [false, true, true]);
+    expect([for (final row in rows) row.entry.task.id], [1, 5, 2]);
+    expect([for (final row in rows) row.dueDayOffset], [2, -1, 0]);
+    expect([for (final row in rows) row.canToggle], [true, false, true]);
     expect(weekChecklistTitleText(rows), '이번 주 남은 할 일 1개');
-    expect(weekChecklistTitleText(rows.sublist(0, 2)), '이번 주 할 일을 모두 끝냈어요');
+    expect(weekChecklistTitleText(rows.sublist(1)), '이번 주 할 일을 모두 끝냈어요');
   });
 }
