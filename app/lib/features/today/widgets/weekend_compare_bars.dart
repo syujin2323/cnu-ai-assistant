@@ -15,7 +15,7 @@ class WeekendCompareBars extends StatelessWidget {
     final colors = AppColors.of(context);
     return Column(
       children: [
-        _bar(context, '미룰 때', copy.ifPostponedMin, colors.icon),
+        _bar(context, '미룰 때', copy.postponeMin, colors.icon),
         const SizedBox(height: AppSpace.s12),
         _bar(context, copy.onTimeLabel, Defaults.weekendBaseMin, colors.strong),
       ],
