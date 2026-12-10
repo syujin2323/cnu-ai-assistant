@@ -145,7 +145,7 @@ void main() {
             reason: label,
           );
         }
-        await tapText(tester, '월');
+        await tapText(tester, '월간');
         expect(find.byType(MonthScreen), findsOneWidget);
         expect(find.byType(AppTopBar), findsOneWidget);
 
@@ -986,7 +986,7 @@ void main() {
 
           // '월'은 08 월간으로 바꿔 끼운다. 쌓지 않으므로 아래에 11이 남지 않고 돌아갈 화면도 없으며(뒤로 가기·
           // iOS 스와이프로 11에 가지 않음), 탭바는 그대로다.
-          await tapText(tester, '월');
+          await tapText(tester, '월간');
           expect(find.byType(MonthScreen), findsOneWidget);
           expect(find.byType(WeekScreen, skipOffstage: false), findsNothing);
           expect(app.router.canPop(), isFalse);
@@ -998,8 +998,8 @@ void main() {
           expect(find.byType(WeekScreen), findsOneWidget);
 
           // '월' 뒤 '주'도 바꿔 끼운다.
-          await tapText(tester, '월');
-          await tapText(tester, '주');
+          await tapText(tester, '월간');
+          await tapText(tester, '주간');
           expect(find.byType(WeekScreen), findsOneWidget);
           expect(find.byType(MonthScreen, skipOffstage: false), findsNothing);
           expect(app.router.canPop(), isFalse);

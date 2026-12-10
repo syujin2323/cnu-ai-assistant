@@ -114,7 +114,7 @@ void main() {
 
     app.router.go(Routes.calendar);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('월'));
+    await tester.tap(find.text('월간'));
     await tester.pumpAndSettle();
     expect(find.byType(MonthScreen), findsOneWidget);
     await app.dispose(tester);

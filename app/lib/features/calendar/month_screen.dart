@@ -3,7 +3,7 @@
 // 이벤트만 보인다: 약속·행사 같은 일정, 종일 일정, 시험인 수업, 공휴일(`domain/holidays.dart`). 수업·고정 일정·
 // 할 일·마감은 11 주간과 09 일간에서 본다. 달력은 일요일부터이고, 날짜 아래에 그날 일정 칩을 두 개까지 두고
 // 나머지는 '+N'으로 쓴다. 공휴일은 붉은 날짜와 이름이다(기획안 시안, `domain/month_view.dart`). 날짜를 누르면 아래 목록이 그날로 바뀌고, 카드는 일정 정보 시트를 연다. '이 날 일간
-// 보기'는 09 일간을 `Routes.day(날짜, from: DayViewFrom.month)`로 열고, '주'는 같은 자리에서 11 주간으로 바꿔
+// 보기'는 09 일간을 `Routes.day(날짜, from: DayViewFrom.month)`로 열고, 맨 위 '주간'은 같은 자리에서 11 주간으로 바꿔
 // 끼운다(뒤로 화살표 없음). 보는 달과 고른 날은 화면을 떠나면 처음(이번 달, 오늘)으로 돌아간다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -84,6 +84,8 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
             120,
           ),
           children: [
+            const CalendarViewSwitch(current: CalendarView.month),
+            const SizedBox(height: AppSpace.s12),
             Row(
               children: [
                 Expanded(
@@ -158,11 +160,6 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpace.s8),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: CalendarViewSwitch(current: CalendarView.month),
             ),
             const SizedBox(height: AppSpace.s12),
             ExcludeSemantics(

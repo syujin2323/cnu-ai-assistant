@@ -103,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2026년 10월'), findsOneWidget);
 
-    await tester.tap(find.text('주'));
+    await tester.tap(find.text('주간'));
     await tester.pumpAndSettle();
     expect(find.byType(WeekScreen), findsOneWidget);
     await app.dispose(tester);

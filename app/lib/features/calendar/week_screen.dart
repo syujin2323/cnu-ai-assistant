@@ -1,9 +1,9 @@
 // 11 주간(캘린더 탭의 첫 화면 `/calendar`). docs/screens.md '11 주간'.
 //
-// 날짜별 목록이고 머리는 주 범위, '오늘', ‹ ›, '주 | 월', '제안 일정' 스위치다. 요약 세 칸 아래에 날짜마다 날짜 줄
+// 날짜별 목록이고 맨 위에 '주간 | 월간', 그 아래 머리는 주 범위, '오늘', ‹ ›, '제안 일정' 스위치다. 요약 세 칸 아래에 날짜마다 날짜 줄
 // (하루 막대와 '빈 시간 N · 수업 N개 · 할 일 N개'), 마감 줄, 일정 줄(4개까지와 'N개 더 보기')을 둔다
 // (`domain/week_view.dart`). 날짜 줄·일정 줄을 누르면 09 일간을 `Routes.day(날짜, from: DayViewFrom.week)`로 열고
-// (오늘 탭에 속하고 뒤로 가면 여기로 돌아옴), 할 일 블록 줄은 근거 시트, 마감 줄은 할 일 시트를 연다. '월'은 같은
+// (오늘 탭에 속하고 뒤로 가면 여기로 돌아옴), 할 일 블록 줄은 근거 시트, 마감 줄은 할 일 시트를 연다. '월간'은 같은
 // 자리에서 08 월간으로 바꿔 끼운다. 보는 주와 '제안 일정'은 화면을 떠나면 처음(이번 주, 꺼짐)으로 돌아간다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -91,10 +91,19 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.screen,
+                AppSpace.s12,
+                AppSpace.screen,
+                AppSpace.s8,
+              ),
+              child: CalendarViewSwitch(current: CalendarView.week),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.screen,
-                AppSpace.s12,
+                0,
                 AppSpace.s12,
                 0,
               ),
@@ -110,14 +119,13 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.screen,
-                AppSpace.s8,
+                0,
                 AppSpace.screen,
                 AppSpace.s8,
               ),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  const CalendarViewSwitch(current: CalendarView.week),
-                  const Spacer(),
                   Text(
                     '제안 일정',
                     style: AppText.small.copyWith(color: colors.ink2),
