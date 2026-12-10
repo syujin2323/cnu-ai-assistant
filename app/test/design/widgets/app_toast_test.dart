@@ -52,7 +52,7 @@ Future<void> _pump(
   await tester.pump();
 }
 
-/// 네 탭의 하단 탭바가 있는 화면. 글자를 키우면 '캘린더' 글자가 두 줄이 되어 알약이 더 커진다.
+/// 네 탭의 하단 탭바가 있는 화면. 글자를 키우면 탭 이름이 커져 탭 줄이 더 커진다.
 Widget _withTabBar() => Scaffold(
   extendBody: true,
   body: const SizedBox.expand(),
@@ -69,15 +69,14 @@ Widget _withTabBar() => Scaffold(
   ),
 );
 
-/// 하단 탭 알약(과 AI 비서 버튼) 줄의 윗변.
-double _pillTop(WidgetTester tester) =>
+/// 하단 탭(과 AI 비서 버튼) 줄의 윗변.
+double _barTop(WidgetTester tester) =>
     tester.getTopLeft(find.byType(ToastAnchor)).dy;
 
 /// 기준점이 없을 때 화면 아래 끝에서 토스트 아래 끝까지의 거리. 홈 표시줄이 8pt보다 작으면 8pt를 둔다(탭바의
 /// SafeArea 최소값과 같음).
 double _fallback(double bottomPadding) =>
     (bottomPadding < 8 ? 8 : bottomPadding) +
-    8 +
     AppTabBar.barHeight +
     AppToastLayer.gap;
 
@@ -134,7 +133,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('토스트는 하단 탭 알약 위 12pt에 가운데로 붙는다(홈 표시줄이 있거나 글자를 키워도)', (
+  testWidgets('토스트는 하단 탭 줄 위 12pt에 가운데로 붙는다(홈 표시줄이 있거나 글자를 키워도)', (
     tester,
   ) async {
     for (final (bottomPadding, textScale) in [
@@ -152,7 +151,7 @@ void main() {
         home: _withTabBar(),
       );
       expect(
-        _pillTop(tester) - tester.getBottomLeft(find.byType(AppToast)).dy,
+        _barTop(tester) - tester.getBottomLeft(find.byType(AppToast)).dy,
         AppToastLayer.gap,
         reason: reason,
       );
@@ -165,14 +164,14 @@ void main() {
       await tester.tap(find.text('되돌리기'));
       expect(undos, 1, reason: reason);
       if (textScale == 1) {
-        // 알약과 AI 비서 버튼이 같은 높이라 토스트와 버튼 사이도 같다.
+        // 탭 줄은 AI 비서 버튼 높이라 토스트와 버튼 사이도 같다.
         expect(_toastBottom(tester), _fallback(bottomPadding), reason: reason);
         expect(
           tester.getSize(find.bySemanticsLabel(AppStrings.askAssistant)).height,
           AppTabBar.barHeight,
         );
       } else {
-        // 글자를 키우면 알약이 커지고 토스트도 그만큼 올라간다.
+        // 글자를 키우면 탭 줄이 커지고 토스트도 그만큼 올라간다.
         expect(
           _toastBottom(tester),
           greaterThan(_fallback(bottomPadding)),
@@ -182,7 +181,7 @@ void main() {
     }
   });
 
-  testWidgets('기준점이 없는 화면은 탭 알약이 있을 높이 위에 두고, 키보드가 올라오면 그만큼 올라간다', (
+  testWidgets('기준점이 없는 화면은 탭 줄이 있을 높이 위에 두고, 키보드가 올라오면 그만큼 올라간다', (
     tester,
   ) async {
     await _pump(tester, toast: const AppToast(text: '확정했어요'));

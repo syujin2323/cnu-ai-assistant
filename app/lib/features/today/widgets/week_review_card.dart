@@ -78,19 +78,50 @@ class _WeekReviewCardState extends ConsumerState<WeekReviewCard> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: AppSpace.s8),
-                        Text(
-                          next == null
-                              ? '오늘 남은 일정이 없어요'
-                              : '${hhmmText(next.start.hour * 60 + next.start.minute)}'
-                                    ' · ${next.title}'
-                                    ' · ${durationText(next.startsInMin)} 뒤',
-                          style: AppText.small.copyWith(color: colors.muted),
+                        // 기획안 시안: '다음 일정'과 '오늘 할 일' 이름을 앞에 둔 두 줄.
+                        const SizedBox(height: AppSpace.s12),
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '다음 일정  ',
+                                style: AppText.small.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                              if (next == null)
+                                const TextSpan(text: '오늘 남은 일정이 없어요')
+                              else ...[
+                                TextSpan(
+                                  text:
+                                      '${hhmmText(next.start.hour * 60 + next.start.minute)}'
+                                      ' · ${next.title}',
+                                ),
+                                TextSpan(
+                                  text:
+                                      ' · ${durationText(next.startsInMin)} 뒤',
+                                  style: AppText.small.copyWith(
+                                    color: colors.accent,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          style: AppText.body.copyWith(
+                            fontWeight: AppText.medium,
+                          ),
                         ),
                         if (progress.total > 0) ...[
                           const SizedBox(height: AppSpace.s12),
                           Row(
                             children: [
+                              Text(
+                                '오늘 할 일',
+                                style: AppText.small.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.s12),
                               Expanded(
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(
@@ -107,7 +138,9 @@ class _WeekReviewCardState extends ConsumerState<WeekReviewCard> {
                               const SizedBox(width: AppSpace.s12),
                               Text(
                                 '${progress.done}/${progress.total}',
-                                style: AppText.small,
+                                style: AppText.small.copyWith(
+                                  fontWeight: AppText.semibold,
+                                ),
                               ),
                             ],
                           ),

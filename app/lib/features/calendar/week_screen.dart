@@ -8,7 +8,6 @@
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
-import 'package:cnu_ai_assistant/design/course_colors.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
@@ -569,7 +568,7 @@ class _ItemLine extends StatelessWidget {
     final colors = AppColors.of(context);
     final tag = row.tag;
     final dot = switch (row.item) {
-      ClassItem(:final slot) => CourseColors.of(context, slot.courseId).ink,
+      ClassItem() => colors.classInk,
       BlockItem() => colors.taskInk,
       _ => colors.personalInk,
     };

@@ -8,7 +8,6 @@
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
-import 'package:cnu_ai_assistant/design/course_colors.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
@@ -176,8 +175,11 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
                         textAlign: TextAlign.center,
                         style: AppText.caption.copyWith(
                           fontWeight: AppText.semibold,
+                          // 기획안 시안: 일요일은 경고색, 토요일은 강조색.
                           color: day == DateTime.sunday
                               ? colors.alert
+                              : day == DateTime.saturday
+                              ? colors.accent
                               : colors.muted,
                         ),
                       ),
@@ -227,6 +229,8 @@ class _Cell extends StatelessWidget {
         ? colors.onStrong
         : cell.red
         ? colors.alert
+        : cell.date.weekday == DateTime.saturday
+        ? colors.accent
         : colors.ink;
     return Semantics(
       container: true,
@@ -391,9 +395,10 @@ class _DayList extends ConsumerWidget {
               title: row.title,
               kind: row.kind,
               look: switch (row.item) {
-                ClassItem(:final slot) => CourseColors.of(
-                  context,
-                  slot.courseId,
+                ClassItem() => (
+                  tint: colors.classTint,
+                  line: colors.classLine,
+                  ink: colors.classInk,
                 ),
                 _ => (
                   tint: colors.personalTint,
@@ -425,7 +430,7 @@ class _EventCard extends StatelessWidget {
   final String time;
   final String title;
   final String kind;
-  final CourseLook look;
+  final ({Color tint, Color line, Color ink}) look;
   final VoidCallback onTap;
 
   @override

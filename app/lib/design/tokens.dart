@@ -1,14 +1,12 @@
 // 디자인 토큰. docs/architecture.md '디자인 토큰'.
 //
-// 여기의 값은 모두 임시 결정이다. 정해진 디자인이 아니라 최종 프로토타입의 디자인 규칙에서 뽑은
+// 여기의 값은 모두 임시 결정이다. 색은 기획안 시안(docs/decisions.md 2026-12-10)에서, 그 밖은 최종 프로토타입의 디자인 규칙에서 뽑은
 // 값이고, 디자인이 확정되면 docs/architecture.md의 그 절과 이 파일을 함께 바꾼다. 확정 전까지는
 // 그 표가 원본이다(`test/design/tokens_test.dart`가 표와 값을 견준다). 화면 코드는 색·글자·간격·
 // 모서리 값을 직접 쓰지 않고 이 토큰만 쓴다. 색은 같은 이름의 라이트·다크 두 벌이고 화면은
 // `AppColors.of(context)`로 지금 테마의 값을 읽는다(decisions.md 2026-11-06 '색 토큰은 라이트·다크
 // 두 벌로 둔다'). R0는 라이트만 쓰고, 다크 값은 최종 프로토타입의 다크 화면이 검수되지 않은
 // 임시값이다(R1).
-
-import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -55,38 +53,38 @@ class AppColors extends ThemeExtension<AppColors> {
   /// 라이트 테마(R0).
   static const light = AppColors(
     bg: Color(0xFFFFFFFF),
-    surface: Color(0xFFFAFBFF),
-    tint: Color(0xFFF0F2FB),
-    edge: Color(0xFFE9ECF5),
-    ink: Color(0xFF202027),
-    ink2: Color(0xFF4A4B57),
-    muted: Color(0xFF676D80),
-    icon: Color(0xFF83889A),
-    accent: Color(0xFF525F89),
-    strong: Color(0xFF535F8E),
-    alert: Color(0xFFB4475F),
-    alertSoft: Color(0xFFFBEFF2),
-    stripe: Color(0xFFB0B9DF),
-    classTint: Color(0xFFEEF2FC),
-    taskTint: Color(0xFFF3F0FC),
-    personalTint: Color(0xFFFCF2EC),
-    deadlineTint: Color(0xFFFBEFF2),
-    tint2: Color(0xFFE7EAF6),
-    edge2: Color(0xFFDCE0EC),
+    surface: Color(0xFFF7F8F9),
+    tint: Color(0xFFF1F3F4),
+    edge: Color(0xFFEEEFF2),
+    ink: Color(0xFF17181C),
+    ink2: Color(0xFF42464D),
+    muted: Color(0xFF5F646B),
+    icon: Color(0xFF80858D),
+    accent: Color(0xFF2E5CEA),
+    strong: Color(0xFF2E5CEA),
+    alert: Color(0xFFB92C30),
+    alertSoft: Color(0xFFFEECEB),
+    stripe: Color(0xFFA9BDF6),
+    classTint: Color(0xFFFDECE2),
+    taskTint: Color(0xFFE7EEFE),
+    personalTint: Color(0xFFFDECE2),
+    deadlineTint: Color(0xFFFEECEB),
+    tint2: Color(0xFFE4E7EB),
+    edge2: Color(0xFFDDE0E5),
     onStrong: Color(0xFFFFFFFF),
-    faint: Color(0xFFC3C7D4),
+    faint: Color(0xFFC4C7CD),
     guide: Color(0xFFC9732A),
-    alertLine: Color(0xFFF1D3DB),
+    alertLine: Color(0xFFF7D4D2),
     sheet: Color(0xFFFFFFFF),
-    scrim: Color.fromRGBO(26, 30, 46, 0.26),
-    classLine: Color(0xFFDCE4F7),
-    classInk: Color(0xFF4F67A8),
-    taskLine: Color(0xFFE3DCF6),
-    taskInk: Color(0xFF6A58A8),
-    personalLine: Color(0xFFF3E1D6),
-    personalInk: Color(0xFF925B40),
-    deadlineLine: Color(0xFFF1D3DB),
-    deadlineInk: Color(0xFFB4475F),
+    scrim: Color.fromRGBO(23, 24, 28, 0.28),
+    classLine: Color(0xFFF8DCCB),
+    classInk: Color(0xFFA8501A),
+    taskLine: Color(0xFFD2DEFC),
+    taskInk: Color(0xFF2A48A5),
+    personalLine: Color(0xFFF8DCCB),
+    personalInk: Color(0xFFA8501A),
+    deadlineLine: Color(0xFFF7D4D2),
+    deadlineInk: Color(0xFFAF2318),
   );
 
   /// 다크 테마(R1). 최종 프로토타입의 다크 화면이 검수되지 않아 디자인 확정이 아닌 임시값이다.
@@ -100,29 +98,29 @@ class AppColors extends ThemeExtension<AppColors> {
     ink2: Color(0xFFC4C8D4),
     muted: Color(0xFF979DB0),
     icon: Color(0xFF80869B),
-    accent: Color(0xFFB4BEF0),
-    strong: Color(0xFFAEB8EA),
+    accent: Color(0xFF8FA8FF),
+    strong: Color(0xFF7B9DFF),
     alert: Color(0xFFF2879D),
     alertSoft: Color(0xFF2C1820),
-    stripe: Color(0xFF56629A),
-    classTint: Color(0xFF192136),
-    taskTint: Color(0xFF201C33),
-    personalTint: Color(0xFF281F19),
+    stripe: Color(0xFF4A5FA8),
+    classTint: Color(0xFF2E2119),
+    taskTint: Color(0xFF1A2340),
+    personalTint: Color(0xFF2E2119),
     deadlineTint: Color(0xFF2C1820),
     tint2: Color(0xFF252A38),
     edge2: Color(0xFF313748),
-    onStrong: Color(0xFF141726),
+    onStrong: Color(0xFF0F1116),
     faint: Color(0xFF4A5063),
     guide: Color(0xFFF0A35E),
     alertLine: Color(0xFF4B2633),
     sheet: Color(0xFF171A23),
     scrim: Color.fromRGBO(0, 0, 0, 0.52),
-    classLine: Color(0x99293551),
-    classInk: Color(0xFFA7BBF3),
-    taskLine: Color(0x99342C52),
-    taskInk: Color(0xFFC2B3F6),
-    personalLine: Color(0x9943332A),
-    personalInk: Color(0xFFE7BB9C),
+    classLine: Color(0x994A3426),
+    classInk: Color(0xFFF0B48C),
+    taskLine: Color(0x992A3A6A),
+    taskInk: Color(0xFFA9BEFF),
+    personalLine: Color(0x994A3426),
+    personalInk: Color(0xFFF0B48C),
     deadlineLine: Color(0xFF4B2633),
     deadlineInk: Color(0xFFF2879D),
   );
@@ -497,31 +495,4 @@ abstract final class AppSize {
 
   /// 하단 탭바 아이콘.
   static const double tabIcon = 20;
-}
-
-/// 하단 탭바와 그 옆 AI 비서 버튼의 유리 효과(임시값): 흰색 32%에 blur 18px, saturate 110%.
-/// 유리는 이 두 곳에만 쓴다. (R1) OS가 투명도를 줄이라고 하면 유리 대신 흰 배경으로 그린다.
-abstract final class AppGlass {
-  /// 흰색 32%.
-  static const Color fill = Color.fromRGBO(255, 255, 255, 0.32);
-
-  /// blur(CSS `blur(18px)`의 표준편차와 같은 시그마).
-  static const double blur = 18;
-
-  /// 채도(CSS `saturate(110%)`).
-  static const double saturate = 1.1;
-
-  /// 유리 뒤를 흐리게 한 뒤 채도를 올리는 필터(CSS `backdrop-filter: blur(18px) saturate(110%)`).
-  static ImageFilter get filter => ImageFilter.compose(
-    outer: ColorFilter.matrix(saturationMatrix(saturate)),
-    inner: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-  );
-
-  /// CSS `saturate(s)`와 같은 색 행렬(Filter Effects 명세의 계수).
-  static List<double> saturationMatrix(double s) => [
-    0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0, 0, //
-    0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0, 0, //
-    0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ];
 }

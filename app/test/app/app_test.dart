@@ -165,26 +165,6 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('하단 탭바와 AI 비서 버튼은 모션을 끈 화면 테스트에서도 늘 유리로 그린다', (tester) async {
-        // docs/decisions.md 2026-11-13 '모션은 모든 사람에게 같게 보인다'. 유리는 모션 등급과 관계없고
-        // (R1) OS 투명도 줄이기만 끈다.
-        final app = await pumpTestApp(tester, textScale: textScale);
-        expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).glass, isTrue);
-        final filters = tester
-            .widgetList<BackdropFilter>(
-              find.descendant(
-                of: find.byType(AppTabBar),
-                matching: find.byType(BackdropFilter),
-              ),
-            )
-            .map((widget) => widget.filter)
-            .toList();
-        expect(filters, hasLength(2));
-        expect(filters, everyElement(AppGlass.filter));
-
-        await app.dispose(tester);
-      });
-
       testWidgets('앱 전체가 motionLevelProvider의 등급을 MotionScope로 내려 준다', (
         tester,
       ) async {
@@ -1563,7 +1543,7 @@ void main() {
 
       group('토스트', () {
         // docs/screens.md '되돌리기'. 토스트는 RootApp이 모든 화면 위에 하나만 그린다.
-        testWidgets('하단 탭 알약 위에 뜨고, 탭을 바꿔도 남으며, 되돌리기는 마지막 동작을 되돌린다', (
+        testWidgets('하단 탭 줄 위에 뜨고, 탭을 바꿔도 남으며, 되돌리기는 마지막 동작을 되돌린다', (
           tester,
         ) async {
           final app = await pumpTestApp(tester, textScale: textScale);
@@ -1581,7 +1561,7 @@ void main() {
               .show('일정을 넣었어요', undoable: true);
           await tester.pump();
           expect(find.text('일정을 넣었어요'), findsOneWidget);
-          // 글자를 키워 탭바가 커져도 탭 알약 윗변 위 12pt다.
+          // 글자를 키워 탭바가 커져도 탭 줄 윗변 위 12pt다.
           expect(
             tester.getTopLeft(find.byType(ToastAnchor)).dy -
                 tester.getBottomLeft(find.byType(AppToast)).dy,
@@ -1706,8 +1686,8 @@ void _expectTabs(WidgetTester tester, {required String? selected}) {
     );
     expect(
       find.descendant(of: find.byType(AppTabBar), matching: find.text(label)),
-      label == selected ? findsOneWidget : findsNothing,
-      reason: '지금 탭만 글자를 그린다($label)',
+      findsOneWidget,
+      reason: '모든 탭의 이름을 그린다($label)',
     );
   }
 }

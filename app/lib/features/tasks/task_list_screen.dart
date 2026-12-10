@@ -550,13 +550,12 @@ class _Tabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final duration = MotionScope.of(context).duration(AppMotion.standard);
+    // 기획안 시안: tint 바탕의 둥근 네모 안에서 고른 쪽만 흰 칸이 떠 있다.
+    final radius = BorderRadius.circular(AppRadius.input);
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: colors.tint,
-        shape: const StadiumBorder(),
-      ),
+      decoration: BoxDecoration(color: colors.tint, borderRadius: radius),
       child: Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(4),
         child: Stack(
           children: [
             Positioned.fill(
@@ -570,9 +569,16 @@ class _Tabs extends StatelessWidget {
                   widthFactor: 0.5,
                   heightFactor: 1,
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: colors.tint2,
-                      shape: const StadiumBorder(),
+                    decoration: BoxDecoration(
+                      color: colors.bg,
+                      borderRadius: BorderRadius.circular(AppRadius.input - 4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: colors.ink.withValues(alpha: 0.08),
+                          blurRadius: 6,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -631,9 +637,9 @@ class _TabButton extends StatelessWidget {
       child: Press(
         child: InkWell(
           onTap: onTap,
-          customBorder: const StadiumBorder(),
+          borderRadius: BorderRadius.circular(AppRadius.input - 4),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.minTouch - 6),
+            constraints: const BoxConstraints(minHeight: AppSize.minTouch - 8),
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -1457,13 +1463,11 @@ class _DoneCheck extends StatelessWidget {
       curve: AppEase.emphasized,
       width: 22,
       height: 22,
+      // 기획안 시안: strong 테두리의 둥근 네모, 체크하면 strong으로 채운다.
       decoration: BoxDecoration(
-        color: checked ? colors.strong : null,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: checked ? colors.strong : colors.icon,
-          width: 1.6,
-        ),
+        color: checked ? colors.strong : colors.bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: colors.strong, width: 1.8),
       ),
       child: checked
           ? Pop(

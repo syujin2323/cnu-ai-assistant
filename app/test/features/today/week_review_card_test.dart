@@ -84,7 +84,7 @@ void main() {
     final app = await pumpTestApp(tester, now: DateTime(2026, 11, 16, 11));
     await tester.pumpAndSettle();
 
-    expect(find.text('오늘 남은 일정이 없어요'), findsOneWidget);
+    expect(find.textContaining('오늘 남은 일정이 없어요'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
     await app.dispose(tester);
   });

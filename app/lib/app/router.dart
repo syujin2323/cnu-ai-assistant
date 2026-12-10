@@ -674,8 +674,6 @@ class _TabShell extends ConsumerWidget {
         items: _tabs,
         // 나 가지에서는 고른 탭이 없다.
         currentIndex: index < _tabs.length ? index : -1,
-        // 유리는 늘 쓴다. (R1) OS '투명도 줄이기'를 읽게 되면 여기서 끈다.
-        glass: true,
         onSelected: (i) =>
             shell.goBranch(i, initialLocation: i == shell.currentIndex),
         // push라야 06을 닫을 때 지금 탭으로 돌아온다(go는 뒤로 갈 곳이 없다).

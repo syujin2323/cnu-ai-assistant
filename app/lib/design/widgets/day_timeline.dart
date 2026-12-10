@@ -21,7 +21,6 @@
 
 import 'dart:async';
 
-import 'package:cnu_ai_assistant/design/course_colors.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
@@ -375,33 +374,42 @@ _Look _lookOf(BuildContext context, DayItem item, AppColors colors) =>
         dashed: false,
         width: 1,
         ink: colors.muted,
-        icon: AppIconName.calendar,
+        icon: AppIconName.pin,
       ),
-      ClassItem(:final slot) => (
-        background: CourseColors.of(context, slot.courseId).tint,
-        border: CourseColors.of(context, slot.courseId).line,
+      // 시간이 정해진 일은 기획안 시안대로 테두리 없이 채우고 핀을 단다.
+      ClassItem() => (
+        background: colors.classTint,
+        border: colors.classTint,
         dashed: false,
         width: 1,
-        ink: CourseColors.of(context, slot.courseId).ink,
-        icon: AppIconName.calendar,
+        ink: colors.classInk,
+        icon: AppIconName.pin,
       ),
       EventItem() || FixedItem() => (
         background: colors.personalTint,
-        border: colors.personalLine,
+        border: colors.personalTint,
         dashed: false,
         width: 1,
         ink: colors.personalInk,
         icon: item is FixedItem && item.block.kind == FixedBlockKind.exercise
             ? AppIconName.exercise
-            : AppIconName.person,
+            : AppIconName.pin,
       ),
-      BlockItem(:final block) => (
-        background: block.status == PlanBlockStatus.suggested
-            ? null
-            : colors.bg,
-        border: colors.taskInk,
-        dashed: true,
-        width: 1.5,
+      // 제안은 점선 틀로 확정과 가르고, 확정·완료·놓침은 기획안 시안대로 할 일 색으로 채운다.
+      BlockItem(:final block) when block.status == PlanBlockStatus.suggested =>
+        (
+          background: null,
+          border: colors.taskInk,
+          dashed: true,
+          width: 1.5,
+          ink: colors.taskInk,
+          icon: null,
+        ),
+      BlockItem() => (
+        background: colors.taskTint,
+        border: colors.taskTint,
+        dashed: false,
+        width: 1,
         ink: colors.taskInk,
         icon: null,
       ),
@@ -511,6 +519,13 @@ class _ItemCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 기획안 시안대로 할 일은 체크 상자(아래 Stack이 왼쪽에 얹음), 시간이 정해진 일은 핀을 제목 앞에 둔다.
+              if (checkable) const SizedBox(width: 26),
+              if (look.icon case final icon?)
+                Padding(
+                  padding: EdgeInsets.only(right: 8, top: short ? 1 : 2),
+                  child: AppIcon(icon, size: 17, color: look.ink),
+                ),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -564,19 +579,15 @@ class _ItemCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (look.icon case final icon?)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: AppIcon(icon, size: 17, color: look.ink),
-                ),
-              if (checkable) const SizedBox(width: 30),
             ],
           ),
           if (card.mode == TimelineCardMode.tall) ...[
             Container(
               height: 1,
               margin: const EdgeInsets.only(top: 9, bottom: 7),
-              color: look.dashed ? colors.taskLine : look.border,
+              color: look.dashed
+                  ? colors.taskLine
+                  : look.ink.withValues(alpha: 0.18),
             ),
             Row(
               children: [
@@ -682,7 +693,7 @@ class _ItemCard extends StatelessWidget {
         Press(enabled: onTap != null, child: card0),
         if (checkable)
           Positioned(
-            right: 0,
+            left: 0,
             top: 0,
             width: AppSize.minTouch,
             height: AppSize.minTouch,
@@ -734,12 +745,9 @@ class _CheckButton extends StatelessWidget {
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: done ? colors.strong : null,
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(
-                color: done ? colors.strong : colors.icon,
-                width: 1.6,
-              ),
+              color: done ? colors.strong : colors.bg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: colors.strong, width: 1.8),
             ),
             child: done
                 ? Center(
@@ -943,37 +951,41 @@ class _NowLine extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
+          // 기획안 시안: 경고색 실선과 그 앞의 점, 왼쪽 시 칸의 경고색 시각.
           Positioned(
             left: 46,
             right: 0,
             top: 9,
             height: 1.5,
-            child: CustomPaint(painter: _DashLinePainter(colors.strong)),
+            child: ColoredBox(color: colors.alert),
+          ),
+          Positioned(
+            left: 43,
+            top: 6.5,
+            width: 7,
+            height: 7,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.alert,
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
           Positioned(
             left: 0,
             top: 0,
             height: 20,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.strong,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    hhmmText(now.hour * 60 + now.minute),
-                    maxLines: 1,
-                    style: AppText.caption.copyWith(
-                      fontSize: 11,
-                      height: 1,
-                      fontWeight: AppText.semibold,
-                      color: colors.onStrong,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                hhmmText(now.hour * 60 + now.minute),
+                maxLines: 1,
+                style: AppText.caption.copyWith(
+                  fontSize: 11,
+                  height: 1,
+                  fontWeight: AppText.semibold,
+                  color: colors.alert,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -982,33 +994,6 @@ class _NowLine extends StatelessWidget {
       ),
     );
   }
-}
-
-/// 가로 점선(지금 선).
-class _DashLinePainter extends CustomPainter {
-  const _DashLinePainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = size.height;
-    const dash = 4.5;
-    const gap = 3.0;
-    for (var x = 0.0; x < size.width; x += dash + gap) {
-      canvas.drawLine(
-        Offset(x, size.height / 2),
-        Offset((x + dash).clamp(0, size.width), size.height / 2),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashLinePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// 09 일간 빈 시간 카드 아래의 'HH:MM에 놓기' 칸. 글자는 오른쪽에 두고, 누르면 그 시부터 빈 시간에 놓기 시트를
