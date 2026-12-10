@@ -54,7 +54,7 @@ cnu-ai-assistant/
 │   │   ├── domain/           순수 Dart: 모델, 빈 시간 계산, 배치 엔진, 내 규칙(rules.dart, 이름·문장은 rule_text.dart), 시계와 논리적 하루(clock.dart), 시간표 새로 고침의 비교(timetable_refresh.dart), 시간표의 수업 묶음·격자 배치·겹침(class_groups.dart), 고정 일정 시트의 처음 값(fixed_block_templates.dart), 날짜·시각 표기와 조사·할 일 종류 이름, 처리방침·이용약관용 작은 마크다운 읽기(text/), 06 AI 비서가 /v1/parse 응답을 카드와 되묻기로 바꾸는 것, 수업 변경·바꾸기·지우기의 대상 찾기, 질문 답 계산, 내 규칙 카드(assistant_rules.dart), 직접 추가 폼의 값·검사(assistant/direct_add.dart)와 그 문구(assistant/), 규칙을 바꾸면 빈 시간에서 빠지는 확정 블록(planner/rule_conflicts.dart), /v1/parse 응답의 되묻기 판단(parse_checks.dart. 응답 모델은 models/parse_result.dart), 사용 지표 계산(metrics.dart), 02 홈 이번 주 카드와 이번 주 돌아보기의 숫자·문구(week_review.dart: 이번 주 마감 `isDueInWeek`, 주별 지킨 마감, 놓지 않은 시간과 목표 요일, 주말 여유, 다음 일정, 하루 진행과 끝낸 날, 할 일 체크), 이번 주 돌아보기의 연속 달성(week_streak.dart), 미루기 방지 슬라이드의 순서와 보일 장(week_slides.dart), 수면 장의 숫자와 문구(week_sleep.dart), 마감 전날 부담 슬라이드의 숫자·문구(week_eve.dart), 지켜야 할 약속 슬라이드의 숫자(week_promise.dart: 놓지 않은 할 일을 마감 직전부터 채워 여가 일정과 겹치는지), 일정이 여가인지(event_leisure.dart: 고른 값, 없으면 제목 낱말), 의견 보내기의 글·종류·id(feedback.dart), 대한민국 공휴일 표(holidays.dart. 2026–2027, 대체공휴일·선거일 포함, 08·11·09가 이름을 붙임), 03 할 일 목록(task_list.dart: 탭 숫자·정렬과 묶음·줄 문구·요약 줄·빈 화면·머리 아래 안내 칸)와 끝낸 뒤 '얼마나 걸렸어요?'의 문구·다음 예상 묻기(task_took.dart), 작은 할 일 시트(task_sheet.dart), 옮기기·빈 시간에 놓기 시트의 문구와 후보(move_sheet.dart), 09 일간의 시간표 밖 내용(day_view.dart)
 │   │   ├── data/             폰 DB(drift), 저장소, 서버 API 클라이언트(api/: server_api.dart, install_token.dart, parse_client.dart, feedback_client.dart, week_rate_client.dart), 데모 샘플(demo/demo_seed.dart), 재계산 서비스(plan_recalculator.dart), 사용 지표 보내기(metrics_reporter.dart), 지난주 지킨 비율 보내기(week_rate_reporter.dart)
 │   │   ├── lms/              LMS(R0). lms_config.dart(Remote Config 읽기. `fetchAndActivate()`가 끝난 뒤 원격 스위치, 해석한 요청 상수, 호출 예산을 내놓고, 그 뒤 실행 중에 바뀐 값(`onConfigUpdated`)은 `activate()`한 뒤 다시 읽음), request_params.dart(요청 상수의 설정 파서. 키 이름, 학교 도메인 https 검사, 로그인 요청 틀의 변수 확인), request_spec.dart(요청 틀의 꼴: 문자열·JSON 틀, 본문, 값 뽑기, 암호, 값 암호화 자리, 요청마다 만드는 값), request_runner.dart(요청 틀을 채워 보내고 값을 뽑음), cipher.dart(요청 본문 AES-CBC), sync_budget.dart(호출 예산 파서), response_classifier.dart(판별), parsers/(해석: 과목 목록·할 일 목록, LMS 날짜·시각, 종류 코드 대응 설정, 시간표 글자), sync_coordinator.dart(동기화: 계기 하나의 차례·예산·잠금·판별·쓰기·상태 전이, 할 일 목록에 이어 받는 끝낸 할 일 목록, 세션 복원(홈 요청, 저장된 학번·비밀번호로 다시 로그인), 시간표 불러오기(통합정보시스템), `lmsSyncingProvider`), sync_triggers.dart(앱 열기·쓰는 동안 계기), cookie_bridge.dart(플랫폼 채널), cookie_vault.dart(쿠키 상자와 쿠키·학번·비밀번호 보안 저장소), login_flow.dart(로그인 흐름: 로그인 폼이 보는 단계·결과 인터페이스 `LoginFlow`와 그 구현, 로그인 뒤 진행 줄의 불러오기(단계마다 `lmsLoginStageWait`까지 기다림), 로그인 화면을 떠날 때의 상태 정리), login_request.dart(요청 상수대로 로그인 요청을 보냄. 로그인 흐름과 세션 복원 3단계가 함께 씀), account.dart(로그아웃), hidden_webview.dart(숨은 복원, 필요 여부 확인), lms_client.dart(dio. 리다이렉트를 직접 따라가며 쿠키·User-Agent를 붙이고 연결 실패를 한 번 다시 보냄. 받지 못한 까닭이 오프라인인지 가림(`isOfflineFailure`)), session_state.dart(상태 전이. 상태 enum `LmsSessionState`는 `settings`를 읽는 domain 모델이 쓰고 domain은 lms를 import하지 않으므로 `domain/models/lms_session_state.dart`에 둡니다)
-│   │   └── platform/         storage_space.dart(남은 저장 공간. 지금 쓰는 곳 없음), device_integrity.dart(루팅·탈옥 흔적. 지금 쓰는 곳 없음), reduce_transparency.dart(iOS 투명도 줄이기), notifications.dart(알림은 재설계 예정), background.dart(workmanager 작업 등록과 백그라운드 엔진의 진입점, R1), push.dart(서버 신호 푸시: FCM 토픽 구독과 백그라운드 메시지 처리, R1), 07 알림 감지 연결(스토어 공개 뒤)
+│   │   └── platform/         storage_space.dart(남은 저장 공간. 지금 쓰는 곳 없음), device_integrity.dart(루팅·탈옥 흔적. 지금 쓰는 곳 없음), reduce_transparency.dart(iOS 투명도 줄이기. 유리를 뺀 뒤 지금 쓰는 곳 없음), notifications.dart(알림은 재설계 예정), background.dart(workmanager 작업 등록과 백그라운드 엔진의 진입점, R1), push.dart(서버 신호 푸시: FCM 토픽 구독과 백그라운드 메시지 처리, R1), 07 알림 감지 연결(스토어 공개 뒤)
 │   ├── test/                 domain·lms 단위 테스트, 화면 테스트, 폰 DB 스키마·마이그레이션 테스트(test/data/db/app/)
 │   ├── tool/                 legal_sync.dart(처리방침·이용약관 받기. `make legal-sync`)
 │   ├── drift_schemas/        폰 DB 스키마 스냅샷(app/drift_schema_v<N>.json. `make db-schema`가 만듦)
@@ -177,45 +177,45 @@ cnu-ai-assistant/
 
 ## 디자인 토큰
 
-이 절의 값은 임시 결정입니다. 정해진 디자인이 아니라 최종 프로토타입의 디자인 규칙에서 뽑은 값이며, 디자인이 확정되면 이 표와 `tokens.dart`를 함께 바꿉니다. 확정 전까지는 이 표를 코드의 원본으로 씁니다. 토큰은 `app/lib/design/tokens.dart`에 `AppColors`, `AppText`, `AppSpace`, `AppRadius`, `AppSize`(크기), `AppGlass`(유리) 상수로 두고, 화면 코드는 값을 직접 쓰지 않고 토큰만 씁니다. 테마는 `app/lib/app/theme.dart`에서 `ThemeData`에 토큰을 입힙니다. 색 토큰은 같은 이름의 라이트·다크 두 벌(`ThemeExtension`인 `AppColors.light`·`AppColors.dark`)로 두고, 화면은 `AppColors.of(context)`로 지금 테마의 값을 읽습니다(decisions.md 2026-11-06 '색 토큰은 라이트·다크 두 벌로 둔다'). 테마는 표의 '쓰는 곳'대로 역할을 묶습니다. 주 버튼은 `strong` 배경에 `onStrong` 글자, 보조 버튼 글자는 `accent`, 스위치는 켜지면 `strong`·꺼지면 `edge2`, 라디오는 `icon`(켜지면 `strong`), 세그먼트 버튼('주 | 월')은 고른 쪽이 `strong` 배경에 `onStrong` 글자, 시트는 `sheet` 배경·위 모서리 32·뒤 `scrim`입니다. 값은 `test/design/tokens_test.dart`가 이 표와 견줍니다. R0는 `themeMode: ThemeMode.light`로 라이트에 고정합니다(다크 테마도 만들어 두고 R1에 켭니다). 다크 테마는 R1이고 아래 표의 다크 열을 씁니다. 다크 열은 최종 프로토타입의 다크 화면이 검수되지 않아 디자인 확정이 아닌 임시값입니다. 값을 바꾸면 이 절도 같은 PR에서 고칩니다.
+이 절의 값은 임시 결정입니다. 색은 기획안 시안(노션 '2. UI 컴포넌트 구성 및 기능 명세'의 화면 그림, decisions.md 2026-12-10 '디자인은 기획안 시안을 따른다')에서 뽑았고, 글자·간격·모서리는 최종 프로토타입의 디자인 규칙에서 뽑은 값입니다. 디자인이 확정되면 이 표와 `tokens.dart`를 함께 바꿉니다. 확정 전까지는 이 표를 코드의 원본으로 씁니다. 토큰은 `app/lib/design/tokens.dart`에 `AppColors`, `AppText`, `AppSpace`, `AppRadius`, `AppSize`(크기), `AppGlass`(유리) 상수로 두고, 화면 코드는 값을 직접 쓰지 않고 토큰만 씁니다. 테마는 `app/lib/app/theme.dart`에서 `ThemeData`에 토큰을 입힙니다. 색 토큰은 같은 이름의 라이트·다크 두 벌(`ThemeExtension`인 `AppColors.light`·`AppColors.dark`)로 두고, 화면은 `AppColors.of(context)`로 지금 테마의 값을 읽습니다(decisions.md 2026-11-06 '색 토큰은 라이트·다크 두 벌로 둔다'). 테마는 표의 '쓰는 곳'대로 역할을 묶습니다. 주 버튼은 `strong` 배경에 `onStrong` 글자, 보조 버튼 글자는 `accent`, 스위치는 켜지면 `strong`·꺼지면 `edge2`, 라디오는 `icon`(켜지면 `strong`), 체크 상자는 `strong` 테두리의 둥근 네모(켜면 `strong`으로 채움), 세그먼트 버튼('주 | 월')은 `tint` 바탕에서 고른 쪽만 `bg` 바탕에 `ink` 글자(안 고른 쪽은 `muted` 글자), 시트는 `sheet` 배경·위 모서리 32·뒤 `scrim`입니다. 값은 `test/design/tokens_test.dart`가 이 표와 견줍니다. R0는 `themeMode: ThemeMode.light`로 라이트에 고정합니다(다크 테마도 만들어 두고 R1에 켭니다). 다크 테마는 R1이고 아래 표의 다크 열을 씁니다. 다크 열은 최종 프로토타입의 다크 화면이 검수되지 않아 디자인 확정이 아닌 임시값입니다. 값을 바꾸면 이 절도 같은 PR에서 고칩니다.
 
 | 토큰 | 라이트 | 다크 | 쓰는 곳 |
 |---|---|---|---|
 | `bg` | #FFFFFF | #0F1116 | 화면 배경 |
-| `surface` | #FAFBFF | #161922 | 카드 |
-| `tint` | #F0F2FB | #1D212C | 눌린 카드, 틴트 배경 |
-| `edge` | #E9ECF5 | #242936 | 테두리 |
-| `ink` | #202027 | #ECEEF4 | 제목·본문 |
-| `ink2` | #4A4B57 | #C4C8D4 | 두 번째 본문 |
-| `muted` | #676D80 | #979DB0 | 보조 글자 (흰 배경 5.15:1) |
-| `icon` | #83889A | #80869B | 보조 아이콘, 라디오 테두리 |
-| `accent` | #525F89 | #B4BEF0 | 포인트 글자·링크·보조 버튼 글자 |
-| `strong` | #535F8E | #AEB8EA | 주 버튼 배경, 켜진 스위치, 지금 선 |
-| `alert` | #B4475F | #F2879D | 경고 글자 |
-| `alertSoft` | #FBEFF2 | #2C1820 | 경고 배경 |
-| `stripe` | #B0B9DF | #56629A | 점선, 오늘 테두리 |
-| `classTint` | #EEF2FC | #192136 | 수업 |
-| `taskTint` | #F3F0FC | #201C33 | 할 일 |
-| `personalTint` | #FCF2EC | #281F19 | 개인 |
-| `deadlineTint` | #FBEFF2 | #2C1820 | 마감·겹침 |
-| `tint2` | #E7EAF6 | #252A38 | 진행 막대 바탕 |
-| `edge2` | #DCE0EC | #313748 | 진한 테두리, 꺼진 스위치 |
-| `onStrong` | #FFFFFF | #141726 | 주 버튼 글자 |
-| `faint` | #C3C7D4 | #4A5063 | 아주 옅은 점, 취소선 |
+| `surface` | #F7F8F9 | #161922 | 카드 |
+| `tint` | #F1F3F4 | #1D212C | 눌린 카드, 틴트 배경, 토글 바탕, 지난·끝낸 칩 |
+| `edge` | #EEEFF2 | #242936 | 테두리, 구분선, 하단 탭바 윗선 |
+| `ink` | #17181C | #ECEEF4 | 제목·본문 |
+| `ink2` | #42464D | #C4C8D4 | 두 번째 본문 |
+| `muted` | #5F646B | #979DB0 | 보조 글자, 고르지 않은 탭 (흰 배경 5.96:1) |
+| `icon` | #80858D | #80869B | 보조 아이콘, 라디오 테두리 |
+| `accent` | #2E5CEA | #8FA8FF | 포인트 글자·링크·보조 버튼 글자, 고른 탭 (흰 배경 5.48:1) |
+| `strong` | #2E5CEA | #7B9DFF | 주 버튼 배경, 켜진 스위치·체크 상자, AI 비서 버튼, 오늘 동그라미 |
+| `alert` | #B92C30 | #F2879D | 경고 글자, 지금 선, 일요일 |
+| `alertSoft` | #FEECEB | #2C1820 | 경고 배경 |
+| `stripe` | #A9BDF6 | #4A5FA8 | 점선, 오늘 테두리 |
+| `classTint` | #FDECE2 | #2E2119 | 수업(일정과 같은 색) |
+| `taskTint` | #E7EEFE | #1A2340 | 할 일 |
+| `personalTint` | #FDECE2 | #2E2119 | 일정·고정 일정 |
+| `deadlineTint` | #FEECEB | #2C1820 | 마감·겹침, 오늘·내일 마감 칩 |
+| `tint2` | #E4E7EB | #252A38 | 진행 막대 바탕 |
+| `edge2` | #DDE0E5 | #313748 | 진한 테두리, 꺼진 스위치 |
+| `onStrong` | #FFFFFF | #0F1116 | 주 버튼 글자 |
+| `faint` | #C4C7CD | #4A5063 | 아주 옅은 점, 취소선 |
 | `guide` | #C9732A | #F0A35E | 그래프의 기준선 점선(이용자 평균, 목표 수면, 하루 부담 기준). 선 전용이고 글자에는 쓰지 않음(흰 바탕 3.5:1) |
-| `alertLine` | #F1D3DB | #4B2633 | 경고 테두리 |
+| `alertLine` | #F7D4D2 | #4B2633 | 경고 테두리 |
 | `sheet` | #FFFFFF | #171A23 | 시트 배경 |
-| `scrim` | rgba(26,30,46,.26) | rgba(0,0,0,.52) | 시트 뒤 어둡게 |
-| `classLine`·`classInk` | #DCE4F7·#4F67A8 | #293551(60%)·#A7BBF3 | 수업 테두리·글자 |
-| `taskLine`·`taskInk` | #E3DCF6·#6A58A8 | #342C52(60%)·#C2B3F6 | 할 일 테두리·글자 |
-| `personalLine`·`personalInk` | #F3E1D6·#925B40 | #43332A(60%)·#E7BB9C | 개인 테두리·글자 |
-| `deadlineLine`·`deadlineInk` | #F1D3DB·#B4475F | #4B2633·#F2879D | 마감 테두리·글자 |
+| `scrim` | rgba(23,24,28,.28) | rgba(0,0,0,.52) | 시트 뒤 어둡게 |
+| `classLine`·`classInk` | #F8DCCB·#A8501A | #4A3426(60%)·#F0B48C | 수업 테두리·글자·핀 아이콘 |
+| `taskLine`·`taskInk` | #D2DEFC·#2A48A5 | #2A3A6A(60%)·#A9BEFF | 할 일 테두리·글자, D-2 이후 마감 칩 글자 |
+| `personalLine`·`personalInk` | #F8DCCB·#A8501A | #4A3426(60%)·#F0B48C | 일정 테두리·글자·핀 아이콘 |
+| `deadlineLine`·`deadlineInk` | #F7D4D2·#AF2318 | #4B2633·#F2879D | 마감 테두리·글자 |
 
 - 종류별 색은 늘 아이콘이나 글자와 함께 씁니다. 색만으로 구분하지 않습니다. 블록과 마감의 모양은 [screens.md](screens.md) '할 일 블록'·'날짜·시각 표기'를 따릅니다.
-- 과목 색(`app/lib/design/course_colors.dart`의 `CourseColors`, 임시값. decisions.md 2026-11-19 '수업을 과목마다 다른 색으로 보인다'): 수업은 과목마다 다른 색으로 그립니다(13·14의 시간표 격자와 수업 목록, 01·02·09·11의 수업 카드, 일정 정보 시트). 바탕·테두리·글자 한 벌이 여덟 가지(파랑·초록·호박·보라·청록·분홍·올리브·회청)이고 라이트·다크 값을 따로 둡니다. 첫 색은 `classTint`·`classLine`·`classInk`와 같습니다. 과목 id를 8로 나눈 나머지로 고르므로 같은 과목은 어느 화면에서나 같은 색이고, 글자색은 그 바탕과 카드 바탕 위에서 4.5:1 이상입니다(`test/design/course_colors_test.dart`). 과목 이름을 늘 함께 써서 색만으로 구분하지 않습니다. `courses.color`는 아직 쓰지 않습니다(사용자가 색을 고르게 할 때 씀).
+- 수업은 일정·고정 일정과 같은 색(`classTint`·`classLine`·`classInk` = `personal*`)이고 과목마다 색을 나누지 않습니다(decisions.md 2026-12-10 '디자인은 기획안 시안을 따른다'). 과목은 이름으로 가립니다. `courses.color`는 쓰지 않습니다.
 - 글자(Pretendard, 크기/줄 높이): `caption` 12/1.45 · `small` 13/1.5 · `body` 15/1.55 · `bodyLarge` 17/1.45 · `title` 20/1.35 · `heading` 24/1.3 · `display` 30/1.2 · `hero` 40/1.1. 줄 높이의 여백은 CSS line-height처럼 위아래에 반씩 나눕니다(`TextLeadingDistribution.even`). 무게는 제목(`title` 이상) 600, 본문 400, 강조 500입니다. 제목 자간은 `hero` −1.6px, `display`·`heading`·`title` −0.6px, `bodyLarge` −0.3px, 그 밖(`body`·`small`·`caption`)은 0이고(비워 두면 테마가 Material 글자 기하의 자간을 채우므로 0을 적어 둡니다) 글자 그림자는 쓰지 않습니다. 숫자는 고정 폭 숫자로 씁니다. 시스템 글자 크기 200%에서도 줄이 깨지지 않게 글자 영역에 고정 높이를 쓰지 않습니다.
 - 간격은 4pt 격자. `AppSpace`는 4 · 8 · 12 · 16 · 20 · 24 · 32이고, 화면 좌우 여백은 20, 카드 안 여백은 16입니다.
-- 모서리: 카드 24 · 작은 카드 18 · 목록 묶음 20 · 안내 상자 16 · 시간표 블록 16 · 입력·빈 시간 14 · 시트 32 · 토스트 26 · 칩·버튼·알약 999. 누를 수 있는 것은 48×48pt 이상입니다(`AppSize.minTouch`). 크기 토큰 `AppSize`는 누를 수 있는 것의 최소 한 변 48, 아이콘 기본 24(캔버스 SVG의 viewBox), 하단 탭바 아이콘 20입니다. 앱은 `MediaQuery`의 `textScaler`를 덮어쓰거나 깎지 않습니다. 글자 없는 버튼·아이콘·칩에는 `tooltip`이나 `Semantics(label:)`을 답니다. 유리는 하단 탭바와 그 옆 AI 비서 버튼에만 쓰고, 흰색 32%에 blur 18px, saturate 110%입니다(`AppGlass.fill`, `AppGlass.blur`, `AppGlass.saturate`. 두 곳 모두 이 셋을 묶은 `AppGlass.filter`를 씁니다. blur는 CSS `blur(18px)`의 표준편차와 같은 시그마).
+- 모서리: 카드 24 · 작은 카드 18 · 목록 묶음 20 · 안내 상자 16 · 시간표 블록 16 · 입력·빈 시간 14 · 시트 32 · 토스트 26 · 칩·버튼·알약 999. 누를 수 있는 것은 48×48pt 이상입니다(`AppSize.minTouch`). 크기 토큰 `AppSize`는 누를 수 있는 것의 최소 한 변 48, 아이콘 기본 24(캔버스 SVG의 viewBox), 하단 탭바 아이콘 20입니다. 앱은 `MediaQuery`의 `textScaler`를 덮어쓰거나 깎지 않습니다. 글자 없는 버튼·아이콘·칩에는 `tooltip`이나 `Semantics(label:)`을 답니다. 하단 탭바는 화면 아래에 붙은 `bg` 바탕에 윗선 `edge`이고 탭마다 아이콘과 이름을 그리며(지금 탭 `accent`, 나머지 `muted`), 오른쪽 AI 비서 버튼은 지름 56의 `strong` 동그라미에 `onStrong` 더하기입니다(`AppTabBar.assistantSize`). 유리 효과는 쓰지 않습니다(기획안 시안).
 
 ### 모션 프리셋
 
@@ -245,7 +245,7 @@ cnu-ai-assistant/
 | `toast` | 450ms 등장(아래 16px에서 cubic-bezier(.34, 1.3, .64, 1)로 올라옴, 투명도는 300ms ease), 사라질 때는 거꾸로. 되돌리기가 있으면 10초, 없으면 3.4초 보임 (R0) |
 
 - 프리셋 위젯은 `design/motion/`의 `Press`, `Rise`(`RiseStyle`: 카드·브리핑·홈 시간표 카드), `Pop`, `Pulse`, `ToastTransition`, `layerRoute`, `expandRoute`(R0)이고, R1의 `WordIn`도 여기에 둡니다. `sheet`는 `design/widgets/app_sheet.dart`의 `showAppSheet`가 쓰고, 하단 탭의 `navDrop`·`navIconPop`(값은 `AppMotion.navDropScales`·`navDropStops`·`navIconPopScales`·`navIconPopPeakAt`)은 하단 탭 PR에서 `design/widgets/app_tab_bar.dart`에 더합니다. 프로토타입의 CSS 전환(누름·토스트·탭 표시)은 목표가 바뀌면 그때 값에서 새 목표로 같은 곡선을 따라가므로 `design/motion/transition_value.dart`의 `TransitionValue`로 만듭니다. `CurvedAnimation`을 거꾸로 돌리면 도중에 방향을 바꿀 때 앞 곡선을 거꾸로 써서 되돌아갈 때 천천히 출발하기 때문입니다. 시간은 `MotionLevel.duration`을 거쳐 씁니다. 되돌리기가 있는 토스트가 보이는 10초는 `Defaults.undoWindow` 하나를 토스트(`AppMotion.toastWithUndo`)와 저장소(`UndoRepository.undoLast`)가 함께 씁니다.
-- 모션은 모든 사람에게 같습니다(decisions.md 2026-11-13 '모션은 모든 사람에게 같게 보인다'). 앱 안의 모션 선택은 없고, OS의 동작 줄이기(iOS)·애니메이션 삭제(Android)와 기기(오래된 Android)를 보지 않으며, 화면 전환과 온보딩 PageView도 늘 움직입니다. Android '애니메이션 삭제'를 켜면 Flutter가 OS의 애니메이션 끄기 신호를 보고 기본 `AnimationController`의 시간을 5%로 줄이므로(시트·화면 전환·프리셋), 앱 바인딩(`app/app_binding.dart`의 `AppBinding`, `main`이 맨 처음 만듦)이 이 신호를 늘 false로 보고 `RootApp`이 위젯이 보는 `MediaQuery`의 값도 false로 덮어씁니다(decisions.md 2026-11-14 'OS의 애니메이션 끄기 신호는 앱 전체에서 무시한다'). 모션 등급 `MotionLevel`은 앱이 늘 쓰는 `full`과 화면 테스트가 덮어쓰는 `off`(모든 시간 0) 둘이고 `motionLevelProvider`로 읽습니다(앱에서는 늘 `full`). 프리셋 위젯은 `RootApp`이 이 값으로 앱 전체를 감싼 `MotionScope`에서 읽고(감싸지 않은 곳은 `full`), off면 처음부터 끝 상태로 그리며 `pulse`는 고리를 그리지 않습니다(되풀이하는 애니메이션은 테스트의 `pumpAndSettle`을 끝나지 않게 하므로). 하단 탭바와 AI 비서 버튼은 늘 유리로 그리고, (R1) OS가 투명도를 줄이라고 하면 흰 배경으로 그립니다(iOS만 있는 설정이고 `platform/reduce_transparency.dart`로 읽음).
+- 모션은 모든 사람에게 같습니다(decisions.md 2026-11-13 '모션은 모든 사람에게 같게 보인다'). 앱 안의 모션 선택은 없고, OS의 동작 줄이기(iOS)·애니메이션 삭제(Android)와 기기(오래된 Android)를 보지 않으며, 화면 전환과 온보딩 PageView도 늘 움직입니다. Android '애니메이션 삭제'를 켜면 Flutter가 OS의 애니메이션 끄기 신호를 보고 기본 `AnimationController`의 시간을 5%로 줄이므로(시트·화면 전환·프리셋), 앱 바인딩(`app/app_binding.dart`의 `AppBinding`, `main`이 맨 처음 만듦)이 이 신호를 늘 false로 보고 `RootApp`이 위젯이 보는 `MediaQuery`의 값도 false로 덮어씁니다(decisions.md 2026-11-14 'OS의 애니메이션 끄기 신호는 앱 전체에서 무시한다'). 모션 등급 `MotionLevel`은 앱이 늘 쓰는 `full`과 화면 테스트가 덮어쓰는 `off`(모든 시간 0) 둘이고 `motionLevelProvider`로 읽습니다(앱에서는 늘 `full`). 프리셋 위젯은 `RootApp`이 이 값으로 앱 전체를 감싼 `MotionScope`에서 읽고(감싸지 않은 곳은 `full`), off면 처음부터 끝 상태로 그리며 `pulse`는 고리를 그리지 않습니다(되풀이하는 애니메이션은 테스트의 `pumpAndSettle`을 끝나지 않게 하므로). 하단 탭바와 AI 비서 버튼은 유리 없이 흰 바탕이므로 OS의 투명도 줄이기(`platform/reduce_transparency.dart`)는 지금 읽지 않습니다.
 - 첫 의미 있는 내용은 300ms 안에 보이고, 등장 중에도 누를 수 있어야 하며, 한 화면 전체 등장은 1.6초를 넘지 않습니다.
 
 ## 폰 DB (drift)
