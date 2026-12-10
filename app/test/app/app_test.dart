@@ -74,7 +74,7 @@ Future<void> exitDemo(WidgetTester tester, TestApp app) async {
 }
 
 /// 하단 탭 라벨(docs/screens.md '하단 탭과 AI 비서 버튼'의 순서).
-const _tabLabels = ['데일리', '할 일', '캘린더'];
+const _tabLabels = ['데일리', '태스크', '캘린더'];
 
 void main() {
   for (final textScale in [1.0, 2.0]) {
@@ -102,9 +102,9 @@ void main() {
         expect(find.byType(TodayScreen), findsNothing);
         _expectTabs(tester, selected: '캘린더');
 
-        await tapTab(tester, '할 일');
+        await tapTab(tester, '태스크');
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '할 일');
+        _expectTabs(tester, selected: '태스크');
 
         await openMe(tester);
         expect(find.byType(MeScreen), findsOneWidget);
@@ -132,7 +132,7 @@ void main() {
 
         for (final (label, screen) in [
           ('데일리', TodayScreen),
-          ('할 일', TaskListScreen),
+          ('태스크', TaskListScreen),
           ('캘린더', WeekScreen),
         ]) {
           await tapTab(tester, label);
@@ -192,7 +192,7 @@ void main() {
           textScale: textScale,
           overrides: [_aiOpen],
         );
-        await tapTab(tester, '할 일');
+        await tapTab(tester, '태스크');
 
         final button = assistantButton();
         expect(button, findsOneWidget);
@@ -219,7 +219,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AssistantScreen), findsNothing);
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '할 일');
+        _expectTabs(tester, selected: '태스크');
 
         await app.dispose(tester);
       });
@@ -818,7 +818,7 @@ void main() {
         tester,
       ) async {
         final app = await pumpTestApp(tester, textScale: textScale);
-        await tapTab(tester, '할 일');
+        await tapTab(tester, '태스크');
 
         // '다시 로그인' 칩·LMS 정보 시트·10 나 › LMS 계정이 여는 방식(push). 시작 위치 규칙이 막지 않는다.
         app.router.push(Routes.login);
@@ -831,7 +831,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ReloginScreen), findsNothing);
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '할 일');
+        _expectTabs(tester, selected: '태스크');
 
         await app.dispose(tester);
       });
@@ -872,7 +872,7 @@ void main() {
 
           // 03 할 일의 '할 일 추가'처럼, 직접 추가 폼을 할 일로 연다.
           await tapText(tester, '오늘 시작하기');
-          await tapTab(tester, '할 일');
+          await tapTab(tester, '태스크');
           const fromTasks = AssistantArgs(form: DirectAddKind.task);
           app.router.push(Routes.assistant, extra: fromTasks);
           await tester.pumpAndSettle();
@@ -880,7 +880,7 @@ void main() {
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(TaskListScreen), findsOneWidget);
-          _expectTabs(tester, selected: '할 일');
+          _expectTabs(tester, selected: '태스크');
 
           await app.dispose(tester);
         });
@@ -920,7 +920,7 @@ void main() {
           app.router.go(Routes.tasksTab(TaskListTab.all));
           await tester.pumpAndSettle();
           expect(tab(), TaskListTab.all);
-          _expectTabs(tester, selected: '할 일');
+          _expectTabs(tester, selected: '태스크');
 
           // 할 일 탭의 첫 화면은 남아 있으므로, 다른 탭에 갔다가 다른 인자로 다시 열면 그 화면이 새 값을 받는다.
           await tapTab(tester, '데일리');
@@ -1078,7 +1078,7 @@ void main() {
           expect(app.router.state.uri.path, Routes.today);
 
           // 06 AI 비서 답의 '일간에서 보기'. 다른 탭에서 06을 열었어도 09로 가면 06은 닫히고, 뒤로 가면 02 홈이다.
-          await tapTab(tester, '할 일');
+          await tapTab(tester, '태스크');
           await tester.tap(assistantButton());
           await tester.pumpAndSettle();
           app.router.go(Routes.day(day));
@@ -1513,7 +1513,7 @@ void main() {
           );
 
           expect(find.byType(TodayScreen), findsOneWidget);
-          for (final label in ['캘린더', '할 일', '데일리']) {
+          for (final label in ['캘린더', '태스크', '데일리']) {
             await tapTab(tester, label);
           }
           await openMe(tester);
@@ -1568,7 +1568,7 @@ void main() {
             AppToastLayer.gap,
           );
 
-          await tapTab(tester, '할 일');
+          await tapTab(tester, '태스크');
           expect(find.text('일정을 넣었어요'), findsOneWidget);
 
           await tester.tap(find.text('되돌리기'));

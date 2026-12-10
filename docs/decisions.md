@@ -1563,3 +1563,10 @@
 - 받아들인 점: 토글의 고른 쪽(흰 칸)과 바탕(회색)의 대비가 3:1보다 낮다. 고른 쪽은 글자색(ink 대 muted)과 떠 있는 흰 칸, 화면 읽기의 '선택됨'으로도 알린다. 시안의 월간 달력(일요일 시작, 날마다 일정 칩)과 할 일 줄의 D-day 칩은 화면 구성이 바뀌는 일이라 이번에 하지 않는다. 다크 테마 값은 시안에 없어 라이트에 맞춘 임시값이다.
 - 다른 후보: 과목 색 유지, 화면마다 PR을 나누기(PR 하나에 커밋을 나누기로 함), 확정 블록도 점선 유지.
 - 영향: architecture.md '디자인 토큰'(색 표, 과목 색, 유리, 체크 상자·세그먼트), '폴더 구조'(reduce_transparency), screens.md '하단 탭과 AI 비서 버튼'·'할 일 블록'·'수업 색'·'이번 주 돌아보기'·'03 할 일'·'08 월간'·'11 주간'·'09 일간'·'프로토타입과 다르게 적은 곳', `app/lib/design/tokens.dart`, `app/lib/app/theme.dart`, `app/lib/design/widgets/app_tab_bar.dart`·`day_timeline.dart`, `app/lib/design/course_colors.dart`(지움), `app/lib/features/today/widgets/week_review_card.dart`, `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/calendar/month_screen.dart`.
+
+## 2026-12-10 할 일 탭을 '태스크'로 부르고 상단 바는 브리핑 버튼을 먼저 둔다 (2026-11-04 '하단 탭은 '할 일'로 부르고 캘린더는 주간부터 연다'의 탭 이름 바꿈)
+
+- 결정: 하단 탭의 둘째 탭 이름을 '할 일'에서 '태스크'로 바꾼다(`AppStrings.tabTasks`, 10 나 '기록 비교 문구 보기'의 한 줄도 '태스크 탭에서'). 상단 바 오른쪽 버튼은 브리핑, 검색, 설정 순서로 둔다(전에는 검색이 먼저).
+- 이유: 클라이언트 요청이고, 기획안 시안(노션 '2. UI 컴포넌트 구성 및 기능 명세')의 탭 이름과 상단 바 버튼 순서가 이렇다.
+- 받아들인 점: 탭 이름만 바꾼다. 화면 이름(03 할 일), 화면 안의 '주간 할 일'·'전체 할 일'과 문구 속 '할 일', 라우트(`/tasks`)와 가지 이름은 그대로다.
+- 영향: screens.md '하단 탭과 AI 비서 버튼'·'상단 바'·'03 할 일'(비교 문구 스위치 한 줄), architecture.md '화면 이동', `app/lib/design/strings.dart`, `app/lib/design/widgets/app_top_bar.dart`, `app/lib/features/me/me_screen.dart`.

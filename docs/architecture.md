@@ -107,7 +107,7 @@ cnu-ai-assistant/
 
 ## 화면 이동
 
-- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '할 일', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 검색·브리핑·설정 버튼. 검색 버튼은 `/search`를 push로 엶. 브리핑 버튼은 '오늘의 브리핑' 시트를 열고 01 계획(`/briefing`)은 그 시트의 [계획 세우기]가 push로 엶. decisions.md 2026-12-03)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
+- 라우터는 `app/lib/app/router.dart` 하나입니다. 하단 탭은 go_router의 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나입니다. 탭바에는 앞의 셋만 그리고(라벨 '데일리', '태스크', '캘린더'), 나 가지(10 나)는 상단 바의 설정 버튼이 `goBranch`로 엽니다(그때 고른 탭은 없음). 탭 오른쪽에 06 AI 비서를 여는 'AI 비서에게 말하기' 둥근 버튼을 둡니다. 상단 바(`design/widgets/app_top_bar.dart`의 `AppTopBar`. 오늘 날짜와 요일, 브리핑·검색·설정 버튼. 검색 버튼은 `/search`를 push로 엶. 브리핑 버튼은 '오늘의 브리핑' 시트를 열고 01 계획(`/briefing`)은 그 시트의 [계획 세우기]가 push로 엶. decisions.md 2026-12-03)는 셸(`_TabShell`)이 탭의 첫 화면 경로(`/today`·`/tasks`·`/calendar`·`/calendar/month`)에서만 위에 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 지웁니다(decisions.md 2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'). 경로 문자열은 `Routes` 상수로만 씁니다.
 
 | 경로 | 화면 | 위치 |
 |---|---|---|
