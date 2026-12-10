@@ -1,7 +1,7 @@
 // 상단 바. docs/screens.md '상단 바', docs/architecture.md '화면 이동'.
 //
 // 하단 탭의 첫 화면들(02 홈, 03 할 일, 11 주간, 08 월간) 위에 고정으로 둔다. 왼쪽에 오늘 날짜와 요일, 오른쪽에
-// 검색(검색 화면), 브리핑('오늘의 브리핑' 시트), 설정(10 나) 버튼이다. 누르는 동작은 부르는 쪽(하단 탭 셸)이
+// 브리핑('오늘의 브리핑' 시트), 검색(검색 화면), 설정(10 나) 버튼이다. 누르는 동작은 부르는 쪽(하단 탭 셸)이
 // 정한다.
 
 import 'package:cnu_ai_assistant/design/icons.dart';
@@ -55,14 +55,14 @@ class AppTopBar extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: AppStrings.openSearch,
-            onPressed: onSearch,
-            icon: AppIcon(AppIconName.search, color: colors.ink),
-          ),
-          IconButton(
             tooltip: AppStrings.openBriefing,
             onPressed: onBriefing,
             icon: AppIcon(AppIconName.doc, color: colors.ink),
+          ),
+          IconButton(
+            tooltip: AppStrings.openSearch,
+            onPressed: onSearch,
+            icon: AppIcon(AppIconName.search, color: colors.ink),
           ),
           IconButton(
             tooltip: AppStrings.openSettings,

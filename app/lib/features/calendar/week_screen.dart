@@ -1,14 +1,13 @@
 // 11 주간(캘린더 탭의 첫 화면 `/calendar`). docs/screens.md '11 주간'.
 //
-// 날짜별 목록이고 머리는 주 범위, '오늘', ‹ ›, '주 | 월', '제안 일정' 스위치다. 요약 세 칸 아래에 날짜마다 날짜 줄
+// 날짜별 목록이고 맨 위에 '주간 | 월간', 그 아래 머리는 주 범위, '오늘', '제안 일정' 칩, ‹ ›다. 요약 세 칸 아래에 날짜마다 날짜 줄
 // (하루 막대와 '빈 시간 N · 수업 N개 · 할 일 N개'), 마감 줄, 일정 줄(4개까지와 'N개 더 보기')을 둔다
 // (`domain/week_view.dart`). 날짜 줄·일정 줄을 누르면 09 일간을 `Routes.day(날짜, from: DayViewFrom.week)`로 열고
-// (오늘 탭에 속하고 뒤로 가면 여기로 돌아옴), 할 일 블록 줄은 근거 시트, 마감 줄은 할 일 시트를 연다. '월'은 같은
+// (오늘 탭에 속하고 뒤로 가면 여기로 돌아옴), 할 일 블록 줄은 근거 시트, 마감 줄은 할 일 시트를 연다. '월간'은 같은
 // 자리에서 08 월간으로 바꿔 끼운다. 보는 주와 '제안 일정'은 화면을 떠나면 처음(이번 주, 꺼짐)으로 돌아간다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
-import 'package:cnu_ai_assistant/design/course_colors.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
@@ -92,10 +91,19 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.screen,
+                AppSpace.s12,
+                AppSpace.screen,
+                AppSpace.s8,
+              ),
+              child: CalendarViewSwitch(current: CalendarView.week),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpace.screen,
-                AppSpace.s12,
+                0,
                 AppSpace.s12,
                 0,
               ),
@@ -106,34 +114,11 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
                 showToday: _offset != 0,
                 onToday: () => setState(() => _offset = 0),
                 onShift: (weeks) => setState(() => _offset += weeks),
+                suggested: _suggested,
+                onSuggested: () => setState(() => _suggested = !_suggested),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.screen,
-                AppSpace.s8,
-                AppSpace.screen,
-                AppSpace.s8,
-              ),
-              child: Row(
-                children: [
-                  const CalendarViewSwitch(current: CalendarView.week),
-                  const Spacer(),
-                  Text(
-                    '제안 일정',
-                    style: AppText.small.copyWith(color: colors.ink2),
-                  ),
-                  const SizedBox(width: AppSpace.s4),
-                  Semantics(
-                    label: '제안 일정 보기',
-                    child: Switch(
-                      value: _suggested,
-                      onChanged: (value) => setState(() => _suggested = value),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: AppSpace.s8),
             Expanded(
               child: view == null
                   ? Center(
@@ -188,12 +173,18 @@ class _Header extends StatelessWidget {
     required this.showToday,
     required this.onToday,
     required this.onShift,
+    required this.suggested,
+    required this.onSuggested,
   });
 
   final String label;
   final bool showToday;
   final VoidCallback onToday;
   final ValueChanged<int> onShift;
+
+  /// '제안 일정'을 켰는지.
+  final bool suggested;
+  final VoidCallback onSuggested;
 
   @override
   Widget build(BuildContext context) {
@@ -228,45 +219,88 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(color: colors.edge),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: '지난주',
-                onPressed: () => onShift(-1),
-                icon: RotatedBox(
-                  quarterTurns: 2,
-                  child: AppIcon(
-                    AppIconName.chevronRight,
-                    size: 18,
-                    color: colors.ink2,
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 1,
-                height: 18,
-                child: ColoredBox(color: colors.edge2),
-              ),
-              IconButton(
-                tooltip: '다음 주',
-                onPressed: () => onShift(1),
-                icon: AppIcon(
-                  AppIconName.chevronRight,
-                  size: 18,
-                  color: colors.ink2,
-                ),
-              ),
-            ],
+        _SuggestedChip(on: suggested, onTap: onSuggested),
+        IconButton(
+          tooltip: '지난주',
+          onPressed: () => onShift(-1),
+          icon: RotatedBox(
+            quarterTurns: 2,
+            child: AppIcon(
+              AppIconName.chevronRight,
+              size: 20,
+              color: colors.ink2,
+            ),
           ),
         ),
+        IconButton(
+          tooltip: '다음 주',
+          onPressed: () => onShift(1),
+          icon: AppIcon(AppIconName.chevronRight, size: 20, color: colors.ink2),
+        ),
       ],
+    );
+  }
+}
+
+/// 머리의 '제안 일정' 켜고 끄기. 켜면 할 일 색으로 채운다.
+class _SuggestedChip extends StatelessWidget {
+  const _SuggestedChip({required this.on, required this.onTap});
+
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: '제안 일정 보기',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSize.minTouch),
+          child: Center(
+            widthFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: on ? colors.taskTint : colors.tint,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (on) ...[
+                      AppIcon(
+                        AppIconName.check,
+                        size: 14,
+                        color: colors.taskInk,
+                      ),
+                      const SizedBox(width: 3),
+                    ],
+                    Text(
+                      '제안 일정',
+                      maxLines: 1,
+                      style: AppText.small.copyWith(
+                        fontWeight: AppText.semibold,
+                        color: on ? colors.taskInk : colors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -569,7 +603,7 @@ class _ItemLine extends StatelessWidget {
     final colors = AppColors.of(context);
     final tag = row.tag;
     final dot = switch (row.item) {
-      ClassItem(:final slot) => CourseColors.of(context, slot.courseId).ink,
+      ClassItem() => colors.classInk,
       BlockItem() => colors.taskInk,
       _ => colors.personalInk,
     };

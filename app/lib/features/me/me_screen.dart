@@ -322,7 +322,7 @@ class _DisplayGroup extends ConsumerWidget {
         MeSwitchRow(
           icon: AppIconName.flag,
           label: '기록 비교 문구 보기',
-          sub: '할 일 탭에서 지난 4주와 견줘 좋아졌을 때만 보여요',
+          sub: '태스크 탭에서 지난 4주와 견줘 좋아졌을 때만 보여요',
           value:
               settings?.showRecordComparison ??
               AppSettings.defaults.showRecordComparison,

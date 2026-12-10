@@ -3,6 +3,7 @@
 // 마지막 동기화 시도를 `sync_runs`에 넣어 상태를 만든다(로그인한 실제 모드, 원격 스위치 켜짐).
 
 import 'package:cnu_ai_assistant/data/db/database.dart';
+import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
@@ -82,7 +83,7 @@ void main() {
 
   testWidgets('03 할 일 위에도 띠를 두고, [직접 입력하기]는 할 일 폼으로 연다', (tester) async {
     final app = await pumpTestApp(tester, now: _now);
-    await tapTab(tester, '할 일');
+    await tapTab(tester, AppStrings.tabTasks);
     await lastAttempt(
       app,
       tester,

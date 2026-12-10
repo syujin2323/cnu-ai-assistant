@@ -68,7 +68,7 @@ void main() {
     final app = await openWeek(tester);
     expect(find.text('과제 2'), findsNothing);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.bySemanticsLabel('제안 일정 보기'));
     await tester.pumpAndSettle();
 
     await scrollTo(tester, find.text('과제 2'));
@@ -114,7 +114,7 @@ void main() {
 
     app.router.go(Routes.calendar);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('월'));
+    await tester.tap(find.text('월간'));
     await tester.pumpAndSettle();
     expect(find.byType(MonthScreen), findsOneWidget);
     await app.dispose(tester);

@@ -53,6 +53,9 @@ enum AppIconName {
   /// 더하기(놓기).
   plus(IconSvgs.plus),
 
+  /// 핀(수업·일정·고정 일정처럼 시간이 정해진 일).
+  pin(IconSvgs.pin),
+
   /// 이동 시간(버스).
   bus(IconSvgs.bus),
 

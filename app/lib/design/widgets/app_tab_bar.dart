@@ -1,12 +1,9 @@
-// 하단 탭바(단순판). docs/screens.md '하단 탭과 AI 비서 버튼', docs/architecture.md '화면 이동',
+// 하단 탭바. docs/screens.md '하단 탭과 AI 비서 버튼', docs/architecture.md '화면 이동',
 // '디자인 토큰', '모션 프리셋'.
 //
-// 흰색 32%에 blur 18px인 유리 알약 위에 탭을 같은 너비로 놓고, 그 오른쪽에 'AI 비서에게 말하기'
-// 둥근 버튼을 둔다. 유리 효과는 이 탭바와 그 버튼에서만 쓰고, (R1) OS가 투명도를 줄이라고 하면 유리
-// 대신 흰 배경으로 그린다([AppTabBar.glass]). 지금 탭만 글자를 그리고, 글자가 없는 탭도 이름을 읽을 수
-// 있게 모든 탭에 Semantics 이름을 준다.
-// 탭 모션(navDrop·navIconPop), 지금 탭이 넓어지는 배치와 활성 표시의 모양 바꾸기는 R0 모션 PR에서
-// 더한다.
+// 기획안 시안(docs/decisions.md 2026-12-10 '디자인은 기획안 시안을 따른다')대로 화면 아래에 붙은 흰 바탕
+// 탭바다. 윗변에 얇은 선을 긋고, 탭은 같은 너비로 아이콘과 이름을 모두 그리며 지금 탭만 강조색이다. 오른쪽에
+// 'AI 비서에게 말하기' 파란 동그라미(+) 버튼을 둔다.
 
 import 'dart:math' as math;
 
@@ -24,7 +21,7 @@ class AppTabItem {
   final AppIconName icon;
 }
 
-/// 화면 아래에 떠 있는 하단 탭바와 AI 비서 버튼. 누를 영역은 탭마다, 버튼도 48pt 이상이다.
+/// 화면 아래의 하단 탭바와 AI 비서 버튼. 누를 영역은 탭마다, 버튼도 48pt 이상이다.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
@@ -32,7 +29,6 @@ class AppTabBar extends StatelessWidget {
     required this.currentIndex,
     required this.onSelected,
     required this.onAssistant,
-    this.glass = true,
   });
 
   final List<AppTabItem> items;
@@ -43,83 +39,71 @@ class AppTabBar extends StatelessWidget {
   /// 돌아오게 한다.
   final VoidCallback onAssistant;
 
-  /// true면 유리(흰색 32% + blur), false면 흰 배경.
-  final bool glass;
+  /// AI 비서 버튼의 지름.
+  static const double assistantSize = 56;
 
-  /// 탭 알약과 AI 비서 버튼의 기본 높이(탭 하나의 최소 높이 + 알약 안쪽 여백).
-  static const double barHeight = AppSize.minTouch + AppSpace.s4 * 2;
+  /// 탭바 안 줄의 기본 높이(AI 비서 버튼).
+  static const double barHeight = assistantSize;
 
-  /// 아래 시스템 영역(홈 표시줄·내비게이션 바)이 이보다 작아도 알약 아래에 두는 최소 여백.
+  /// 아래 시스템 영역(홈 표시줄·내비게이션 바)이 이보다 작아도 탭 아래에 두는 최소 여백.
   static const double _bottomMinimum = AppSpace.s8;
 
-  /// 알약 위아래의 바깥 여백.
-  static const double _outerGap = AppSpace.s8;
+  /// 탭 줄 위의 여백.
+  static const double _topGap = AppSpace.s8;
 
-  /// 화면 아래 끝에서 탭 알약 윗변까지의 거리. 탭바 위에 띄우는 것(토스트)이 쓴다.
-  static double pillTop(BuildContext context) =>
+  /// 화면 아래 끝에서 탭 줄(탭과 AI 비서 버튼) 윗변까지의 거리. 탭바 위에 띄우는 것(토스트)이 쓴다.
+  static double barTop(BuildContext context) =>
       math.max(MediaQuery.paddingOf(context).bottom, _bottomMinimum) +
-      _outerGap +
       barHeight;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final radius = BorderRadius.circular(AppRadius.pill);
-    // 지금 탭의 배경(Ink)은 가장 가까운 Material에 그려진다. 그 Material을 유리 배경 안쪽에 두어,
-    // 배경이 blur 아래에 깔려 함께 흐려지거나 알약 밖으로 번지지 않게 한다.
-    Widget bar = DecoratedBox(
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: glass ? AppGlass.fill : colors.bg,
-        borderRadius: radius,
-        border: Border.all(color: colors.edge),
+        color: colors.bg,
+        border: Border(top: BorderSide(color: colors.edge)),
       ),
-      child: Material(
-        type: MaterialType.transparency,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: _bottomMinimum),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpace.s4),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.s8,
+            _topGap,
+            AppSpace.screen - AppSpace.s4,
+            0,
+          ),
+          // 토스트는 탭 줄 윗변 위에 뜬다(글자를 키워 탭바가 커져도 따라감).
+          child: ToastAnchor(
+            child: Row(
+              children: [
                 Expanded(
-                  child: _TabButton(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    onTap: () => onSelected(i),
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: '주요 메뉴',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < items.length; i++)
+                            Expanded(
+                              child: _TabButton(
+                                item: items[i],
+                                selected: i == currentIndex,
+                                onTap: () => onSelected(i),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (glass) {
-      bar = BackdropFilter(filter: AppGlass.filter, child: bar);
-    }
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: _bottomMinimum),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.screen,
-          _outerGap,
-          AppSpace.screen,
-          _outerGap,
-        ),
-        // 토스트는 알약 윗변 위에 뜬다(글자를 키워 알약이 커져도 따라감).
-        child: ToastAnchor(
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  container: true,
-                  explicitChildNodes: true,
-                  label: '주요 메뉴',
-                  child: ClipRRect(borderRadius: radius, child: bar),
-                ),
-              ),
-              const SizedBox(width: AppSpace.s8),
-              _AssistantButton(glass: glass, onTap: onAssistant),
-            ],
+                const SizedBox(width: AppSpace.s8),
+                _AssistantButton(onTap: onAssistant),
+              ],
+            ),
           ),
         ),
       ),
@@ -141,10 +125,8 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final radius = BorderRadius.circular(AppRadius.pill);
-    final iconColor = selected ? colors.accent : colors.icon;
-    // 탭마다 따로 읽히는 버튼으로 묶는다. 지금 탭만 글자를 그리므로 이름은 글자가 아니라
-    // Semantics의 label로 주고, 안쪽(글자·InkWell)의 의미는 빼서 두 번 읽히지 않게 한다.
+    final color = selected ? colors.accent : colors.muted;
+    // 탭마다 따로 읽히는 버튼으로 묶고, 안쪽 글자의 의미는 빼서 이름이 두 번 읽히지 않게 한다.
     return Semantics(
       container: true,
       button: true,
@@ -152,41 +134,30 @@ class _TabButton extends StatelessWidget {
       label: item.label,
       onTap: onTap,
       excludeSemantics: true,
-      child: Tooltip(
-        message: item.label,
-        excludeFromSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: radius,
-          child: Ink(
-            decoration: BoxDecoration(
-              color: selected ? colors.tint : null,
-              borderRadius: radius,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppSize.minTouch),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.s4,
-                  vertical: AppSpace.s4,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTabBar.barHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppIcon(item.icon, size: AppSize.tabIcon, color: color),
+                const SizedBox(height: 2),
+                Text(
+                  item.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small.copyWith(
+                    fontWeight: AppText.semibold,
+                    color: color,
+                  ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AppIcon(item.icon, size: AppSize.tabIcon, color: iconColor),
-                    if (selected)
-                      Text(
-                        item.label,
-                        textAlign: TextAlign.center,
-                        style: AppText.small.copyWith(
-                          fontWeight: AppText.medium,
-                          color: colors.accent,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
         ),
@@ -195,39 +166,15 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-/// 탭 알약 오른쪽의 'AI 비서에게 말하기' 둥근 버튼. 알약과 같은 유리(또는 흰 배경)를 쓴다.
+/// 탭 오른쪽의 'AI 비서에게 말하기' 파란 동그라미 버튼.
 class _AssistantButton extends StatelessWidget {
-  const _AssistantButton({required this.glass, required this.onTap});
+  const _AssistantButton({required this.onTap});
 
-  final bool glass;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    // 테두리까지 알약과 같은 높이로 둔다. Ink는 테두리 두께만큼 안쪽을 띄우므로 크기를 바깥에서 정한다(안에서
-    // 정하면 버튼이 테두리만큼 커져 알약이 버튼 가운데로 1pt 내려간다).
-    Widget button = SizedBox.square(
-      dimension: AppTabBar.barHeight,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: glass ? AppGlass.fill : colors.bg,
-            shape: BoxShape.circle,
-            border: Border.all(color: colors.edge),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Center(child: AppIcon.assistant(color: colors.accent)),
-          ),
-        ),
-      ),
-    );
-    if (glass) {
-      button = BackdropFilter(filter: AppGlass.filter, child: button);
-    }
     return Semantics(
       container: true,
       button: true,
@@ -237,7 +184,26 @@ class _AssistantButton extends StatelessWidget {
       child: Tooltip(
         message: AppStrings.askAssistant,
         excludeFromSemantics: true,
-        child: ClipOval(child: button),
+        child: Material(
+          color: colors.strong,
+          shape: const CircleBorder(),
+          elevation: 4,
+          shadowColor: colors.strong.withValues(alpha: 0.45),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: AppTabBar.assistantSize,
+              child: Center(
+                child: AppIcon(
+                  AppIconName.plus,
+                  size: 28,
+                  color: colors.onStrong,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

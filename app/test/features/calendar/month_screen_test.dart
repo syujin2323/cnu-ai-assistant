@@ -34,17 +34,20 @@ Future<TestApp> openMonth(
 
 void main() {
   for (final textScale in [1.0, 2.0]) {
-    testWidgets('글자 배율 $textScale: 달력에 점을 두고, 오늘의 이벤트만 아래에 보인다', (
+    testWidgets('글자 배율 $textScale: 달력에 일정 칩을 두고, 오늘의 이벤트만 아래에 보인다', (
       tester,
     ) async {
       final app = await openMonth(tester, textScale: textScale);
 
       expect(find.byType(MonthScreen), findsOneWidget);
       expect(find.text('2026년 11월'), findsOneWidget);
-      expect(find.bySemanticsLabel('11월 16일, 오늘, 일정 있음'), findsOneWidget);
-      expect(find.bySemanticsLabel('11월 18일, 일정 있음'), findsOneWidget);
+      expect(find.bySemanticsLabel('11월 16일, 오늘, 일정 1개'), findsOneWidget);
+      expect(find.bySemanticsLabel('11월 18일, 일정 1개'), findsOneWidget);
       expect(find.bySemanticsLabel('11월 17일'), findsOneWidget);
-      await scrollTo(tester, find.text('상담'));
+      // 달력 칸의 칩과 아래 목록의 카드에 함께 보인다.
+      expect(find.text('상담'), findsNWidgets(2));
+      expect(find.text('학회'), findsOneWidget);
+      await scrollTo(tester, find.text('일정 · 15:00–15:30'));
       expect(find.text('일정 · 15:00–15:30'), findsOneWidget);
       // 수업·할 일은 보이지 않는다.
       expect(find.text('자료구조'), findsNothing);
@@ -57,14 +60,14 @@ void main() {
   testWidgets('날짜를 누르면 목록이 그날로 바뀌고, 카드는 일정 정보 시트를 연다', (tester) async {
     final app = await openMonth(tester);
 
-    await tester.tap(find.bySemanticsLabel('11월 18일, 일정 있음'));
+    await tester.tap(find.bySemanticsLabel('11월 18일, 일정 1개'));
     await tester.pumpAndSettle();
     expect(find.text('11월 18일 (수)'), findsOneWidget);
-    expect(find.text('상담'), findsNothing);
-    await scrollTo(tester, find.text('학회'));
+    expect(find.text('일정 · 15:00–15:30'), findsNothing);
+    await scrollTo(tester, find.text('일정 · 종일'));
     expect(find.text('일정 · 종일'), findsOneWidget);
 
-    await tester.tap(find.text('학회'));
+    await tester.tap(find.text('일정 · 종일'));
     await tester.pumpAndSettle();
     expect(find.byType(EventInfoSheet), findsOneWidget);
     await app.dispose(tester);
@@ -100,7 +103,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2026년 10월'), findsOneWidget);
 
-    await tester.tap(find.text('주'));
+    await tester.tap(find.text('주간'));
     await tester.pumpAndSettle();
     expect(find.byType(WeekScreen), findsOneWidget);
     await app.dispose(tester);

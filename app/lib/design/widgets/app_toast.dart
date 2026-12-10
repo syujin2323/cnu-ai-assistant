@@ -6,7 +6,7 @@
 // 그려지므로 Overlay가 필요한 tooltip은 쓰지 않는다.
 //
 // 자리는 맨 위 화면의 기준점([ToastAnchor], 하단 탭바 등) 위 12pt다. 기준점에 붙어 따라가므로 글자를 키워
-// 탭바가 커져도 가리지 않는다. 기준점이 없는 화면은 하단 탭 알약이 있을 높이 위에 두고(아래 고정 버튼을 덜
+// 탭바가 커져도 가리지 않는다. 기준점이 없는 화면은 하단 탭바가 있을 높이 위에 두고(아래 고정 버튼을 덜
 // 가리게), 키보드가 올라오면 그만큼 올라간다.
 
 import 'package:cnu_ai_assistant/design/icons.dart';
@@ -127,15 +127,13 @@ class AppToastLayer extends StatefulWidget {
   final Widget? toast;
   final Widget child;
 
-  /// 토스트와 그 아래 기준점(하단 탭 알약 등) 사이.
+  /// 토스트와 그 아래 기준점(하단 탭바 등) 사이.
   static const double gap = AppSpace.s12;
 
-  /// 기준점이 없을 때 화면 아래 끝에서 토스트 아래 끝까지의 거리. 하단 탭 알약이 있을 자리 위 [gap]이고(아래
+  /// 기준점이 없을 때 화면 아래 끝에서 토스트 아래 끝까지의 거리. 하단 탭바가 있을 자리 위 [gap]이고(아래
   /// 고정 버튼을 가리지 않게), 키보드가 올라오면 그만큼 더한다.
   static double bottomOf(BuildContext context) =>
-      MediaQuery.viewInsetsOf(context).bottom +
-      AppTabBar.pillTop(context) +
-      gap;
+      MediaQuery.viewInsetsOf(context).bottom + AppTabBar.barTop(context) + gap;
 
   @override
   State<AppToastLayer> createState() => _AppToastLayerState();

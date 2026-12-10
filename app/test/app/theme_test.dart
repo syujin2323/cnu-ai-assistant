@@ -89,18 +89,16 @@ void main() {
         );
       });
 
-      test('세그먼트 버튼(주 | 월)은 고른 쪽이 strong 배경에 onStrong 글자라 화면 배경과 구별된다', () {
+      test('세그먼트 버튼(주간 | 월간)은 tint 바탕에서 고른 쪽만 bg 바탕에 ink 글자다(기획안 시안)', () {
         final style = theme.segmentedButtonTheme.style!;
         const selected = {WidgetState.selected};
-        expect(style.backgroundColor!.resolve(selected), colors.strong);
-        expect(style.foregroundColor!.resolve(selected), colors.onStrong);
-        // 안 고른 쪽은 배경을 칠하지 않는다(화면 배경 bg). 상태 표시는 3:1, 글자는 4.5:1 이상이다.
-        expect(style.backgroundColor!.resolve(const {}), isNull);
-        expect(_contrast(colors.strong, colors.bg), greaterThanOrEqualTo(3));
-        expect(
-          _contrast(colors.onStrong, colors.strong),
-          greaterThanOrEqualTo(4.5),
-        );
+        expect(style.backgroundColor!.resolve(selected), colors.bg);
+        expect(style.foregroundColor!.resolve(selected), colors.ink);
+        expect(style.backgroundColor!.resolve(const {}), colors.tint);
+        expect(style.foregroundColor!.resolve(const {}), colors.muted);
+        // 고른 쪽과 안 고른 쪽 모두 글자는 4.5:1 이상이다.
+        expect(_contrast(colors.ink, colors.bg), greaterThanOrEqualTo(4.5));
+        expect(_contrast(colors.muted, colors.tint), greaterThanOrEqualTo(4.5));
       });
 
       testWidgets('한국어 화면에서 본문·작은 글자의 자간은 0이다(Material 글자 기하가 채우지 않음)', (
