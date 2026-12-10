@@ -1,8 +1,8 @@
 // 08 월간(캘린더 탭 `/calendar/month`). docs/screens.md '08 월간'.
 //
 // 이벤트만 보인다: 약속·행사 같은 일정, 종일 일정, 시험인 수업, 공휴일(`domain/holidays.dart`). 수업·고정 일정·
-// 할 일·마감은 11 주간과 09 일간에서 본다. 일정이 있는 날은 날짜 아래 점, 공휴일은 붉은 날짜와 이름이다
-// (`domain/month_view.dart`). 날짜를 누르면 아래 목록이 그날로 바뀌고, 카드는 일정 정보 시트를 연다. '이 날 일간
+// 할 일·마감은 11 주간과 09 일간에서 본다. 달력은 일요일부터이고, 날짜 아래에 그날 일정 칩을 두 개까지 두고
+// 나머지는 '+N'으로 쓴다. 공휴일은 붉은 날짜와 이름이다(기획안 시안, `domain/month_view.dart`). 날짜를 누르면 아래 목록이 그날로 바뀌고, 카드는 일정 정보 시트를 연다. '이 날 일간
 // 보기'는 09 일간을 `Routes.day(날짜, from: DayViewFrom.month)`로 열고, '주'는 같은 자리에서 11 주간으로 바꿔
 // 끼운다(뒤로 화살표 없음). 보는 달과 고른 날은 화면을 떠나면 처음(이번 달, 오늘)으로 돌아간다.
 
@@ -168,7 +168,15 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
             ExcludeSemantics(
               child: Row(
                 children: [
-                  for (var day = DateTime.monday; day <= DateTime.sunday; day++)
+                  for (final day in const [
+                    DateTime.sunday,
+                    DateTime.monday,
+                    DateTime.tuesday,
+                    DateTime.wednesday,
+                    DateTime.thursday,
+                    DateTime.friday,
+                    DateTime.saturday,
+                  ])
                     Expanded(
                       child: Text(
                         weekdayText(day),
@@ -189,17 +197,24 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
             ),
             const SizedBox(height: AppSpace.s4),
             for (final week in view.weeks)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final cell in week)
-                    Expanded(
-                      child: _Cell(
-                        cell: cell,
-                        onTap: () => setState(() => _picked = cell.date),
-                      ),
-                    ),
-                ],
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: colors.edge)),
+                ),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final cell in week)
+                        Expanded(
+                          child: _Cell(
+                            cell: cell,
+                            onTap: () => setState(() => _picked = cell.date),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             const SizedBox(height: AppSpace.s16),
             _DayList(
@@ -218,6 +233,9 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
 class _Cell extends StatelessWidget {
   const _Cell({required this.cell, required this.onTap});
 
+  /// 칸에 그리는 칩 수. 나머지는 '+N'으로 쓴다.
+  static const _maxChips = 2;
+
   final MonthCell cell;
   final VoidCallback onTap;
 
@@ -232,6 +250,8 @@ class _Cell extends StatelessWidget {
         : cell.date.weekday == DateTime.saturday
         ? colors.accent
         : colors.ink;
+    final shown = cell.chips.take(_maxChips).toList();
+    final more = cell.chips.length - shown.length;
     return Semantics(
       container: true,
       button: true,
@@ -240,7 +260,7 @@ class _Cell extends StatelessWidget {
         '${cell.date.month}월 ${cell.date.day}일',
         if (cell.today) '오늘',
         ?holiday,
-        if (cell.dot) '일정 있음',
+        if (cell.dot) '일정 ${cell.chips.length}개',
       ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
@@ -250,51 +270,37 @@ class _Cell extends StatelessWidget {
         child: Opacity(
           opacity: cell.inMonth ? 1 : .38,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 4),
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: cell.selected ? colors.strong : null,
-                    shape: BoxShape.circle,
-                    border: cell.today && !cell.selected
-                        ? Border.all(color: colors.strong)
-                        : null,
-                  ),
-                  child: Text(
-                    '${cell.date.day}',
-                    style: AppText.small.copyWith(
-                      fontWeight: cell.today || cell.selected
-                          ? AppText.semibold
-                          : AppText.medium,
-                      color: ink,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+            constraints: const BoxConstraints(minHeight: 88),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(1, 4, 1, 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: cell.selected ? colors.strong : null,
+                      shape: BoxShape.circle,
+                      border: cell.today && !cell.selected
+                          ? Border.all(color: colors.strong)
+                          : null,
+                    ),
+                    child: Text(
+                      '${cell.date.day}',
+                      maxLines: 1,
+                      style: AppText.small.copyWith(
+                        fontWeight: cell.today || cell.selected
+                            ? AppText.semibold
+                            : AppText.medium,
+                        color: ink,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                SizedBox(
-                  height: 6,
-                  child: cell.dot
-                      ? Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: colors.personalInk,
-                            shape: BoxShape.circle,
-                          ),
-                        )
-                      : null,
-                ),
-                if (holiday != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Text(
+                  if (holiday != null)
+                    Text(
                       holiday,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -304,9 +310,61 @@ class _Cell extends StatelessWidget {
                         color: colors.alert,
                       ),
                     ),
-                  ),
-                const SizedBox(height: 4),
-              ],
+                  const SizedBox(height: 2),
+                  for (final chip in shown) _Chip(chip: chip),
+                  if (more > 0)
+                    Text(
+                      '+$more',
+                      maxLines: 1,
+                      style: AppText.caption.copyWith(
+                        fontSize: 10,
+                        color: colors.muted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 칸 안 일정 칩 하나. 일정은 일정 색, 시험은 마감 색이다.
+class _Chip extends StatelessWidget {
+  const _Chip({required this.chip});
+
+  final MonthChip chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final (tint, ink) = switch (chip.kind) {
+      MonthChipKind.event => (colors.personalTint, colors.personalInk),
+      MonthChipKind.exam => (colors.deadlineTint, colors.deadlineInk),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tint,
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+            child: Text(
+              chip.title,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.caption.copyWith(
+                fontSize: 10,
+                fontWeight: AppText.medium,
+                color: ink,
+              ),
             ),
           ),
         ),
