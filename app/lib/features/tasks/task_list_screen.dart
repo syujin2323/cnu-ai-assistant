@@ -1,6 +1,6 @@
 // 03 할 일(할 일 탭 `/tasks`). docs/screens.md '03 할 일'.
 //
-// 머리([할 일 추가]), LMS 상태 줄, 탭 [주간 할 일 N | 전체 할 일 N], 'LMS만' 칩과 정렬 [마감순 | 과목별],
+// LMS 상태 줄, 탭 [주간 할 일 N | 전체 할 일 N], 'LMS만' 칩과 정렬 [마감순 | 과목별],
 // 요약 줄, 묶음과 줄, 빈 화면이다. 보일 것은 [taskListProvider](`domain/task_list.dart`)가 주고, 이 화면은 그리기와
 // 탭·칩·정렬·끝내기만 한다. 모양은 최종 프로토타입(03 할 일)을 따른다.
 // - 'LMS만'은 개인 할 일 줄을 제자리에서 접고, 끄면 그 자리에서 다시 편다(줄은 목록에 남아 있음).
@@ -258,7 +258,6 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
             bottom: MediaQuery.paddingOf(context).bottom + AppSpace.s24,
           ),
           children: [
-            _padded(const Rise(child: _Header())),
             if (status != null)
               _padded(
                 Rise(
@@ -462,38 +461,6 @@ void _openAdd(BuildContext context) => unawaited(
     extra: const AssistantArgs(form: DirectAddKind.task),
   ),
 );
-
-/// [할 일 추가]. 화면 이름 대신 상단 바가 오늘 날짜를 보인다(docs/screens.md '상단 바').
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Press(
-          child: TextButton.icon(
-            onPressed: () => _openAdd(context),
-            style: TextButton.styleFrom(
-              backgroundColor: colors.surface,
-              foregroundColor: colors.accent,
-              minimumSize: const Size(0, AppSize.minTouch),
-              padding: const EdgeInsets.fromLTRB(12, 0, AppSpace.s16, 0),
-              shape: StadiumBorder(side: BorderSide(color: colors.edge)),
-            ),
-            icon: AppIcon(AppIconName.plus, size: 17, color: colors.accent),
-            label: Text(
-              '할 일 추가',
-              style: AppText.small.copyWith(fontWeight: AppText.semibold),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 /// LMS 상태 줄. 다시 로그인이 필요하면 칩이 다시 로그인 화면을 열고, 그 밖에는 누르면 LMS 정보 시트를 연다.
 class _LmsLine extends ConsumerWidget {
@@ -1291,18 +1258,6 @@ class _TaskRowTile extends StatelessWidget {
                             ),
                           ],
                         ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        row.due,
-                        style: AppText.small.copyWith(
-                          color: row.dueUrgent && !checked
-                              ? colors.alert
-                              : colors.muted,
-                          fontWeight: row.dueUrgent && !checked
-                              ? AppText.semibold
-                              : AppText.regular,
-                        ),
                       ),
                       for (final line in lines) ...[
                         const SizedBox(height: AppSpace.s8),

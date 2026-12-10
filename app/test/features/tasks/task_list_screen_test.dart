@@ -163,7 +163,9 @@ void main() {
     expect(find.text('11월 23일 (월)까지 · 남은 일 약 3시간'), findsOneWidget);
     expect(find.text('자료구조 · 과제'), findsOneWidget);
     expect(find.text('연결 리스트 과제'), findsOneWidget);
-    expect(find.text('내일 23:59 마감'), findsOneWidget);
+    // 줄에는 마감 문구 대신 D-day 칩을 둔다.
+    expect(find.text('내일 23:59 마감'), findsNothing);
+    expect(find.text('D-1'), findsOneWidget);
     expect(find.text('선형대수 · 퀴즈'), findsOneWidget);
     expect(find.text('개인'), findsOneWidget);
     // 7일 뒤가 넘는 마감과 마감 없는 일은 주간에 없다.
@@ -220,8 +222,8 @@ void main() {
     await tester.tap(find.bySemanticsLabel('전체 할 일 5개'));
     await tester.pumpAndSettle();
     expect(find.text('트리 과제'), findsOneWidget);
-    // 묶음 머리와 그 줄의 마감 문구.
-    expect(find.text('마감 없음'), findsNWidgets(2));
+    // 묶음 머리만 있고 줄에는 마감 문구가 없다.
+    expect(find.text('마감 없음'), findsOneWidget);
     expect(find.text('7일 안 마감 3개 · 남은 일 약 3시간'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('책 반납')).dy,
@@ -544,9 +546,9 @@ void main() {
     expect(find.text('남은 할 일이 없어요'), findsOneWidget);
     expect(find.text('LMS 정보를 아직 받지 않았어요'), findsOneWidget);
     expect(find.text('새 할 일이 올라오면 정해진 시간에 가져와요'), findsOneWidget);
-    // 머리의 [할 일 추가]와 빈 화면의 [할 일 추가]가 같은 폼을 연다.
-    expect(find.text('할 일 추가'), findsNWidgets(2));
-    await tester.tap(find.text('할 일 추가').last);
+    // 머리에는 [할 일 추가]가 없고 빈 화면에만 있다.
+    expect(find.text('할 일 추가'), findsOneWidget);
+    await tester.tap(find.text('할 일 추가'));
     await tester.pumpAndSettle();
     expect(find.byType(AssistantScreen), findsOneWidget);
     await app.dispose(tester);
