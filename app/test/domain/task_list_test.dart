@@ -393,6 +393,19 @@ void main() {
       expect(rowOf(list, 4).dueUrgent, isFalse);
     });
 
+    test('D-day 칩은 남은 날이고, 지난 마감은 \'지남\', 마감이 없으면 없다', () {
+      final list = content([
+        lms(1, due: at(11, 17)),
+        lms(3, due: at(11, 25)),
+        lms(4, due: at(11, 15)),
+        personal(5),
+      ]);
+      expect(rowOf(list, 1).dDay, 'D-1');
+      expect(rowOf(list, 3).dDay, 'D-9');
+      expect(rowOf(list, 4).dDay, '지남');
+      expect(rowOf(list, 5).dDay, isNull);
+    });
+
     test('지난 마감은 안내만 두고 계획 줄을 두지 않는다', () {
       final list = content([
         lms(1, due: at(11, 15)),

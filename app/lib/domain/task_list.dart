@@ -117,6 +117,7 @@ final class TaskRow {
     required this.kicker,
     required this.due,
     required this.dueUrgent,
+    this.dDay,
     this.dueChange,
     this.video,
     this.note,
@@ -136,6 +137,9 @@ final class TaskRow {
 
   /// 마감이 오늘·내일이라 붉게 쓴다(지난 마감은 아님).
   final bool dueUrgent;
+
+  /// 줄 오른쪽 칩('D-Day', 'D-3', 지난 마감은 '지남'. 기획안 시안). 마감이 없으면 null이다.
+  final String? dDay;
 
   /// 마감 변경('마감이 이틀 늦춰졌어요').
   final String? dueChange;
@@ -539,6 +543,11 @@ TaskRow _row(
   final urgent =
       dueAt != null &&
       isDueSoon(dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin));
+  final dDay = dueAt == null
+      ? null
+      : overdue
+      ? '지남'
+      : dDayText(dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin));
   final lms = _isLms(entry);
   final kicker = taskKicker(entry, courseSort: courseSort);
   final dueChange = lms
@@ -551,6 +560,7 @@ TaskRow _row(
       kicker: kicker,
       due: due,
       dueUrgent: false,
+      dDay: dDay,
       dueChange: dueChange,
       folded: folded,
       unchecked: unchecked,
@@ -568,6 +578,7 @@ TaskRow _row(
       kicker: kicker,
       due: due,
       dueUrgent: urgent,
+      dDay: dDay,
       dueChange: dueChange,
       folded: folded,
       unchecked: unchecked,
@@ -583,6 +594,7 @@ TaskRow _row(
     kicker: kicker,
     due: due,
     dueUrgent: urgent,
+    dDay: dDay,
     dueChange: dueChange,
     folded: folded,
     unchecked: unchecked,

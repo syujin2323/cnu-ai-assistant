@@ -1214,8 +1214,7 @@ class _TaskRowTile extends StatelessWidget {
         InkWell(
           onTap: checked ? null : onOpen,
           child: Padding(
-            // 오른쪽은 화살표 자리를 비운다(최종 프로토타입).
-            padding: const EdgeInsets.fromLTRB(6, 15, AppSpace.screen + 22, 16),
+            padding: const EdgeInsets.fromLTRB(6, 15, AppSpace.screen, 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1261,19 +1260,37 @@ class _TaskRowTile extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 2),
-                      AnimatedDefaultTextStyle(
-                        duration: MotionScope.of(context)
-                            .duration(const Duration(milliseconds: 300)),
-                        style: AppText.bodyLarge.copyWith(
-                          fontWeight: AppText.semibold,
-                          color: checked ? colors.muted : colors.ink,
-                          decoration: checked
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                          decorationColor: colors.faint,
-                          decorationThickness: 1.5,
-                        ),
-                        child: Text(row.title),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: AnimatedDefaultTextStyle(
+                              duration: MotionScope.of(context)
+                                  .duration(const Duration(milliseconds: 300)),
+                              style: AppText.bodyLarge.copyWith(
+                                fontWeight: AppText.semibold,
+                                color: checked ? colors.muted : colors.ink,
+                                decoration: checked
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                                decorationColor: colors.faint,
+                                decorationThickness: 1.5,
+                              ),
+                              child: Text(row.title),
+                            ),
+                          ),
+                          if (row.dDay case final dDay?) ...[
+                            const SizedBox(width: AppSpace.s8),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: _DDayChip(
+                                text: dDay,
+                                urgent: row.dueUrgent && !checked,
+                                muted: checked || dDay == '지남',
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -1295,18 +1312,6 @@ class _TaskRowTile extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-        // 누르면 작은 할 일 시트가 열린다는 표시(최종 프로토타입).
-        Positioned(
-          right: 16,
-          top: 44,
-          child: IgnorePointer(
-            child: AppIcon(
-              AppIconName.chevronRight,
-              size: 16,
-              color: colors.faint,
             ),
           ),
         ),
@@ -1351,6 +1356,47 @@ class _TaskRowTile extends StatelessWidget {
           ),
         ),
         child: ColoredBox(color: colors.bg, child: tile),
+      ),
+    );
+  }
+}
+
+/// 줄 오른쪽 D-day 칩(기획안 시안). 오늘·내일 마감은 경고색, 지난 마감과 체크한 줄은 회색, 나머지는 할 일 색이다.
+class _DDayChip extends StatelessWidget {
+  const _DDayChip({
+    required this.text,
+    required this.urgent,
+    required this.muted,
+  });
+
+  final String text;
+  final bool urgent;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final (tint, ink) = urgent
+        ? (colors.alertSoft, colors.alert)
+        : muted
+        ? (colors.tint, colors.muted)
+        : (colors.taskTint, colors.taskInk);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          text,
+          maxLines: 1,
+          style: AppText.caption.copyWith(
+            fontWeight: AppText.semibold,
+            color: ink,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ),
     );
   }
