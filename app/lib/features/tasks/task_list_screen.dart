@@ -26,11 +26,9 @@ import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/motion/pop.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
-import 'package:cnu_ai_assistant/design/motion/pulse.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
-import 'package:cnu_ai_assistant/design/widgets/dashed_border.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -49,7 +47,6 @@ import 'package:cnu_ai_assistant/features/tasks/record_comparison_controller.dar
 import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/week_pin_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
-import 'package:cnu_ai_assistant/features/tasks/widgets/task_kind_icon.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
@@ -1136,141 +1133,49 @@ class _TaskRowTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final task = row.entry.task;
-    final lines = <Widget>[
-      if (row.week case final week?)
-        _Line(
-          icon: AppIcon(AppIconName.flag, size: 13, color: colors.accent),
-          text: weekRowText(week),
-          color: week.required ? colors.accent : colors.ink2,
-          bold: week.required,
-        ),
-      if (row.dueChange case final change?)
-        _Line(
-          icon: AppIcon(AppIconName.clock, size: 13, color: colors.accent),
-          text: change,
-          color: colors.accent,
-          bold: true,
-        ),
-      if (row.video case final video?)
-        _Line(
-          icon: AppIcon(AppIconName.clock, size: 13, color: colors.icon),
-          text: video,
-          color: colors.ink2,
-        ),
-      if (row.plan case final plan?)
-        _Line(
-          icon: _PlanGlyph(kind: plan.kind),
-          text: plan.text,
-          color: plan.alert ? colors.alert : colors.ink2,
-        ),
-      if (row.note case final note?)
-        _Line(
-          icon: AppIcon(
-            note.kind == TaskNoteKind.opens
-                ? AppIconName.clock
-                : AppIconName.info,
-            size: 13,
-            color: colors.icon,
-          ),
-          text: note.text,
-          color: colors.ink2,
-        ),
-    ];
     final tile = Stack(
       children: [
         InkWell(
           onTap: checked ? null : onOpen,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 15, AppSpace.screen, 16),
+            padding: const EdgeInsets.fromLTRB(6, 10, AppSpace.screen, 10),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 9),
-                  child: _DoneCheck(
-                    checked: checked,
-                    label:
-                        '${row.title} ${withJosa(taskDoneWord(task), Josa.euroRo)} 표시',
-                    onTap: checked ? null : onCheck,
-                  ),
+                _DoneCheck(
+                  checked: checked,
+                  label:
+                      '${row.title} ${withJosa(taskDoneWord(task), Josa.euroRo)} 표시',
+                  onTap: checked ? null : onCheck,
                 ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          AppIcon(
-                            taskKindIcon(task.kind),
-                            size: 14,
-                            color: colors.icon,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              row.kicker,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.caption.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
-                          ),
-                          if (row.unchecked)
-                            Text(
-                              ' · 확인 못 함',
-                              style: AppText.caption.copyWith(
-                                fontWeight: AppText.semibold,
-                                color: colors.alert,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: AnimatedDefaultTextStyle(
-                              duration: MotionScope.of(context)
-                                  .duration(const Duration(milliseconds: 300)),
-                              style: AppText.bodyLarge.copyWith(
-                                fontWeight: AppText.semibold,
-                                color: checked ? colors.muted : colors.ink,
-                                decoration: checked
-                                    ? TextDecoration.lineThrough
-                                    : TextDecoration.none,
-                                decorationColor: colors.faint,
-                                decorationThickness: 1.5,
-                              ),
-                              child: Text(row.title),
-                            ),
-                          ),
-                          if (row.dDay case final dDay?) ...[
-                            const SizedBox(width: AppSpace.s8),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: _DDayChip(
-                                text: dDay,
-                                urgent: row.dueUrgent && !checked,
-                                muted: checked || dDay == '지남',
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      for (final line in lines) ...[
-                        const SizedBox(height: AppSpace.s8),
-                        line,
-                      ],
-                    ],
+                  child: AnimatedDefaultTextStyle(
+                    duration: MotionScope.of(context)
+                        .duration(const Duration(milliseconds: 300)),
+                    style: AppText.bodyLarge.copyWith(
+                      fontWeight: AppText.medium,
+                      color: checked ? colors.muted : colors.ink,
+                      decoration: checked
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
+                      decorationColor: colors.faint,
+                      decorationThickness: 1.5,
+                    ),
+                    child: Text(row.title),
                   ),
                 ),
+                if (row.dDay case final dDay?) ...[
+                  const SizedBox(width: AppSpace.s8),
+                  _DDayChip(
+                    text: dDay,
+                    urgent: row.dueUrgent && !checked,
+                    muted: checked || dDay == '지남',
+                  ),
+                ],
               ],
             ),
           ),
         ),
-        // 줄 사이 선은 동그라미 오른쪽 아래부터 긋는다(최종 프로토타입).
+        // 줄 사이 선은 체크 상자 오른쪽부터 긋는다.
         Positioned(
           left: 40,
           right: 0,
@@ -1354,90 +1259,6 @@ class _DDayChip extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// 덧줄 하나(12pt).
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.icon,
-    required this.text,
-    required this.color,
-    this.bold = false,
-  });
-
-  final Widget icon;
-  final String text;
-  final Color color;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = AppText.caption.copyWith(
-      color: color,
-      fontWeight: bold ? AppText.semibold : AppText.regular,
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: (style.fontSize ?? 12) * (style.height ?? 1.45),
-          width: 13,
-          child: Center(child: icon),
-        ),
-        const SizedBox(width: 7),
-        Expanded(child: Text(text, style: style)),
-      ],
-    );
-  }
-}
-
-/// 계획 줄 앞의 표시: 확정은 네모, 제안은 점선 네모, 지금 하는 중은 퍼지는 점, 블록이 없으면 모래시계.
-class _PlanGlyph extends StatelessWidget {
-  const _PlanGlyph({required this.kind});
-
-  final TaskPlanKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    switch (kind) {
-      case TaskPlanKind.confirmed:
-        return Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: colors.bg,
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: colors.taskInk, width: 1.5),
-          ),
-        );
-      case TaskPlanKind.suggested:
-        return SizedBox(
-          width: 10,
-          height: 10,
-          child: DashedBorder(
-            color: colors.taskInk,
-            radius: 3,
-            child: const SizedBox.expand(),
-          ),
-        );
-      case TaskPlanKind.now:
-        Widget dot(Color color) => Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        );
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Pulse(child: dot(colors.stripe)),
-            dot(colors.strong),
-          ],
-        );
-      case TaskPlanKind.none:
-        return AppIcon(AppIconName.hourglass, size: 13, color: colors.icon);
-    }
   }
 }
 
@@ -1586,78 +1407,50 @@ class _DoneRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final task = row.entry.task;
-    return Stack(
-      children: [
-        InkWell(
-          onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 12, AppSpace.screen, 13),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 9),
-                  child: _DoneCheck(
+    return Semantics(
+      container: true,
+      label: row.state,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 10, AppSpace.screen, 10),
+              child: Row(
+                children: [
+                  _DoneCheck(
                     checked: true,
                     label: '${row.title} 남은 일로 돌리기',
                     onTap: onReopen,
                   ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          AppIcon(
-                            taskKindIcon(task.kind),
-                            size: 14,
-                            color: colors.faint,
-                          ),
-                          const SizedBox(width: 5),
-                          Flexible(
-                            child: Text(
-                              row.kicker,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.caption.copyWith(
-                                color: colors.muted,
-                              ),
-                            ),
-                          ),
-                        ],
+                  Expanded(
+                    child: Text(
+                      row.title,
+                      style: AppText.bodyLarge.copyWith(
+                        fontWeight: AppText.medium,
+                        color: colors.muted,
+                        decoration: TextDecoration.lineThrough,
+                        decorationColor: colors.faint,
+                        decorationThickness: 1.5,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        row.title,
-                        style: AppText.bodyLarge.copyWith(
-                          fontWeight: AppText.semibold,
-                          color: colors.muted,
-                          decoration: TextDecoration.lineThrough,
-                          decorationColor: colors.faint,
-                          decorationThickness: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        row.state,
-                        style: AppText.small.copyWith(color: colors.muted),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                  if (row.dDay case final dDay?) ...[
+                    const SizedBox(width: AppSpace.s8),
+                    _DDayChip(text: dDay, urgent: false, muted: true),
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
-        Positioned(
-          left: 40,
-          right: 0,
-          bottom: 0,
-          child: SizedBox(height: 1, child: ColoredBox(color: colors.edge)),
-        ),
-      ],
+          Positioned(
+            left: 40,
+            right: 0,
+            bottom: 0,
+            child: SizedBox(height: 1, child: ColoredBox(color: colors.edge)),
+          ),
+        ],
+      ),
     );
   }
 }

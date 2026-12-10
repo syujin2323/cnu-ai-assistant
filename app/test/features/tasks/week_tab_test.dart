@@ -99,7 +99,8 @@ void main() {
     await tapText(tester, '넣기');
     await tester.tap(find.bySemanticsLabel(RegExp('^주간 할 일')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('직접 넣음'), findsOneWidget);
+    expect(await _pins(app), {ids.book: true});
+    expect(find.text('책 정리'), findsOneWidget);
 
     await _swipe(tester, '책 정리');
     expect(find.text(weekRemoveRequiredText), findsNothing);
@@ -108,10 +109,10 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('주간 할 일 맨 위에 합계 막대를, 줄에 이번 주 분량과 필수를 보인다', (tester) async {
+  testWidgets('주간 할 일 맨 위에 합계 막대를 보이고, 줄에는 이번 주 분량을 쓰지 않는다', (tester) async {
     final (app, _) = await _open(tester);
     expect(find.textContaining(RegExp(r'^이번 주 .+ / 빈 시간 ')), findsOneWidget);
-    expect(find.text('이번 주 1시간 · 필수'), findsOneWidget);
+    expect(find.text('이번 주 1시간 · 필수'), findsNothing);
     await app.dispose(tester);
   });
 

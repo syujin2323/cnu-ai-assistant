@@ -161,18 +161,16 @@ void main() {
     expect(find.bySemanticsLabel('주간 할 일 3개'), findsOneWidget);
     expect(find.bySemanticsLabel('전체 할 일 5개'), findsOneWidget);
     expect(find.text('11월 23일 (월)까지 · 남은 일 약 3시간'), findsOneWidget);
-    expect(find.text('자료구조 · 과제'), findsOneWidget);
+    // 줄은 체크 상자, 제목, D-day 칩만이다(머리·마감 문구·덧줄 없음).
     expect(find.text('연결 리스트 과제'), findsOneWidget);
-    // 줄에는 마감 문구 대신 D-day 칩을 둔다.
-    expect(find.text('내일 23:59 마감'), findsNothing);
     expect(find.text('D-1'), findsOneWidget);
-    expect(find.text('선형대수 · 퀴즈'), findsOneWidget);
-    expect(find.text('개인'), findsOneWidget);
+    expect(find.text('자료구조 · 과제'), findsNothing);
+    expect(find.text('내일 23:59 마감'), findsNothing);
+    expect(find.text('개인'), findsNothing);
     // 7일 뒤가 넘는 마감과 마감 없는 일은 주간에 없다.
     expect(find.text('트리 과제'), findsNothing);
     expect(find.text('책 반납'), findsNothing);
-    // 시간표가 없으면 제안을 만들지 않는다.
-    expect(find.text('시간표를 받으면 빈 시간에 놓아요'), findsNWidgets(3));
+    expect(find.text('시간표를 받으면 빈 시간에 놓아요'), findsNothing);
     await app.dispose(tester);
   });
 
@@ -287,9 +285,6 @@ void main() {
     ];
     expect(tops, orderedEquals([...tops]..sort()));
     expect(find.text('2개'), findsNWidgets(2));
-    expect(find.text('과제'), findsNWidgets(2));
-    expect(find.text('직접 추가'), findsNWidgets(2));
-    expect(find.text('자료구조 · 과제'), findsNothing);
     await app.dispose(tester);
   });
 
@@ -373,7 +368,9 @@ void main() {
       await scrollTo(tester, find.text('스케줄링 과제'));
       expect(_shown('세탁'), isTrue);
       expect(_shown('스케줄링 과제'), isTrue);
-      expect(find.text('LMS 제출 확인'), findsOneWidget);
+      // 상태는 그리지 않고 화면 읽기 프로그램에만 알린다.
+      expect(find.text('LMS 제출 확인'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('LMS 제출 확인')), findsOneWidget);
       expect(find.text('지난주 청소'), findsNothing);
       // 남은 할 일 수에는 세지 않는다.
       expect(find.bySemanticsLabel('주간 할 일 3개'), findsOneWidget);
@@ -650,14 +647,10 @@ void main() {
         find.text('다른 과목은 12분 전에 새로 받았어요. 확인하지 못한 과목은 전에 받은 할 일을 보여 드려요'),
         findsOneWidget,
       );
-      // 마감순: 그 과목의 줄 머리 뒤에 붙인다.
-      expect(find.text(' · 확인 못 함'), findsOneWidget);
-      final mark = tester.getRect(find.text(' · 확인 못 함'));
-      final quiz = tester.getRect(find.text('고윳값 퀴즈'));
-      expect(mark.bottom, lessThanOrEqualTo(quiz.top + 1));
-      expect(mark.bottom, greaterThan(quiz.top - 30));
+      // 마감순: 줄에는 붙이지 않는다(줄은 제목과 D-day만).
+      expect(find.text(' · 확인 못 함'), findsNothing);
 
-      // 과목별: 줄 대신 그 과목 묶음 머리에 붙인다.
+      // 과목별: 그 과목 묶음 머리에 붙인다.
       await tester.tap(find.bySemanticsLabel('과목별'));
       await tester.pumpAndSettle();
       expect(find.text(' · 확인 못 함'), findsNothing);

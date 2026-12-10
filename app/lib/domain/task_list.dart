@@ -193,6 +193,7 @@ final class TaskDoneRow {
     required this.entry,
     required this.kicker,
     required this.state,
+    this.dDay,
   });
 
   final TaskEntry entry;
@@ -200,8 +201,11 @@ final class TaskDoneRow {
   /// 머리('{과목} · {종류}', '개인').
   final String kicker;
 
-  /// 오른쪽 상태('완료', 'LMS 제출 확인', 'LMS 출석 인정').
+  /// 상태('완료', 'LMS 제출 확인', 'LMS 출석 인정'). 화면은 그리지 않고 화면 읽기 프로그램에만 알린다.
   final String state;
+
+  /// 줄 오른쪽 칩([TaskRow.dDay]와 같은 규칙). 마감이 없으면 null이다.
+  final String? dDay;
 
   /// 동그라미를 다시 눌러 남은 일로 돌릴 수 있는지. LMS가 끝냈다고 알려 준 일은 돌릴 수 없다.
   bool get canReopen =>
@@ -463,6 +467,11 @@ TaskListContent taskListContent({
               : entry.lmsItem?.submitted == true
               ? 'LMS 제출 확인'
               : '완료',
+          dDay: taskDDayText(
+            entry.task.dueAt,
+            now: now,
+            dayBoundaryMin: dayBoundaryMin,
+          ),
         ),
     ],
   );
@@ -543,11 +552,7 @@ TaskRow _row(
   final urgent =
       dueAt != null &&
       isDueSoon(dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin));
-  final dDay = dueAt == null
-      ? null
-      : overdue
-      ? '지남'
-      : dDayText(dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin));
+  final dDay = taskDDayText(dueAt, now: now, dayBoundaryMin: dayBoundaryMin);
   final lms = _isLms(entry);
   final kicker = taskKicker(entry, courseSort: courseSort);
   final dueChange = lms
@@ -877,3 +882,16 @@ String weekBarText(WeekPlan week) =>
 /// 주간 할 일 맨 위 막대 아래의 완료한 시간('1시간 30분 했어요'). 한 것이 없으면 null이다.
 String? weekDoneText(WeekPlan week) =>
     week.doneMin <= 0 ? null : '${durationText(week.doneMin)} 했어요';
+
+/// 03 할 일 줄 오른쪽 칩('D-Day', 'D-3', 지난 마감은 '지남'). 마감이 없으면 null이다.
+String? taskDDayText(
+  DateTime? dueAt, {
+  required DateTime now,
+  required int dayBoundaryMin,
+}) {
+  if (dueAt == null) return null;
+  if (dueAt.isBefore(now)) return '지남';
+  return dDayText(
+    dueDayOffset(dueAt, now: now, dayBoundaryMin: dayBoundaryMin),
+  );
+}
