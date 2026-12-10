@@ -121,42 +121,25 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
                     ],
                   ),
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: colors.edge),
+                IconButton(
+                  tooltip: '지난달',
+                  onPressed: () => shift(-1),
+                  icon: RotatedBox(
+                    quarterTurns: 2,
+                    child: AppIcon(
+                      AppIconName.chevronRight,
+                      size: 20,
+                      color: colors.ink2,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: '지난달',
-                        onPressed: () => shift(-1),
-                        icon: RotatedBox(
-                          quarterTurns: 2,
-                          child: AppIcon(
-                            AppIconName.chevronRight,
-                            size: 18,
-                            color: colors.ink2,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 1,
-                        height: 18,
-                        child: ColoredBox(color: colors.edge2),
-                      ),
-                      IconButton(
-                        tooltip: '다음 달',
-                        onPressed: () => shift(1),
-                        icon: AppIcon(
-                          AppIconName.chevronRight,
-                          size: 18,
-                          color: colors.ink2,
-                        ),
-                      ),
-                    ],
+                ),
+                IconButton(
+                  tooltip: '다음 달',
+                  onPressed: () => shift(1),
+                  icon: AppIcon(
+                    AppIconName.chevronRight,
+                    size: 20,
+                    color: colors.ink2,
                   ),
                 ),
               ],
