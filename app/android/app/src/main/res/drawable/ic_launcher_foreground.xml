@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 아이콘의 모양(U와 체크 표시를 한 획으로 이음). 좌표는 iOS 아이콘과 같은 1024×1024이고, 108dp 캔버스(1536)의
+     가운데 72dp(1024)에 놓는다. 72dp 바깥은 기기가 잘라 낼 수 있다. 색은 디자인 토큰 accent다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <group
+        android:translateX="256"
+        android:translateY="256">
+        <path
+            android:pathData="M282,372 L282,532 C282,652 354,726 462,726 C540,726 590,688 624,620 L778,296"
+            android:strokeColor="#2E5CEA"
+            android:strokeWidth="126"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
