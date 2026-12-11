@@ -4,7 +4,7 @@
 
 ## 한눈에 보기
 
-CNU PLANNER는 충남대 학부생용 일정 앱입니다. LMS의 마감과 학교 통합정보시스템의 시간표, 개인 일정을 모아 수업 사이 빈 시간에 할 일을 놓고, 그날 처음 앱을 열면 01 계획(예전 이름 아침 브리핑)에서 오늘 할 일을 고르게 합니다. 01 계획은 02 홈에서도 언제든 엽니다.
+Univ Planner는 충남대 학부생용 일정 앱입니다. LMS의 마감과 학교 통합정보시스템의 시간표, 개인 일정을 모아 수업 사이 빈 시간에 할 일을 놓고, 그날 처음 앱을 열면 01 계획(예전 이름 아침 브리핑)에서 오늘 할 일을 고르게 합니다. 01 계획은 02 홈에서도 언제든 엽니다.
 
 ```mermaid
 flowchart LR
@@ -34,7 +34,8 @@ flowchart LR
 
 ## 앱 식별자와 버전
 
-- Dart 패키지 이름은 `cnu_ai_assistant`입니다(`app/pubspec.yaml`의 `name`, import는 `package:cnu_ai_assistant/...`). Android `applicationId`와 iOS bundle identifier는 둘 다 `io.github.syujin2323.cnuaiassistant`입니다. Firebase 앱 등록, App Check, iOS 기기 등록 배포가 이 값에 묶이므로 바꾸지 않습니다. 앱 표시 이름은 `CNU PLANNER`(Android `android:label`, iOS `CFBundleDisplayName`, 앱 안의 `AppStrings.appName`)이고, 세 곳이 같은지 `test/app/app_test.dart`가 확인합니다. 앱 아이콘에 학교 로고·상징을 쓰지 않고, 앱·스토어·로그인 화면에 '충남대 비공식 앱'을 함께 적습니다.
+- Dart 패키지 이름은 `cnu_ai_assistant`입니다(`app/pubspec.yaml`의 `name`, import는 `package:cnu_ai_assistant/...`). Android `applicationId`와 iOS bundle identifier는 둘 다 `io.github.syujin2323.cnuaiassistant`입니다. Firebase 앱 등록, App Check, iOS 기기 등록 배포가 이 값에 묶이므로 바꾸지 않습니다. 앱 표시 이름은 `Univ Planner`(Android `android:label`, iOS `CFBundleDisplayName`, 앱 안의 `AppStrings.appName`)이고, 세 곳이 같은지 `test/app/app_test.dart`가 확인합니다. 앱 아이콘에 학교 로고·상징을 쓰지 않고, 앱·스토어·로그인 화면에 '충남대 비공식 앱'을 함께 적습니다.
+- 앱 아이콘은 이름의 U와 체크 표시를 한 획으로 이은 모양입니다(decisions.md 2026-12-11 '앱 이름은 Univ Planner, 앱 아이콘은 U 체크로 한다'). iOS는 `app/ios/Runner/Assets.xcassets/AppIcon.appiconset`의 1024×1024 PNG 세 장(밝은 모드 `AppIcon.png`, 어두운 모드 `AppIcon-Dark.png`, 색조 `AppIcon-Tinted.png`. 작은 크기는 Xcode가 만듦)이고, Android는 적응형 아이콘(`res/mipmap-anydpi-v26/ic_launcher.xml`, 모양은 `res/drawable/ic_launcher_foreground.xml`)과 Android 8보다 낮은 기기용 `res/mipmap-*/ic_launcher.png`입니다. 모양의 좌표(1024×1024)와 선 굵기는 `ic_launcher_foreground.xml`에 있고, 모양이나 색을 바꿀 때는 PNG도 같은 좌표로 다시 그립니다. 아이콘과 표시 이름은 네이티브라 Shorebird 패치로 바꿀 수 없습니다.
 - Android의 `namespace`와 `MainActivity` 패키지는 `flutter create` 템플릿 값 `io.github.syujin2323.cnu_ai_assistant` 그대로 두고, `applicationId`만 `io.github.syujin2323.cnuaiassistant`입니다.
 - 프로젝트는 `flutter create --org io.github.syujin2323 --project-name cnu_ai_assistant --platforms android,ios app`으로 만듭니다. web·desktop 폴더는 두지 않습니다.
 - Flutter 버전은 `app/pubspec.yaml`의 `environment`에 정확한 버전 `flutter: 3.47.8`로 적습니다(범위 표기는 쓰지 않습니다. CI의 `subosito/flutter-action`이 `flutter-version-file`로 정확한 값을 읽습니다). `sdk` 제약은 `flutter create`가 쓴 값을 그대로 둡니다. 로컬의 `flutter --version`이 이 값과 같아야 하고, Flutter를 올릴 때는 이 줄을 고치는 `chore:` PR 하나로 팀 전체가 함께 올립니다. Shorebird release·패치도 이 값으로 빌드하므로(Makefile이 이 줄을 읽음, 아래 '테스트 배포') 올리기 전에 Shorebird가 그 버전을 지원하는지(`shorebird flutter versions list`) 봅니다. `functions/package.json`의 `engines.node`는 `"24"`입니다. `pubspec.lock`과 `package-lock.json`은 커밋합니다.

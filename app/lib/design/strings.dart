@@ -5,9 +5,9 @@
 
 /// 여러 화면이 함께 쓰는 문구.
 abstract final class AppStrings {
-  /// 앱 표시 이름(docs/decisions.md 2026-11-04 '앱 이름 CNU PLANNER'). Android `android:label`,
+  /// 앱 표시 이름(docs/decisions.md 2026-12-11 '앱 이름은 Univ Planner …'). Android `android:label`,
   /// iOS `CFBundleDisplayName`과 같게 두고, test/app/app_test.dart가 확인한다.
-  static const String appName = 'CNU PLANNER';
+  static const String appName = 'Univ Planner';
 
   // '충남대 비공식 앱' 표시 두 가지. 놓는 곳은 docs/screens.md ''충남대 비공식 앱' 표시'다.
 

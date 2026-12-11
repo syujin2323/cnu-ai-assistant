@@ -164,7 +164,7 @@ void main() {
       ) async {
         final app = await pumpMe(tester, textScale: textScale);
 
-        expect(find.text('CNU PLANNER'), findsOneWidget);
+        expect(find.text('Univ Planner'), findsOneWidget);
         expect(find.text('충남대 비공식 앱'), findsOneWidget);
         expect(find.text('과목 2개 · 이번 주 할 일 2개'), findsOneWidget);
         expect(find.text('2024•••45'), findsOneWidget);

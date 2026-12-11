@@ -14,7 +14,7 @@
     <!-- 폰 DB, WebView 저장소, 쿠키 금고는 클라우드 백업과 기기 이전에서 뺀다 (docs/lms.md '쿠키 금고').
          평문 HTTP는 막는다(network_security_config). -->
     <application
-        android:label="CNU PLANNER"
+        android:label="Univ Planner"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
