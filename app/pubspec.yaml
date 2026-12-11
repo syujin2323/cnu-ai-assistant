@@ -2,7 +2,7 @@ name: cnu_ai_assistant
 description: "CNU PLANNER: 충남대 학부생용 비공식 일정 플래너 앱"
 publish_to: 'none'
 
-version: 0.2.0+2
+version: 0.2.1+3
 
 environment:
   sdk: ^3.13.7
