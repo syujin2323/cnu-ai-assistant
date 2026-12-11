@@ -73,7 +73,7 @@ void main() {
       expect(find.text('개인정보 처리방침'), findsOneWidget);
       // 맨 위 제목(#)은 화면 제목과 겹쳐 그리지 않는다.
       expect(
-        find.text('CNU PLANNER 개인정보 처리방침', skipOffstage: false),
+        find.text('Univ Planner 개인정보 처리방침', skipOffstage: false),
         findsNothing,
       );
       // 시행일과 바뀐 점 줄 아래라, 글자를 키우면 첫 화면 밖에 있을 수 있다.
