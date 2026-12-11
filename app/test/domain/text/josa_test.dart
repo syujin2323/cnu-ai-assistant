@@ -175,7 +175,7 @@ void main() {
     test('다섯 글자 이상 대문자는 단어로 읽는다', () {
       expect(withJosa('TOEIC', Josa.eulReul), 'TOEIC을'); // 토익
       expect(withJosa('MATLAB', Josa.eulReul), 'MATLAB을'); // 매트랩
-      expect(withJosa('CNU PLANNER', Josa.eunNeun), 'CNU PLANNER는'); // 플래너
+      expect(withJosa('PLANNER', Josa.eunNeun), 'PLANNER는'); // 플래너
       expect(withJosa('LINUX', Josa.iGa), 'LINUX가'); // 리눅스
       expect(withJosa('HTTPS', Josa.eulReul), 'HTTPS를');
     });
@@ -188,6 +188,7 @@ void main() {
       );
       expect(withJosa('Machine Learning', Josa.euroRo), 'Machine Learning으로');
       expect(withJosa('Docker', Josa.eulReul), 'Docker를');
+      expect(withJosa('Univ Planner', Josa.eunNeun), 'Univ Planner는');
       expect(withJosa('Game', Josa.eunNeun), 'Game은'); // me
       expect(withJosa('System', Josa.eunNeun), 'System은'); // m
       expect(withJosa('Online', Josa.eulReul), 'Online을'); // ne

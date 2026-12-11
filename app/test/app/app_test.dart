@@ -1625,7 +1625,7 @@ void main() {
   });
 
   group('앱 표시 이름', () {
-    // docs/decisions.md 2026-11-04 '앱 이름 CNU PLANNER'. 세 곳의 표시 이름이 같아야 한다.
+    // docs/decisions.md 2026-12-11 '앱 이름은 Univ Planner …'. 세 곳의 표시 이름이 같아야 한다.
     test('Android android:label이 AppStrings.appName과 같다', () {
       final manifest = File('android/app/src/main/AndroidManifest.xml')
           .readAsStringSync();

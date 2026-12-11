@@ -1592,3 +1592,11 @@
 - 이유: 클라이언트 요청이고, 기획안 시안의 태스크 줄이 이렇다.
 - 받아들인 점: 줄만 보고는 과목, 계획이 놓였는지, 마감이 바뀌었는지, 시간이 모자란지를 알 수 없고 줄을 눌러 작은 할 일 시트에서 본다. 일부 과목을 받지 못했다는 것은 위 안내 칸과 과목별 정렬의 묶음 머리가 알린다. 값을 만드는 `domain/task_list.dart`는 그대로 두어 다시 보이기 쉽게 한다.
 - 영향: screens.md '03 할 일', `app/lib/features/tasks/task_list_screen.dart`, `app/lib/domain/task_list.dart`(`taskDDayText`, `TaskDoneRow.dDay`).
+
+## 2026-12-11 앱 이름은 Univ Planner, 앱 아이콘은 U 체크로 한다 (2026-11-04 '앱 이름 CNU PLANNER' 바꿈)
+
+- 결정: 앱 이름을 CNU PLANNER에서 Univ Planner로 바꾼다. 레포 이름 `cnu-ai-assistant`, Dart 패키지 `cnu_ai_assistant`, 앱 ID `io.github.syujin2323.cnuaiassistant`, 처리방침 레포와 공개 주소(`cnu-planner-docs`), Firebase 프로젝트는 그대로 둔다. 앱 아이콘은 이름의 U와 체크 표시를 한 획으로 이은 모양이다. iPhone의 밝은 모드와 Android는 흰 바탕(`bg`)에 파랑(`accent`)이고, iPhone의 어두운 모드는 검정 바탕(`ink`)에 흰색이다. iPhone의 색조 아이콘과 Android의 테마 아이콘은 같은 모양을 한 색으로 둔다. 학교 로고·상징을 쓰지 않고 '충남대 비공식 앱'을 함께 적는 것은 그대로다.
+- 이유: 관리자가 정했다. 아이콘은 이름과 이어지고, 선이 굵어 작은 크기에서도 또렷하며, 색이 2026-12-10에 바꾼 디자인과 같다.
+- 다른 후보: 2026-11-19 시안인 점선 칸과 체크(작은 크기에서 점선이 흐려짐), 달력과 체크(흔한 모양), 하루 시간표 블록, 같은 U 체크를 파랑 바탕에 흰색으로 두기.
+- 받아들인 점: 표시 이름과 아이콘은 네이티브라 패치로 나가지 못해, 이 이름은 다음 release부터 보인다.
+- 영향: README.md, app/README.md, architecture.md 첫 줄·'앱 식별자와 버전', 코드의 표시 이름(`android:label`, `CFBundleDisplayName`, `design/strings.dart`, `pubspec.yaml`의 description), `functions/src/ai/prompts/`의 앱 이름, 앱 아이콘 파일(iOS `AppIcon.appiconset`, Android `res/mipmap-*`·`res/drawable/ic_launcher_foreground.xml`), 공개 처리방침·이용약관.
