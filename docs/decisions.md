@@ -1600,3 +1600,11 @@
 - 다른 후보: 2026-11-19 시안인 점선 칸과 체크(작은 크기에서 점선이 흐려짐), 달력과 체크(흔한 모양), 하루 시간표 블록, 같은 U 체크를 파랑 바탕에 흰색으로 두기.
 - 받아들인 점: 표시 이름과 아이콘은 네이티브라 패치로 나가지 못해, 이 이름은 다음 release부터 보인다.
 - 영향: README.md, app/README.md, architecture.md 첫 줄·'앱 식별자와 버전', 코드의 표시 이름(`android:label`, `CFBundleDisplayName`, `design/strings.dart`, `pubspec.yaml`의 description), `functions/src/ai/prompts/`의 앱 이름, 앱 아이콘 파일(iOS `AppIcon.appiconset`, Android `res/mipmap-*`·`res/drawable/ic_launcher_foreground.xml`), 공개 처리방침·이용약관.
+
+## 2026-12-11 '지난주 지킨 비율'을 더한 처리방침은 고지 기간 없이 그날 시행하고 같은 날 release를 낸다
+
+- 결정: 공개 처리방침에 '지난주 지킨 비율'을 더한 판의 시행일을 2026-12-11로 하고(공개 레포 `cnu-planner-docs` #6), 같은 날 그 값을 보내는 앱 0.2.1+3을 팀원에게 낸다. architecture.md '테스트 배포'의 '시행 7일 전부터 알린다'는 이번에 기다리지 않고, 바뀐 점은 App Distribution의 배포 글에 적어 알린다.
+- 이유: 관리자가 정했다. 2026-12-03 판과 같은 방식이다.
+- 다른 후보: 고지 기간을 두고 2026-12-17 뒤에 release를 내기.
+- 받아들인 점: 고지 기간이 없다. 지금 빌드를 받는 사람은 App Distribution의 팀원 그룹뿐이고, 이 값은 '사용 지표 보내기'를 끄면 보내지 않는다.
+- 영향: 공개 처리방침, `app/lib/design/legal_texts.dart`, architecture.md '폰 DB'·'테스트 배포'.
