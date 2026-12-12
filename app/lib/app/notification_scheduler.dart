@@ -1,11 +1,11 @@
 // 알림 예약 맞추기와 그 계기. docs/architecture.md '알림'.
 //
-// [NotificationScheduler]는 지금 모드의 폰 DB(맞출 때마다 한 번 골라 그 DB만 읽음)에서 설정·할 일·일정(남은 할
-// 일의 지난 블록 포함)·과목명을 읽어 알림 계획(`domain/notification_plan.dart`)을 세우고, OS에 예약된 목록과 견줘
-// 맞춘다. 계획에 없는 예약은 지우고 새로 생기거나 바뀐 것만 예약하며, 알림 센터에 떠 있는 알림 가운데 오늘 계획에
-// 없는 것은 거둔다. 데모 모드, 로그인 전, 알림 설정을 껐을 때([notificationSettingsOfProvider]), OS 알림 권한이
-// 없을 때는 계획을 비우므로 예약과 떠 있는 알림이 모두 지워진다. 한 번에 하나씩 차례로 돌고 던지지 않는다(실패하면
-// 기록만 남김). 백그라운드 동기화(`platform/background.dart`)도 같은 서비스를 부른다.
+// [NotificationScheduler]는 지금 모드의 폰 DB(맞출 때마다 한 번 골라 그 DB만 읽음)에서 설정·할 일·일정(남은 할 일의
+// 지난 블록 포함)·과목명을 읽어 알림 계획(`domain/notification_plan.dart`)을 세우고, OS에 예약된 목록과 견줘 맞춘다.
+// 계획에 없는 예약은 지우고 새로 생기거나 바뀐 것만 예약하며, 알림 센터에 떠 있는 알림 가운데 오늘 계획에 없는 것은
+// 거둔다. 데모 모드, 로그인 전, 알림 설정을 껐을 때(`notifyEnabled`), OS 알림 권한이 없을 때는 계획을 비우므로 예약과
+// 떠 있는 알림이 모두 지워진다. 한 번에 하나씩 차례로 돌고 던지지 않는다(실패하면 기록만 남김). 백그라운드
+// 동기화(`platform/background.dart`)도 같은 서비스를 부른다.
 //
 // [NotificationScheduleController]는 앱이 켜진 동안의 계기를 모은다. 앱을 켤 때, 앱으로 돌아올 때, 계획에 쓰는 표가
 // 바뀐 뒤(모아서 한 번), 논리적 하루가 바뀔 때, 데모에 들고 날 때, 로그인 전이 되거나 벗어날 때(로그아웃·데이터
@@ -34,13 +34,12 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 앱 설정에서 알림 설정을 고르는 함수. 테스트는 덮어쓴다.
-final notificationSettingsOfProvider =
-    Provider<NotificationSettings Function(AppSettings settings)>(
-      // 알림 설정 키(`notify*`)를 읽게 되면 그 값으로 바꾼다. 그전까지는 꺼 두어 아무것도 예약하지 않는다.
-      (ref) =>
-          (settings) => const NotificationSettings(enabled: false),
-    );
+/// OS 알림 권한이 있는지. 앱으로 돌아올 때(폰 설정에서 바꾸고 왔을 수 있음) 다시 읽는다. 10 나 › 알림이 본다.
+final notificationPermittedProvider = FutureProvider.autoDispose<bool>((ref) {
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return ref.read(appNotificationsProvider).client.permitted();
+});
 
 /// 알림 예약을 지금 계획에 맞추는 서비스.
 final notificationSchedulerProvider = Provider<NotificationScheduler>(
@@ -103,7 +102,7 @@ class NotificationScheduler {
         return null;
     }
     if (settings.lmsSessionState.beforeLogin) return none;
-    final notify = _ref.read(notificationSettingsOfProvider)(settings);
+    final notify = NotificationSettings.of(settings);
     if (!notify.enabled || !await client.permitted()) return none;
 
     final now = clock.now();

@@ -1,4 +1,5 @@
-// 10 나의 시트: 로그아웃(지우는 것과 두는 것)과 데이터 삭제(되돌릴 수 없음)의 확인, 하루 경계 고르기.
+// 10 나의 시트: 로그아웃(지우는 것과 두는 것)과 데이터 삭제(되돌릴 수 없음)의 확인, 하루 경계·하루 최대 알림 수
+// 고르기.
 // docs/screens.md '10 나', docs/lms.md '로그아웃, 데이터 삭제'. 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/design/motion.dart';
@@ -67,7 +68,44 @@ Future<int?> showDayBoundarySheet(
 }) => showAppSheet<int>(
   context: context,
   motion: motion,
-  builder: (context) => _DayBoundarySheet(current: current),
+  builder: (context) => _ChoiceSheet(
+    title: '하루를 몇 시에 나눌까요?',
+    sub: '이 시각 전까지는 전날로 봐요. 새벽까지 이어지는 일정이 그날 일로 남아요',
+    choices: [
+      for (final minute in Defaults.dayBoundaryChoices)
+        (
+          minute,
+          minute == Defaults.dayBoundaryMin
+              ? '${hhmmText(minute)} · 기본'
+              : hhmmText(minute),
+        ),
+    ],
+    current: current,
+  ),
+);
+
+/// 하루 최대 알림 수 시트를 연다. 고르면 그 수([Defaults.notifyCapRange] 안), 닫으면 null이다. [current]는 지금
+/// 값이다.
+Future<int?> showNotifyCapSheet(
+  BuildContext context,
+  MotionLevel motion, {
+  required int current,
+}) => showAppSheet<int>(
+  context: context,
+  motion: motion,
+  builder: (context) => _ChoiceSheet(
+    title: '하루에 알림을 몇 번까지 받을까요?',
+    sub: '할 일 시작과 마감 임박을 합쳐 세요. 아침 브리핑은 세지 않아요',
+    choices: [
+      for (
+        var count = Defaults.notifyCapRange.low;
+        count <= Defaults.notifyCapRange.high;
+        count++
+      )
+        (count, count == Defaults.notifyCap ? '$count회 · 기본' : '$count회'),
+    ],
+    current: current,
+  ),
 );
 
 /// 시트의 제목과 한 줄 설명.
@@ -93,8 +131,20 @@ class _SheetHead extends StatelessWidget {
   }
 }
 
-class _DayBoundarySheet extends StatelessWidget {
-  const _DayBoundarySheet({required this.current});
+/// 값 하나를 고르는 시트. 줄을 누르면 그 값으로 닫는다.
+class _ChoiceSheet extends StatelessWidget {
+  const _ChoiceSheet({
+    required this.title,
+    required this.sub,
+    required this.choices,
+    required this.current,
+  });
+
+  final String title;
+  final String sub;
+
+  /// 고르는 값과 그 줄의 글자.
+  final List<(int, String)> choices;
 
   final int current;
 
@@ -111,15 +161,12 @@ class _DayBoundarySheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _SheetHead(
-            title: '하루를 몇 시에 나눌까요?',
-            sub: '이 시각 전까지는 전날로 봐요. 새벽까지 이어지는 일정이 그날 일로 남아요',
-          ),
+          _SheetHead(title: title, sub: sub),
           const SizedBox(height: AppSpace.s16),
           // 줄 어디를 눌러도 그 값으로 닫는다(지금 값을 눌러도 닫힘). 라디오는 모양이고, 키보드로 고를 때만 받는다.
           RadioGroup<int>(
             groupValue: current,
-            onChanged: (minute) => Navigator.of(context).pop(minute),
+            onChanged: (value) => Navigator.of(context).pop(value),
             child: Material(
               color: colors.surface,
               shape: RoundedRectangleBorder(
@@ -129,14 +176,12 @@ class _DayBoundarySheet extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
-                  for (final minute in Defaults.dayBoundaryChoices)
+                  for (final (value, label) in choices)
                     _ChoiceRow(
-                      label: minute == Defaults.dayBoundaryMin
-                          ? '${hhmmText(minute)} · 기본'
-                          : hhmmText(minute),
-                      value: minute,
-                      selected: minute == current,
-                      onTap: () => Navigator.of(context).pop(minute),
+                      label: label,
+                      value: value,
+                      selected: value == current,
+                      onTap: () => Navigator.of(context).pop(value),
                     ),
                 ],
               ),

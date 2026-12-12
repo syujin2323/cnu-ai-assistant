@@ -1,9 +1,9 @@
 // 예약 알림. docs/architecture.md '알림', docs/screens.md '18 알림'.
 //
 // `flutter_local_notifications`를 부르는 곳은 이 파일 하나다. 초기화(`timezone`의 Asia/Seoul), OS 알림 권한 확인과
-// 요청, `zonedSchedule`, 예약된 목록과 떠 있는 목록 읽기, 지우기, 누른 알림의 경로 받기를 둔다. Android는 정확한
-// 알람 권한 없이 `AndroidScheduleMode.inexactAllowWhileIdle`로 예약하므로 OS가 몇 분 늦출 수 있다. iOS는 초기화할 때
-// 권한을 묻지 않고 [NotificationClient.requestPermission]에서만 묻는다.
+// 요청, 이 앱의 OS 알림 설정 열기, `zonedSchedule`, 예약된 목록과 떠 있는 목록 읽기, 지우기, 누른 알림의 경로 받기를
+// 둔다. Android는 정확한 알람 권한 없이 `AndroidScheduleMode.inexactAllowWhileIdle`로 예약하므로 OS가 몇 분 늦출 수
+// 있다. iOS는 초기화할 때 권한을 묻지 않고 [NotificationClient.requestPermission]에서만 묻는다.
 //
 // 알림의 payload는 누르면 열 go_router 경로이고, [notificationRoute]가 정해 둔 꼴만 받는다. bootstrap이 앱을 켤 때
 // [AppNotifications.initialize]를 부르고, 앱을 켠 알림의 경로를 `launchPayloadProvider`로 라우터에 넘긴다. 앱이 켜져
@@ -54,6 +54,9 @@ abstract interface class NotificationClient {
 
   /// OS 권한 창을 띄우고 허용했는지 돌려준다. 이미 정했으면 창 없이 지금 값을 돌려준다.
   Future<bool> requestPermission();
+
+  /// 이 앱의 OS 알림 설정 화면을 열고 열었는지 돌려준다.
+  Future<bool> openSettings();
 
   /// [notification]을 예약한다. 같은 id가 있으면 덮어쓴다. 지난 시각이면 [ArgumentError]다.
   Future<void> schedule(PlannedNotification notification);
@@ -128,6 +131,12 @@ class PluginNotificationClient implements NotificationClient {
     }
     return await _ios?.requestPermissions(alert: true, sound: true) ?? false;
   }
+
+  @override
+  Future<bool> openSettings() async =>
+      await (_android?.openAppNotificationSettings() ??
+          _ios?.openAppNotificationSettings()) ??
+      false;
 
   @override
   Future<void> schedule(PlannedNotification notification) {

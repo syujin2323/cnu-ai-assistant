@@ -4,8 +4,8 @@
 // [AppSettings.defaults]의 값을 쓴다. 키를 더하면 docs/architecture.md의 키 목록,
 // [SettingKeys], [AppSettings]를 같은 PR에서 함께 고친다.
 //
-// 하루 창·브리핑 시각·수업 버퍼·식사·알림 하루 상한·조용한 시간은 여기에 두지 않는다.
-// 기본값은 `domain/defaults.dart`(임시값)에, 사용자가 바꾼 값은 `rules` 표에 있다.
+// 하루 창·수업 버퍼·식사는 여기에 두지 않는다. 기본값은 `domain/defaults.dart`(임시값)에, 사용자가 바꾼 값은
+// `rules` 표에 있다. 알림 설정(`notify*`)은 여기에 두고 10 나 › 알림에서만 바꾼다.
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -37,6 +37,13 @@ abstract final class SettingKeys {
   static const installedAt = 'installedAt';
   static const weekRecords = 'weekRecords';
   static const showRecordComparison = 'showRecordComparison';
+  static const notifyEnabled = 'notifyEnabled';
+  static const notifyWakeMin = 'notifyWakeMin';
+  static const notifyBedMin = 'notifyBedMin';
+  static const notifyBriefing = 'notifyBriefing';
+  static const notifyTaskStart = 'notifyTaskStart';
+  static const notifyDailyCap = 'notifyDailyCap';
+  static const notifyPermissionAskedAt = 'notifyPermissionAskedAt';
 
   /// 모든 키. docs/architecture.md '폰 DB'의 목록과 같은 순서다.
   static const List<String> all = [
@@ -62,6 +69,13 @@ abstract final class SettingKeys {
     installedAt,
     weekRecords,
     showRecordComparison,
+    notifyEnabled,
+    notifyWakeMin,
+    notifyBedMin,
+    notifyBriefing,
+    notifyTaskStart,
+    notifyDailyCap,
+    notifyPermissionAskedAt,
   ];
 }
 
@@ -90,6 +104,13 @@ class AppSettings {
     required this.installedAt,
     required this.weekRecords,
     required this.showRecordComparison,
+    required this.notifyEnabled,
+    required this.notifyWakeMin,
+    required this.notifyBedMin,
+    required this.notifyBriefing,
+    required this.notifyTaskStart,
+    required this.notifyDailyCap,
+    required this.notifyPermissionAskedAt,
   });
 
   /// 표가 비어 있을 때의 값. docs/architecture.md '폰 DB'의 키별 기본값이다.
@@ -116,6 +137,13 @@ class AppSettings {
     installedAt: null,
     weekRecords: [],
     showRecordComparison: true,
+    notifyEnabled: true,
+    notifyWakeMin: Defaults.wakeMin,
+    notifyBedMin: Defaults.bedtimeMin,
+    notifyBriefing: true,
+    notifyTaskStart: true,
+    notifyDailyCap: Defaults.notifyCap,
+    notifyPermissionAskedAt: null,
   );
 
   /// `settings` 표의 값(키별로 JSON을 풀어 둔 값)으로 만든다.
@@ -185,6 +213,24 @@ class AppSettings {
       showRecordComparison:
           _boolOrNull(values[SettingKeys.showRecordComparison]) ??
           d.showRecordComparison,
+      notifyEnabled:
+          _boolOrNull(values[SettingKeys.notifyEnabled]) ?? d.notifyEnabled,
+      notifyWakeMin:
+          _minuteOfDayOrNull(values[SettingKeys.notifyWakeMin]) ??
+          d.notifyWakeMin,
+      notifyBedMin:
+          _minuteOfDayOrNull(values[SettingKeys.notifyBedMin]) ??
+          d.notifyBedMin,
+      notifyBriefing:
+          _boolOrNull(values[SettingKeys.notifyBriefing]) ?? d.notifyBriefing,
+      notifyTaskStart:
+          _boolOrNull(values[SettingKeys.notifyTaskStart]) ?? d.notifyTaskStart,
+      notifyDailyCap:
+          _notifyCapOrNull(values[SettingKeys.notifyDailyCap]) ??
+          d.notifyDailyCap,
+      notifyPermissionAskedAt:
+          tryDecodeDateTime(values[SettingKeys.notifyPermissionAskedAt]) ??
+          d.notifyPermissionAskedAt,
     );
   }
 
@@ -278,12 +324,37 @@ class AppSettings {
   /// 숫자는 기능이라 이 스위치로 끄지 않는다.
   final bool showRecordComparison;
 
+  /// (R1) 10 나 › 알림의 '알림 전체'(기본 켬). 끄면 아무 알림도 예약하지 않는다(docs/screens.md '18 알림').
+  final bool notifyEnabled;
+
+  /// (R1) 평소 기상 시각(자정 기준 분). 방해 금지가 끝나고 아침 브리핑 시각을 정한다. 쓸 때와 읽을 때 모두 하루
+  /// 안(0–1439)이면 받는다. 10 나가 고르는 범위([Defaults.notifyWakeRange])가 바뀌어도 저장된 값을 되돌리지 않는다.
+  final int notifyWakeMin;
+
+  /// (R1) 평소 취침 시각(자정 기준 분, 0–1439). 방해 금지가 시작한다. [notifyWakeMin]보다 늦으면 자정을 넘는다.
+  final int notifyBedMin;
+
+  /// (R1) 아침 브리핑 알림(기본 켬).
+  final bool notifyBriefing;
+
+  /// (R1) 할 일 시작 알림(기본 켬).
+  final bool notifyTaskStart;
+
+  /// (R1) 논리적 하루에 보내는 할 일 시작·마감 임박 알림 수([Defaults.notifyCapRange] 안. 아침 브리핑은 세지 않음).
+  /// 범위 밖의 값은 읽을 때 기본값이다.
+  final int notifyDailyCap;
+
+  /// (R1) 앱이 알림 권한을 물은 시각(첫 확정 뒤의 안내 시트, 10 나 › 알림의 [켜기]가 OS 권한 창을 띄울 때 적음). 적힌
+  /// 뒤로는 안내 시트를 저절로 띄우지 않고, [켜기]는 이 앱의 OS 알림 설정을 연다(docs/screens.md '10 나'·'18 알림').
+  final DateTime? notifyPermissionAskedAt;
+
   /// [key]에 쓸 Dart 값을 `settings` 표의 JSON 값으로 바꾼다.
   ///
   /// 값의 형은 그 키의 필드와 같아야 한다. 예를 들어 `lmsSessionState`에는
   /// [LmsSessionState], `aiConsentAt`에는 `DateTime` 또는 null을 넘긴다. 모르는 키,
   /// 맞지 않는 형, null을 받지 않는 키의 null, 고를 수 없는 하루 경계, 1–4의 중복 없는
-  /// 오름차순 목록이 아닌 건너뛴 온보딩 단계는 프로그래밍 오류로 보고 [ArgumentError]를 던진다.
+  /// 오름차순 목록이 아닌 건너뛴 온보딩 단계, 하루 밖의 알림 시각, 범위 밖의 하루 최대 알림 수는 프로그래밍 오류로
+  /// 보고 [ArgumentError]를 던진다.
   static Object? encodeValue(String key, Object? value) {
     return switch (key) {
       SettingKeys.dayBoundaryMin => _requireDayBoundary(key, value),
@@ -292,7 +363,13 @@ class AppSettings {
       SettingKeys.lmsCredentialRejected ||
       SettingKeys.dueTodayTimeSensitive ||
       SettingKeys.showTravelMeal ||
-      SettingKeys.showRecordComparison => _require<bool>(key, value),
+      SettingKeys.showRecordComparison ||
+      SettingKeys.notifyEnabled ||
+      SettingKeys.notifyBriefing ||
+      SettingKeys.notifyTaskStart => _require<bool>(key, value),
+      SettingKeys.notifyWakeMin ||
+      SettingKeys.notifyBedMin => _requireMinuteOfDay(key, value),
+      SettingKeys.notifyDailyCap => _requireNotifyCap(key, value),
       SettingKeys.weekRecords => [
         for (final record in _require<List<WeekRecord>>(key, value))
           record.toJson(),
@@ -302,7 +379,8 @@ class AppSettings {
       SettingKeys.lmsLastSuccessAt ||
       SettingKeys.lmsLastConnectedAt ||
       SettingKeys.lmsTimetableImportedAt ||
-      SettingKeys.installedAt =>
+      SettingKeys.installedAt ||
+      SettingKeys.notifyPermissionAskedAt =>
         value == null ? null : encodeDateTime(_require<DateTime>(key, value)),
       SettingKeys.aiConsentVersion =>
         value == null ? null : _requirePositiveInt(key, value),
@@ -348,6 +426,13 @@ class AppSettings {
     SettingKeys.installedAt => installedAt,
     SettingKeys.weekRecords => weekRecords,
     SettingKeys.showRecordComparison => showRecordComparison,
+    SettingKeys.notifyEnabled => notifyEnabled,
+    SettingKeys.notifyWakeMin => notifyWakeMin,
+    SettingKeys.notifyBedMin => notifyBedMin,
+    SettingKeys.notifyBriefing => notifyBriefing,
+    SettingKeys.notifyTaskStart => notifyTaskStart,
+    SettingKeys.notifyDailyCap => notifyDailyCap,
+    SettingKeys.notifyPermissionAskedAt => notifyPermissionAskedAt,
     _ => throw ArgumentError.value(key, 'key', 'Unknown settings key'),
   };
 
@@ -375,6 +460,13 @@ class AppSettings {
     Object? installedAt = _keep,
     List<WeekRecord>? weekRecords,
     bool? showRecordComparison,
+    bool? notifyEnabled,
+    int? notifyWakeMin,
+    int? notifyBedMin,
+    bool? notifyBriefing,
+    bool? notifyTaskStart,
+    int? notifyDailyCap,
+    Object? notifyPermissionAskedAt = _keep,
   }) {
     return AppSettings(
       dayBoundaryMin: dayBoundaryMin ?? this.dayBoundaryMin,
@@ -421,6 +513,15 @@ class AppSettings {
           : installedAt as DateTime?,
       weekRecords: weekRecords ?? this.weekRecords,
       showRecordComparison: showRecordComparison ?? this.showRecordComparison,
+      notifyEnabled: notifyEnabled ?? this.notifyEnabled,
+      notifyWakeMin: notifyWakeMin ?? this.notifyWakeMin,
+      notifyBedMin: notifyBedMin ?? this.notifyBedMin,
+      notifyBriefing: notifyBriefing ?? this.notifyBriefing,
+      notifyTaskStart: notifyTaskStart ?? this.notifyTaskStart,
+      notifyDailyCap: notifyDailyCap ?? this.notifyDailyCap,
+      notifyPermissionAskedAt: identical(notifyPermissionAskedAt, _keep)
+          ? this.notifyPermissionAskedAt
+          : notifyPermissionAskedAt as DateTime?,
     );
   }
 
@@ -448,7 +549,14 @@ class AppSettings {
       _sameInts(other.onboardingSkipped, onboardingSkipped) &&
       other.installedAt == installedAt &&
       _sameRecords(other.weekRecords, weekRecords) &&
-      other.showRecordComparison == showRecordComparison;
+      other.showRecordComparison == showRecordComparison &&
+      other.notifyEnabled == notifyEnabled &&
+      other.notifyWakeMin == notifyWakeMin &&
+      other.notifyBedMin == notifyBedMin &&
+      other.notifyBriefing == notifyBriefing &&
+      other.notifyTaskStart == notifyTaskStart &&
+      other.notifyDailyCap == notifyDailyCap &&
+      other.notifyPermissionAskedAt == notifyPermissionAskedAt;
 
   @override
   int get hashCode => Object.hashAll([
@@ -474,6 +582,13 @@ class AppSettings {
     installedAt,
     Object.hashAll(weekRecords),
     showRecordComparison,
+    notifyEnabled,
+    notifyWakeMin,
+    notifyBedMin,
+    notifyBriefing,
+    notifyTaskStart,
+    notifyDailyCap,
+    notifyPermissionAskedAt,
   ]);
 
   @override
@@ -495,6 +610,29 @@ int _requirePositiveInt(String key, Object? value) {
 
 int? _minuteOfDayOrNull(Object? value) =>
     value is int && value >= 0 && value < 1440 ? value : null;
+
+int _requireMinuteOfDay(String key, Object? value) {
+  final minute = _require<int>(key, value);
+  if (_minuteOfDayOrNull(minute) == null) {
+    throw ArgumentError.value(minute, key, 'Expected 0-1439');
+  }
+  return minute;
+}
+
+int? _notifyCapOrNull(Object? value) =>
+    value is int &&
+        value >= Defaults.notifyCapRange.low &&
+        value <= Defaults.notifyCapRange.high
+    ? value
+    : null;
+
+int _requireNotifyCap(String key, Object? value) {
+  final cap = _require<int>(key, value);
+  if (_notifyCapOrNull(cap) == null) {
+    throw ArgumentError.value(cap, key, 'Expected ${Defaults.notifyCapRange}');
+  }
+  return cap;
+}
 
 String? _isoDateOrNull(Object? value) =>
     value is String && tryParseIsoDate(value) != null ? value : null;

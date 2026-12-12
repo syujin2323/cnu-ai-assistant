@@ -31,7 +31,7 @@ enum RuleKind {
   /// 예상 시간.
   estimate,
 
-  /// 알림. 지금은 브리핑 시각만 쓰고, 하루 상한·조용한 시간은 재설계 예정이다.
+  /// 알림. 어떤 값도 저장하지 않는다(알림 설정은 `settings` 키, `domain/rules.dart`의 `ruleKindSavable`).
   notify,
 }
 

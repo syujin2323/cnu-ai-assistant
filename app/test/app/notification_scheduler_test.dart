@@ -38,8 +38,10 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     final db = AppDatabase.memory();
     addTearDown(db.close);
-    await SettingsRepository(db)
-        .write(SettingKeys.lmsSessionState, LmsSessionState.active);
+    await SettingsRepository(db).writeAll({
+      SettingKeys.lmsSessionState: LmsSessionState.active,
+      SettingKeys.notifyEnabled: enabled,
+    });
     final task = await db
         .into(db.tasks)
         .insert(
@@ -69,10 +71,6 @@ void main() {
         databaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(FixedClock(now)),
         appNotificationsProvider.overrideWithValue(AppNotifications(client)),
-        if (enabled)
-          notificationSettingsOfProvider.overrideWithValue(
-            (_) => const NotificationSettings(),
-          ),
       ],
     );
     addTearDown(container.dispose);
@@ -131,7 +129,15 @@ void main() {
     expect(client.pending[taskStartId]!.at, DateTime(2026, 12, 15, 14, 55));
   });
 
-  test('알림 설정이 꺼져 있으면(기본) 예약하지 않고 남은 예약을 지운다', () async {
+  test('알림 설정의 할 일 시작 알림을 끄면 그 알림만 예약하지 않는다', () async {
+    final (container, db, client) = await start();
+    await SettingsRepository(db).write(SettingKeys.notifyTaskStart, false);
+
+    await container.read(notificationSchedulerProvider).sync();
+    expect(client.pending.keys, [due3Id]);
+  });
+
+  test("'알림 전체'를 끄면 예약하지 않고 남은 예약을 지운다", () async {
     final (container, _, client) = await start(enabled: false);
     client.pending[999] = PlannedNotification(
       id: 999,

@@ -54,9 +54,11 @@ void main() {
     expect(Defaults.notifyPerTaskGapMin, 60);
     expect(Defaults.notifyBundleWindowMin, 5);
     expect(Defaults.iosScheduledNotificationLimit, 64);
-    // `notify` 규칙의 조용한 시간 23:30–08:00은 평소 취침·기상 시각과 같다.
-    expect(Defaults.quietStartMin, Defaults.bedtimeMin);
-    expect(Defaults.quietEndMin, Defaults.wakeMin + 24 * 60);
+    // 10 나 › 알림에서 고르는 범위.
+    expect(Defaults.notifyCapRange, (low: 3, high: 10));
+    expect(Defaults.notifyWakeRange, (low: 300, high: 720));
+    expect(Defaults.notifyBedRange, (low: 1260, high: 1620));
+    expect(Defaults.notifyTimeStepMin, 30);
   });
 
   test('종류별 기본 예상 시간과 길이 모르는 영상', () {

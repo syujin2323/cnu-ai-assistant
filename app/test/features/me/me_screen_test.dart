@@ -18,11 +18,13 @@ import 'package:cnu_ai_assistant/features/me/me_screen.dart';
 import 'package:cnu_ai_assistant/features/me/widgets/me_rows.dart';
 import 'package:cnu_ai_assistant/features/onboarding/onboarding_screen.dart';
 import 'package:cnu_ai_assistant/lms/account.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_notification_client.dart';
 import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
@@ -63,6 +65,7 @@ Future<TestApp> pumpMe(
   Map<String, Object?> settings = const {},
   Future<Result<void>> Function(TestApp app)? logout,
   Map<String, String> secure = const {'lms_credential': _credential},
+  FakeNotificationClient? notifications,
 }) async {
   FlutterSecureStorage.setMockInitialValues({...secure});
   late TestApp app;
@@ -76,6 +79,9 @@ Future<TestApp> pumpMe(
     overrides: [
       appVersionProvider.overrideWith((ref) async => '0.1.0'),
       lmsClearWebViewCookiesProvider.overrideWithValue(() async {}),
+      appNotificationsProvider.overrideWithValue(
+        AppNotifications(notifications ?? FakeNotificationClient()),
+      ),
       logoutProvider.overrideWithValue(
         () =>
             logout?.call(app) ??
@@ -340,17 +346,6 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('알림 묶음(아침 브리핑 시각)은 두지 않는다', (tester) async {
-        // docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다'.
-        final app = await pumpMe(tester, textScale: textScale);
-        await scrollTo(tester, find.text('AI 사용'));
-
-        expect(find.text('알림'), findsNothing);
-        expect(find.text('아침 브리핑'), findsNothing);
-
-        await app.dispose(tester);
-      });
-
       testWidgets('AI 사용은 켜면 동의를 묻고, 동의하면 켜고 동의 시각을 적으며, 끄면 바로 끈다', (
         tester,
       ) async {
@@ -525,6 +520,113 @@ void main() {
     await app.dispose(tester);
   });
 
+  group('알림', () {
+    testWidgets('기본값을 보이고, 바꾸면 실제 DB에 쓰며, 알림 전체를 끄면 아래 줄을 바꿀 수 없다', (
+      tester,
+    ) async {
+      final app = await pumpMe(tester);
+      await scrollTo(tester, find.text('하루 최대 알림 수'));
+      expect(rowValue('평소 기상 시각', '08:00'), findsOneWidget);
+      expect(rowValue('평소 취침 시각', '23:30'), findsOneWidget);
+      expect(rowValue('하루 최대 알림 수', '6회'), findsOneWidget);
+      expect(find.text('아침 브리핑은 세지 않아요'), findsOneWidget);
+      // 권한이 있으면 [켜기] 줄이 없다.
+      expect(find.text('알림 권한이 꺼져 있어요'), findsNothing);
+
+      await tapFinder(tester, switchRow('할 일 시작 알림'));
+      expect((await readSettings(app.db)).notifyTaskStart, isFalse);
+      await tapFinder(tester, find.text('하루 최대 알림 수'));
+      await tapFinder(tester, find.text('8회'));
+      expect((await readSettings(app.db)).notifyDailyCap, 8);
+      expect(rowValue('하루 최대 알림 수', '8회'), findsOneWidget);
+
+      final semantics = tester.ensureSemantics();
+      await tapFinder(tester, switchRow('알림 전체'));
+      expect((await readSettings(app.db)).notifyEnabled, isFalse);
+      // 흐린 줄은 따로 읽히고 바꿀 수 없다고 알린다.
+      expect(
+        tester.getSemantics(find.widgetWithText(MeRow, '하루 최대 알림 수')),
+        isSemantics(
+          label: '하루 최대 알림 수, 아침 브리핑은 세지 않아요, 8회',
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
+      expect(tester.widget<MeSwitchRow>(switchRow('아침 브리핑')).onChanged, isNull);
+      await tapFinder(tester, find.text('하루 최대 알림 수'));
+      expect(find.text('하루에 알림을 몇 번까지 받을까요?'), findsNothing);
+
+      await app.dispose(tester);
+    });
+
+    testWidgets('OS 권한이 없으면 [켜기]로 권한 창을 띄우고, 허용하면 줄을 거둔다', (tester) async {
+      final client = FakeNotificationClient(
+        allowed: false,
+        grantOnRequest: true,
+      );
+      final app = await pumpMe(tester, notifications: client);
+
+      // 읽기 도구에서 [켜기]는 묶음 제목·알림 전체와 합쳐지지 않은 자기 노드이고, 누르면 권한 창을 띄운다.
+      final semantics = tester.ensureSemantics();
+      await scrollTo(tester, find.text('알림 권한이 꺼져 있어요'));
+      final node = tester.getSemantics(
+        find.widgetWithText(MeRow, '알림 권한이 꺼져 있어요'),
+      );
+      expect(
+        node,
+        isSemantics(
+          label: '알림 권한이 꺼져 있어요, 켜기',
+          isButton: true,
+          hasTapAction: true,
+          isHeader: false,
+          hasToggledState: false,
+        ),
+      );
+      tester.semantics.tap(find.semantics.byLabel('알림 권한이 꺼져 있어요, 켜기'));
+      await tester.pumpAndSettle();
+      semantics.dispose();
+      expect(client.requests, 1);
+      expect((await readSettings(app.db)).notifyEnabled, isTrue);
+      expect(client.settingsOpened, 0);
+      expect(find.text('알림 권한이 꺼져 있어요'), findsNothing);
+      // 앱이 물은 시각을 적어 첫 확정 뒤의 안내 시트를 띄우지 않는다.
+      expect((await readSettings(app.db)).notifyPermissionAskedAt, now);
+
+      await app.dispose(tester);
+    });
+
+    testWidgets(
+      '권한 창 뒤에도 권한이 없으면 켜는 곳을 알리고, 이미 물었으면 OS 알림 설정을 열며 열지 못하면 켜는 곳을 알린다',
+      (tester) async {
+        final client = FakeNotificationClient(allowed: false);
+        final app = await pumpMe(tester, notifications: client);
+        final where = find.text('폰 설정 › 알림에서 ${AppStrings.appName}를 켜 주세요');
+
+        // 권한 창에서 허용하지 않았거나 OS가 창을 띄우지 않았으면 켜는 곳을 알린다.
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(client.requests, 1);
+        expect(client.settingsOpened, 0);
+        expect(where, findsOneWidget);
+        app.container.read(toastControllerProvider.notifier).hide();
+        await tester.pumpAndSettle();
+        expect(where, findsNothing);
+
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(client.requests, 1);
+        expect(client.settingsOpened, 1);
+
+        expect(where, findsNothing);
+
+        client.settingsOpen = false;
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(where, findsOneWidget);
+
+        await app.dispose(tester);
+      },
+    );
+  });
+
   testWidgets('데모 모드에서는 LMS 계정 동작과 데이터 삭제가 없고, 태블릿 가로 폭에서도 넘치지 않는다', (
     tester,
   ) async {
@@ -548,9 +650,10 @@ void main() {
     expect((await readSettings(app.demoDb)).dayBoundaryMin, 360);
     expect((await readSettings(app.db)).dayBoundaryMin, 240);
 
-    // 사용 지표는 실제 모드의 숫자만 보내므로 데모에서는 스위치를 두지 않는다.
+    // 사용 지표는 실제 모드의 숫자만 보내므로 데모에서는 스위치를 두지 않는다. 알림도 보내지 않으므로 알림 묶음이 없다.
     await scrollTo(tester, find.text('동의 문구 다시 보기'));
     expect(find.text('사용 지표 보내기'), findsNothing);
+    expect(find.text('알림 전체'), findsNothing);
 
     await scrollTo(tester, find.text('데모 모드 끝내기'));
     expect(find.text('데이터 삭제'), findsNothing);

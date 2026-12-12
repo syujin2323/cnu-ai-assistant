@@ -210,12 +210,17 @@ abstract final class Defaults {
   /// 논리적 하루에 보내는 할 일 시작·마감 임박 알림 수(아침 브리핑은 세지 않는다, `notifyDailyCap`의 기본값).
   static const int notifyCap = 6;
 
-  /// `notify` 규칙의 조용한 시간 시작 23:30. 알림의 방해 금지는 `notifyBedMin`(기본 [bedtimeMin])부터다.
-  static const int quietStartMin = 1410;
+  /// 10 나 › 알림의 '하루 최대 알림 수'로 고르는 범위(양끝 포함).
+  static const notifyCapRange = (low: 3, high: 10);
 
-  /// `notify` 규칙의 조용한 시간 끝 다음 날 08:00(자정을 넘으므로 480 + 1440). 알림의 방해 금지는
-  /// `notifyWakeMin`(기본 [wakeMin])까지다.
-  static const int quietEndMin = 1920;
+  /// 10 나 › 알림의 평소 기상 시각으로 고르는 범위 05:00–12:00(자정 기준 분, 양끝 포함).
+  static const notifyWakeRange = (low: 5 * 60, high: 12 * 60);
+
+  /// 10 나 › 알림의 평소 취침 시각으로 고르는 범위 21:00–다음 날 03:00(자정을 넘는 끝은 1440을 더한 분).
+  static const notifyBedRange = (low: 21 * 60, high: 27 * 60);
+
+  /// 10 나 › 알림의 기상·취침 시각을 고르는 단위(분).
+  static const int notifyTimeStepMin = 30;
 
   /// 같은 할 일의 알림이 이 길이(분) 안에 둘 이상이면 우선순위가 높은 것만 보낸다.
   static const int notifyPerTaskGapMin = 60;

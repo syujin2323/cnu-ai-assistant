@@ -73,6 +73,13 @@ void main() {
       expect(settings.installedAt, isNull);
       expect(settings.weekRecords, isEmpty);
       expect(settings.showRecordComparison, isTrue);
+      expect(settings.notifyEnabled, isTrue);
+      expect(settings.notifyWakeMin, 480);
+      expect(settings.notifyBedMin, 1410);
+      expect(settings.notifyBriefing, isTrue);
+      expect(settings.notifyTaskStart, isTrue);
+      expect(settings.notifyDailyCap, 6);
+      expect(settings.notifyPermissionAskedAt, isNull);
       expect(settings, AppSettings.defaults);
     });
 
@@ -100,6 +107,13 @@ void main() {
         'installedAt': null,
         'weekRecords': <Object?>[],
         'showRecordComparison': true,
+        'notifyEnabled': true,
+        'notifyWakeMin': 480,
+        'notifyBedMin': 1410,
+        'notifyBriefing': true,
+        'notifyTaskStart': true,
+        'notifyDailyCap': 6,
+        'notifyPermissionAskedAt': null,
       });
       expect(SettingKeys.all, AppSettings.defaults.toValues().keys.toList());
     });
@@ -130,6 +144,15 @@ void main() {
       await writeOk(SettingKeys.dueTodayTimeSensitive, true);
       await writeOk(SettingKeys.showTravelMeal, false);
       await writeOk(SettingKeys.onboardingSkipped, [3, 4]);
+      await writeOk(SettingKeys.notifyEnabled, false);
+      await writeOk(SettingKeys.notifyWakeMin, 420);
+      // 취침이 자정 뒤면 그날의 분으로 적는다.
+      await writeOk(SettingKeys.notifyBedMin, 60);
+      await writeOk(SettingKeys.notifyBriefing, false);
+      await writeOk(SettingKeys.notifyTaskStart, false);
+      await writeOk(SettingKeys.notifyDailyCap, 10);
+      final askedAt = DateTime(2026, 12, 12, 9);
+      await writeOk(SettingKeys.notifyPermissionAskedAt, askedAt);
 
       expect(
         await readOk(),
@@ -148,6 +171,13 @@ void main() {
           dueTodayTimeSensitive: true,
           showTravelMeal: false,
           onboardingSkipped: [3, 4],
+          notifyEnabled: false,
+          notifyWakeMin: 420,
+          notifyBedMin: 60,
+          notifyBriefing: false,
+          notifyTaskStart: false,
+          notifyDailyCap: 10,
+          notifyPermissionAskedAt: askedAt,
         ),
       );
     });
@@ -238,6 +268,12 @@ void main() {
         (SettingKeys.onboardingSkipped, [5]),
         (SettingKeys.onboardingSkipped, [3, 3]),
         (SettingKeys.onboardingSkipped, [4, 3]),
+        // 알림 시각은 하루 안의 분, 하루 최대 알림 수는 3–10만 쓴다.
+        (SettingKeys.notifyWakeMin, 1440),
+        (SettingKeys.notifyBedMin, -1),
+        (SettingKeys.notifyDailyCap, 2),
+        (SettingKeys.notifyDailyCap, 11),
+        (SettingKeys.notifyEnabled, null),
       ];
       for (final (key, value) in invalid) {
         await expectLater(
@@ -359,6 +395,8 @@ void main() {
       await putRaw(SettingKeys.metricsLastSentOn, '"2026-02-30"');
       await putRaw(SettingKeys.aiLimitReachedOn, '20261118');
       await putRaw(SettingKeys.showTravelMeal, '"no"');
+      await putRaw(SettingKeys.notifyDailyCap, '20');
+      await putRaw(SettingKeys.notifyWakeMin, '1500');
       await putRaw('unknownKey', '1');
       // 없앤 키가 예전 행으로 남아 있어도 읽지 않는다.
       await putRaw('lmsAutoLogin', 'true');
