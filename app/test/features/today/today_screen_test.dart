@@ -164,7 +164,7 @@ void main() {
 
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(find.text('11월 16일 월요일'), findsOneWidget);
-        expect(find.textContaining('남은 일정 2개'), findsNothing);
+        expect(find.textContaining('남은 일정'), findsNothing);
         expect(find.text('과제 1, 하셨나요?'), findsOneWidget);
         expect(find.text('09:00–10:00 · 끝난 지 1시간 2분'), findsOneWidget);
         // 시간표에는 수업·일정·뒤 블록이 있고, 끝난 블록은 접혀 있다.

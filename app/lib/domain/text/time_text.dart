@@ -183,7 +183,7 @@ String _dayWordOf(int days, DateTime date) => switch (days) {
 
 /// 날짜 '10월 21일 (수)'. 해가 [today]와 다르면 연도를 붙인다('2027년 1월 5일 (화)', 임시). 두 값 모두
 /// 날짜만 본다. 마감·블록처럼 시각이 있는 값은 [logicalDate]로 바꾼 논리적 날짜를 넘기고(24:00 마감인 다음 날
-/// 00:00은 그 전날), [today]에는 오늘의 논리적 날짜를 넘긴다. 02 홈 머리의 날짜도 이 꼴이다(임시).
+/// 00:00은 그 전날), [today]에는 오늘의 논리적 날짜를 넘긴다.
 String monthDayText(DateTime date, {required DateTime today}) =>
     '${_yearPrefix(date, today)}${date.month}월 ${date.day}일 '
     '(${weekdayText(date.weekday)})';
