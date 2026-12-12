@@ -67,8 +67,9 @@ final class NotificationPlan {
   /// 지금 예약할 알림. 시각 순이고 [Defaults.iosScheduledNotificationLimit]개까지다.
   final List<PlannedNotification> upcoming;
 
-  /// 오늘(논리적 하루)의 계획에 든 알림 id. 이미 지난 것도 든다. 알림 센터에 떠 있는 알림 가운데 여기에 없는 것
-  /// (끝낸 할 일, 지운 블록)을 거둔다.
+  /// 오늘(논리적 하루)의 계획에 든 알림 id. 이미 지난 것도 들고, 다음 논리적 하루의 것이라도 이미 보낸 것(하루
+  /// 경계 전에 보내는 아침 브리핑)도 든다. 알림 센터에 떠 있는 알림 가운데 여기에 없는 것(끝낸 할 일, 지운 블록)을
+  /// 거둔다.
   final Set<int> todayIds;
 }
 
@@ -267,7 +268,8 @@ NotificationPlan planNotifications({
     return gone;
   });
   // 걸린 후보는 그 방해 금지가 끝나는 기상 시각의 아침 브리핑에 합치고, 그 브리핑이 없으면 기상 시각으로 옮겨
-  // 다시 2번을 따른다. 합치거나 옮긴 후보는 그 브리핑의 논리적 하루로 센다.
+  // 다시 2번을 따르며, 그래서 다시 방해 금지에 걸리면 버린다. 합치거나 옮긴 후보는 그 브리핑의 논리적 하루로 센다.
+  final requieted = <_Candidate>{};
   for (final candidate in candidates.values) {
     if (candidate.kind == NotificationKind.briefing ||
         !quiet.contains(candidate.at)) {
@@ -282,10 +284,13 @@ NotificationPlan planNotifications({
     } else {
       candidate.at = wakeAt;
       hold(candidate);
+      if (quiet.contains(candidate.at)) requieted.add(candidate);
     }
   }
   // 보내는 시각에 뜻이 없어진 후보(블록이 끝난 할 일 시작, 마감이 지난 마감 임박)는 버린다.
-  candidates.removeWhere((_, candidate) => candidate.stale);
+  candidates.removeWhere(
+    (_, candidate) => candidate.stale || requieted.contains(candidate),
+  );
 
   // 4. 같은 할 일의 후보가 60분 안에 둘 이상이면 우선순위가 높은 것(같으면 이른 것)만 남긴다.
   final ranked = candidates.values.toList()..sort(_byRank);
@@ -348,7 +353,11 @@ NotificationPlan _bundled(
         ? bundle.last
         : bundle.first;
     final id = notificationId(head.key);
-    if (head.dayWith(dayBoundaryMin) == today) todayIds.add(id);
+    // 오늘의 알림과, 다음 논리적 하루의 것이지만 이미 보낸 알림(하루 경계 전의 아침 브리핑).
+    final day = head.dayWith(dayBoundaryMin);
+    if (day == today || (day.isAfter(today) && !at.isAfter(now))) {
+      todayIds.add(id);
+    }
     if (!at.isAfter(now) ||
         !at.isBefore(until) ||
         upcoming.length == Defaults.iosScheduledNotificationLimit) {

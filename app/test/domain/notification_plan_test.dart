@@ -414,6 +414,15 @@ void main() {
         '과제 1 마감이 내일 02:00이에요. 아직 시간을 안 잡았어요.',
       ));
     });
+
+    test('기상 시각에서 다시 옮겨 방해 금지에 걸리면 버린다', () {
+      // 마감 24시간 전(화요일 06:00)은 기상 시각 08:00으로 옮겨진 뒤 일정이 끝나는 23:50으로 밀린다.
+      final list = plan(
+        events: [event(dec(15, 7), dec(15, 23, 50))],
+        tasks: [task(1, due: dec(16, 6))],
+      );
+      expect(list, isEmpty);
+    });
   });
 
   group('방해 금지', () {
@@ -494,8 +503,10 @@ void main() {
         '오늘 수업 1개예요. 첫 일정은 10:00 자료구조예요.',
         '과제 1 마감까지 2시간 15분 남았어요.',
       ]);
-      // 하루 경계 전에 보냈어도 화요일의 알림으로 센다.
+      // 하루 경계 전에 보냈어도 그날이 끝날 때까지 오늘 id에 든다. 보내기 전에는 다음 날의 것이라 들지 않는다.
+      expect(at(dec(15, 5, 50)).todayIds, contains(briefing.id));
       expect(at(dec(15, 7)).todayIds, contains(briefing.id));
+      expect(at(dec(15, 5, 40)).todayIds, isNot(contains(briefing.id)));
     });
   });
 
