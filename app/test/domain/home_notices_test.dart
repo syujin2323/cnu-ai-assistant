@@ -225,10 +225,15 @@ void main() {
   });
 
   group('맨 위 카드', () {
-    const ask = FeedbackNone(freeMin: 0);
     final tasks = [task(1), task(2)];
+    final b = block(8, 2, DateTime(2026, 12, 7, 15));
+    // 알림보다 뒤에 보이는 피드백(4–5번).
+    final next = FeedbackNext(
+      BlockItem(TimeSpan(b.startAt, b.endAt), block: b, entry: tasks.last),
+      left: 1,
+    );
 
-    HomeTopCard top(List<HomeNotice> notices, {HomeFeedback feedback = ask}) =>
+    HomeTopCard? top(List<HomeNotice> notices, {HomeFeedback? feedback}) =>
         homeTopCard(
           feedback: feedback,
           notices: notices,
@@ -254,7 +259,9 @@ void main() {
       expect(card.notice.kind, HomeNoticeKind.eventOverlap);
       expect(card.title, '회의 때문에 과제 1 블록이 겹쳐요. 옮길까요?');
       expect(card.body, '내일 15:00–16:00 블록은 빼 두었어요');
-      expect(top(const []), isA<FeedbackTopCard>());
+      expect(top(const [], feedback: next), isA<FeedbackTopCard>());
+      // 알림도 피드백도 없으면 카드를 보이지 않는다.
+      expect(top(const []), isNull);
     });
 
     test('방금 한 답·끝났는데 답 없음은 다 끝났어요?보다 먼저이고, 그 밖의 피드백은 알림보다 뒤다', () {
@@ -270,7 +277,7 @@ void main() {
         left: const [],
       );
       expect(top([askDone], feedback: answered), isA<FeedbackTopCard>());
-      final card = top([askDone]) as NoticeCard;
+      final card = top([askDone], feedback: next) as NoticeCard;
       expect(card.title, '과제 1 다 끝났어요?');
       expect(card.actions.map((a) => a.$2), ['네, 끝났어요', '아직이에요']);
       expect(card.chips, [30, 60, 120]);
@@ -293,7 +300,7 @@ void main() {
 
     test('할 일을 찾지 못한 알림은 보이지 않는다', () {
       expect(
-        top([notice(1, HomeNoticeKind.lmsGone, 99)]),
+        top([notice(1, HomeNoticeKind.lmsGone, 99)], feedback: next),
         isA<FeedbackTopCard>(),
       );
     });

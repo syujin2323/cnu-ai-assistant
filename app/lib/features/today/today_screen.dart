@@ -1,12 +1,11 @@
 // 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭
-// 셸의 상단 바에 있다(docs/screens.md '상단 바').
+// 위에서부터 다시 로그인 칩, 이번 주 카드, 맨 위 카드(피드백 카드·알림 카드 등, 보일 것이 없으면 두지 않음),
+// 오늘 시간표다. 오늘 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭 셸의 상단 바에 있다(docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
-// 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
-// 놓기 시트를 연다. 안 끝난 확정 블록은 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음
-// 카드는 그 카드 PR(W8, S3)에서 붙인다.
+// 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드를 누르면 빈 시간에 놓기 시트를 연다. 안 끝난 확정 블록은
+// 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음 카드는 그 카드 PR(W8, S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -131,6 +130,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       showTravelMeal: home.showTravelMeal,
     );
     final pastCount = layout.pastCount;
+    // 긴급 과업 재배치안은 방금 넣은 할 일에 대한 답을 기다리므로 다른 카드보다 먼저 보인다.
+    final top = switch (ref.watch(urgentProvider)) {
+      final UrgentState urgent => UrgentCardView(
+        card: urgent.card,
+        onApply: () => applyUrgent(ref),
+        onCancel: ref.read(urgentProvider.notifier).cancel,
+      ),
+      null => _topCardView(context, home, answer, answers),
+    };
     return ListView(
       padding: EdgeInsets.fromLTRB(
         AppSpace.screen,
@@ -160,19 +168,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         const SizedBox(height: AppSpace.s12),
         const Rise(delay: Duration(milliseconds: 100), child: WeekReviewCard()),
         const SizedBox(height: AppSpace.s12),
-        Rise(
-          delay: const Duration(milliseconds: 150),
-          // 긴급 과업 재배치안은 방금 넣은 할 일에 대한 답을 기다리므로 다른 카드보다 먼저 보인다.
-          child: switch (ref.watch(urgentProvider)) {
-            final UrgentState urgent => UrgentCardView(
-              card: urgent.card,
-              onApply: () => applyUrgent(ref),
-              onCancel: ref.read(urgentProvider.notifier).cancel,
-            ),
-            null => _topCardView(context, home, answer, answers),
-          },
-        ),
-        const SizedBox(height: AppSpace.s8),
+        if (top != null) ...[
+          Rise(delay: const Duration(milliseconds: 150), child: top),
+          const SizedBox(height: AppSpace.s8),
+        ],
         Semantics(
           container: true,
           label: '오늘 일정',
@@ -224,8 +223,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// 맨 위 카드 자리(알림 카드·조기 완료 추천·피드백 카드 가운데 하나).
-  Widget _topCardView(
+  /// 맨 위 카드 자리(알림 카드·조기 완료 추천·피드백 카드 가운데 하나). 보일 카드가 없으면 null이다.
+  Widget? _topCardView(
     BuildContext context,
     TodayHome home,
     HomeAnswer? answer,
@@ -235,7 +234,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       feedback: homeFeedback(
         now: home.now,
         blocks: home.blocks,
-        free: home.free,
         answer: answer,
       ),
       notices: ref.watch(homeNoticesProvider).value ?? const [],
@@ -262,15 +260,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         onRetry: answers.retry,
         onSkipRetry: answers.skipRetry,
         onDismiss: answers.dismiss,
-        onPlace: (gap) => openFreeSlotSheet(context, ref, gap),
       ),
     ),
+    (null, null) => null,
   };
 
   /// 맨 위 카드와, 그 자리에 대신 보일 조기 완료 추천. 추천은 '다 끝났어요?' 다음, 제출 확인 앞이다(일정 겹침·마감
-  /// 앞당김·피드백 카드 1–3번·다 끝났어요?가 먼저). 추천을 보이지 않으면 둘째 값이 null이다.
-  (HomeTopCard, Recommendation?) _topCard(
-    HomeTopCard top,
+  /// 앞당김·피드백 카드 1–3번·다 끝났어요?가 먼저). 맨 위 카드가 없으면 추천만 보인다. 추천을 보이지 않으면 둘째
+  /// 값이 null이다.
+  (HomeTopCard?, Recommendation?) _topCard(
+    HomeTopCard? top,
     Recommendation? recommend,
   ) {
     if (recommend == null) return (top, null);
@@ -286,6 +285,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         feedback is! FeedbackRecorded &&
             feedback is! FeedbackRetry &&
             feedback is! FeedbackAsk,
+      null => true,
     };
     return (top, first ? recommend : null);
   }
