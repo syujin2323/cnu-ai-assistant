@@ -1,7 +1,7 @@
 // 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭
-// 셸의 상단 바에 있다(docs/screens.md '상단 바').
+// 위에서부터 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘 날짜와 브리핑 버튼은 맨 위 상단 바([TabTopBar])에
+// 있다(docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
@@ -11,6 +11,7 @@
 
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
@@ -93,8 +94,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final status = ref.watch(lmsStatusProvider);
     final value = home.value;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
+      body: TabScreenBody(
         child: value == null
             ? (home.hasError
                   ? Center(

@@ -11,7 +11,9 @@ import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
+import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_toast.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,13 +81,41 @@ class _RootAppState extends ConsumerState<RootApp> {
             data: media,
             // ignore: deprecated_member_use
             child: MaterialUiCompatibilityBridge(
-              child: _ToastFrame(child: child!),
+              // 상태 표시줄·내비게이션 바는 테마를 따른다. 화면이 따로 정하지 않으면 이 값이 쓰이므로, 어두운
+              // 화면(주간 돌아보기)이 바꾼 밝은 아이콘과 검은 내비게이션 바가 그 화면을 닫은 뒤 밝은 화면 위에
+              // 남지 않는다.
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: _systemBarsStyle(
+                  Theme.of(context).brightness,
+                  AppColors.of(context).bg,
+                ),
+                child: _ToastFrame(child: child!),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// 테마 밝기([brightness])에 맞춘 상태 표시줄·내비게이션 바 모양. 밝은 테마면 두 바 모두 어두운 아이콘이다.
+///
+/// 비워 둔 값은 Android가 앞의 값을 그대로 두므로, 다른 화면이 바꿀 수 있는 값은 모두 정한다. 상태 표시줄은
+/// 투명하게 두어 화면이 그 아래까지 그린다. 내비게이션 바 색은 아래 탭 바와 같은 바탕색([background])이고, 화면이
+/// 내비게이션 바 아래까지 그리는 Android 15 이상(edge-to-edge)에서는 색을 쓰지 않고 아이콘 밝기만 쓴다.
+SystemUiOverlayStyle _systemBarsStyle(Brightness brightness, Color background) {
+  final icons = brightness == Brightness.light
+      ? Brightness.dark
+      : Brightness.light;
+  return SystemUiOverlayStyle(
+    statusBarColor: const Color(0x00000000),
+    // Android는 아이콘의 밝기, iOS는 상태 표시줄 뒤 배경의 밝기로 정한다.
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarColor: background,
+    systemNavigationBarIconBrightness: icons,
+  );
 }
 
 /// 모든 화면 위에 앱의 토스트 하나를 그린다(`app/toast_controller.dart`). 시트·전체 화면 위에도 그리고,

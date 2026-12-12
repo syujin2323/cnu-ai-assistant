@@ -161,6 +161,9 @@ void main() {
     expect(find.byType(TaskListScreen), findsOneWidget);
     expect(find.bySemanticsLabel('주간 할 일 3개'), findsOneWidget);
     expect(find.bySemanticsLabel('전체 할 일 5개'), findsOneWidget);
+    // 탭에 보이는 이름은 '주간'·'전체'이고, 화면 읽기 프로그램은 '주간 할 일 3개'처럼 읽는다.
+    expect(find.text('주간 3', findRichText: true), findsOneWidget);
+    expect(find.text('전체 5', findRichText: true), findsOneWidget);
     expect(find.text('11월 23일 (월)까지 · 남은 일 약 3시간'), findsOneWidget);
     // 줄은 체크 상자, 제목, D-day 칩만이다(머리·마감 문구·덧줄 없음).
     expect(find.text('연결 리스트 과제'), findsOneWidget);
@@ -273,12 +276,12 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('과목별은 급한 과목부터 묶고 개인은 마지막이며 줄 머리에서 과목을 뺀다', (tester) async {
+  testWidgets('분류별은 급한 과목부터 묶고 개인은 마지막이며 줄 머리에서 과목을 뺀다', (tester) async {
     // 모든 줄을 한 화면에 그리도록 키 큰 화면에서 본다(목록은 보이는 줄만 만든다).
     final app = await _open(tester, size: const Size(390, 1800));
     await tester.tap(find.bySemanticsLabel('전체 할 일 5개'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('과목별'));
+    await tester.tap(find.bySemanticsLabel('분류별'));
     await tester.pumpAndSettle();
     final heads = ['자료구조', '선형대수', '개인'];
     final tops = [
@@ -655,8 +658,8 @@ void main() {
       // 마감순: 줄에는 붙이지 않는다(줄은 제목과 D-day만).
       expect(find.text(' · 확인 못 함'), findsNothing);
 
-      // 과목별: 그 과목 묶음 머리에 붙인다.
-      await tester.tap(find.bySemanticsLabel('과목별'));
+      // 분류별: 그 과목 묶음 머리에 붙인다.
+      await tester.tap(find.bySemanticsLabel('분류별'));
       await tester.pumpAndSettle();
       expect(find.text(' · 확인 못 함'), findsNothing);
       expect(find.text('확인 못 함'), findsOneWidget);
@@ -698,7 +701,7 @@ void main() {
     expect(find.text('샘플 데이터예요'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일 ')));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('과목별'));
+    await tester.tap(find.bySemanticsLabel('분류별'));
     await tester.pumpAndSettle();
     await app.dispose(tester);
   });
@@ -954,7 +957,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일 ')));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('과목별'));
+      await tester.tap(find.bySemanticsLabel('분류별'));
       await tester.pumpAndSettle();
       await app.dispose(tester);
     });

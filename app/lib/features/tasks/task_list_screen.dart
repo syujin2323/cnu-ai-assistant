@@ -1,7 +1,7 @@
 // 03 할 일(할 일 탭 `/tasks`). docs/screens.md '03 할 일'.
 //
-// '다시 로그인' 칩, 탭 [주간 할 일 N | 전체 할 일 N], 'LMS만' 칩과 정렬 [마감순 | 과목별],
-// 요약 줄, 묶음과 줄, 빈 화면이다. 보일 것은 [taskListProvider](`domain/task_list.dart`)가 주고, 이 화면은 그리기와
+// '다시 로그인' 칩, 탭 [주간 N | 전체 N], 'LMS만' 칩과 정렬 [마감순 | 분류별], 요약 줄(있을 때),
+// 묶음과 줄, 빈 화면이다. 보일 것은 [taskListProvider](`domain/task_list.dart`)가 주고, 이 화면은 그리기와
 // 탭·칩·정렬·끝내기만 한다. 모양은 최종 프로토타입(03 할 일)을 따른다.
 // - 'LMS만'은 개인 할 일 줄을 제자리에서 접고, 끄면 그 자리에서 다시 편다(줄은 목록에 남아 있음).
 // - 끝내기: 동그라미를 누르면 체크하고 제목에 줄을 그은 뒤 줄을 접고, 1초 뒤 완료로 저장한다(프로토타입). 그다음
@@ -22,6 +22,7 @@ import 'dart:math' as math;
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
@@ -246,8 +247,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     final value = content.value;
     if (value != null) _forgetSaved(value);
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
+      body: TabScreenBody(
         child: ListView(
           padding: EdgeInsets.only(
             top: AppSpace.s16,
@@ -344,21 +344,22 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   ),
                 ),
               ),
-              _padded(
-                Rise(
-                  delay: const Duration(milliseconds: 170),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.s4),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        value.summary,
-                        style: AppText.small.copyWith(color: colors.muted),
+              if (value.summary case final summary?)
+                _padded(
+                  Rise(
+                    delay: const Duration(milliseconds: 170),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.s4),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          summary,
+                          style: AppText.small.copyWith(color: colors.muted),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
               ..._rows(value),
               if (value.empty case final empty?)
                 _padded(
@@ -465,7 +466,8 @@ void _openAdd(BuildContext context) => unawaited(
   ),
 );
 
-/// 탭 [주간 할 일 N | 전체 할 일 N]. 고른 쪽 뒤의 표시가 옮겨 간다.
+/// 탭 [주간 N | 전체 N]. 고른 쪽 뒤의 표시가 옮겨 간다. 화면 읽기 프로그램에는 '주간 할 일 N개'처럼 읽는다
+/// ('주간 N개'만으로는 무엇의 수인지 알기 어려워서).
 class _Tabs extends StatelessWidget {
   const _Tabs({
     required this.tab,
@@ -519,13 +521,14 @@ class _Tabs extends StatelessWidget {
             ),
             Row(
               children: [
-                for (final (value, label, count) in [
-                  (TaskListTab.weekly, '주간 할 일', weeklyCount),
-                  (TaskListTab.all, '전체 할 일', allCount),
+                for (final (value, label, spoken, count) in [
+                  (TaskListTab.weekly, '주간', '주간 할 일', weeklyCount),
+                  (TaskListTab.all, '전체', '전체 할 일', allCount),
                 ])
                   Expanded(
                     child: _TabButton(
                       label: label,
+                      spokenLabel: spoken,
                       count: count,
                       selected: tab == value,
                       onTap: () => onSelect(value),
@@ -543,12 +546,17 @@ class _Tabs extends StatelessWidget {
 class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.label,
+    required this.spokenLabel,
     required this.count,
     required this.selected,
     required this.onTap,
   });
 
+  /// 보이는 이름('주간').
   final String label;
+
+  /// 화면 읽기 프로그램이 읽는 이름('주간 할 일').
+  final String spokenLabel;
   final int count;
   final bool selected;
   final VoidCallback onTap;
@@ -565,7 +573,7 @@ class _TabButton extends StatelessWidget {
       container: true,
       button: true,
       selected: selected,
-      label: '$label $count개',
+      label: '$spokenLabel $count개',
       excludeSemantics: true,
       child: Press(
         child: InkWell(
@@ -663,7 +671,7 @@ class _LmsOnlyChip extends StatelessWidget {
   }
 }
 
-/// 정렬 [마감순 | 과목별]. 두 버튼은 같은 너비이고 고른 쪽 뒤의 표시가 옮겨 간다.
+/// 정렬 [마감순 | 분류별]. 두 버튼은 같은 너비이고 고른 쪽 뒤의 표시가 옮겨 간다.
 class _SortSwitch extends StatelessWidget {
   const _SortSwitch({required this.sort, required this.onSelect});
 
@@ -711,7 +719,7 @@ class _SortSwitch extends StatelessWidget {
               children: [
                 for (final (value, label) in [
                   (TaskListSort.due, '마감순'),
-                  (TaskListSort.course, '과목별'),
+                  (TaskListSort.course, '분류별'),
                 ])
                   Expanded(
                     child: Semantics(
@@ -1007,8 +1015,10 @@ class _WeekBar extends StatelessWidget {
     final over = week.quotaMin > week.availableMin;
     final whole = math.max(1, math.max(week.quotaMin, week.availableMin));
     final done = weekDoneText(week);
+    // 주간 탭에서 이번 주 합계를 알리는 곳은 이 막대뿐이라, 값이 바뀌면 화면 읽기가 다시 읽게 한다.
     return Semantics(
       container: true,
+      liveRegion: true,
       label: [weekBarText(week), ?done].join(', '),
       excludeSemantics: true,
       child: Padding(

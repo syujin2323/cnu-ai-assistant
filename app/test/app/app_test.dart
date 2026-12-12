@@ -165,6 +165,53 @@ void main() {
         await app.dispose(tester);
       });
 
+      testWidgets('다른 탭·10 나·09 일간에 갔다가 데일리로 돌아와도 상단 바가 위 시스템 여백 아래에 있다', (
+        tester,
+      ) async {
+        // docs/architecture.md '화면 이동'(탭의 첫 화면이 상단 바를 그림).
+        final app = await pumpTestApp(tester, textScale: textScale);
+        // 상태 표시줄 높이 24pt(기기 픽셀 배율 3).
+        tester.view.padding = const FakeViewPadding(top: 72);
+        tester.view.viewPadding = const FakeViewPadding(top: 72);
+        await tester.pumpAndSettle();
+
+        void expectTopBar(String reason) {
+          expect(find.byType(TodayScreen), findsOneWidget, reason: reason);
+          expect(find.byType(AppTopBar), findsOneWidget, reason: reason);
+          expect(
+            tester.getTopLeft(find.byType(AppTopBar)).dy,
+            24,
+            reason: reason,
+          );
+        }
+
+        expectTopBar('처음');
+
+        await tapTab(tester, '태스크');
+        await tapTab(tester, '데일리');
+        expectTopBar('태스크에서 돌아옴');
+
+        await tester.tap(settingsButton());
+        await tester.pumpAndSettle();
+        expect(find.byType(MeScreen), findsOneWidget);
+        await tapTab(tester, '데일리');
+        expectTopBar('10 나에서 돌아옴');
+
+        await tapText(tester, '일간 보기');
+        expect(find.byType(DayScreen), findsOneWidget);
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expectTopBar('09 일간에서 뒤로 화살표로 돌아옴');
+
+        await tapText(tester, '일간 보기');
+        expect(find.byType(DayScreen), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expectTopBar('09 일간에서 시스템 뒤로 가기로 돌아옴');
+
+        await app.dispose(tester);
+      });
+
       testWidgets('앱 전체가 motionLevelProvider의 등급을 MotionScope로 내려 준다', (
         tester,
       ) async {
