@@ -139,10 +139,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsOneWidget);
 
-    client.onTap!(Routes.tasks);
+    // 할 일 시작 알림은 02 홈 경로를 싣지만 아침 브리핑과 달리 01 계획을 이긴다.
+    client.onTap!(Routes.today);
     await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsNothing);
-    expect(find.byType(TaskListScreen), findsOneWidget);
+    expect(find.byType(TodayScreen), findsOneWidget);
 
     unawaited(app.router.push(Routes.briefing));
     await tester.pumpAndSettle();
@@ -150,6 +151,36 @@ void main() {
     client.onTap!(Routes.tasks);
     await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
+  testWidgets('하루가 바뀌어 돌아오기 전에 누른 알림은 01 계획으로 덮이지 않는다', (tester) async {
+    final (client, notifications) = await tapSource();
+    final app = await pumpTestApp(
+      tester,
+      now: now,
+      seed: seedTasks,
+      overrides: [appNotificationsProvider.overrideWithValue(notifications)],
+    );
+    app.clock.current = DateTime(2026, 12, 15, 9);
+    app.briefingOpenedToday = false;
+    // Android처럼 돌아오기(resumed) 전에 누른 알림이 온다.
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    client.onTap!(Routes.tasksTaskSheet(1));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byType(BriefingScreen), findsNothing);
+    expect(find.byType(TaskSheet), findsOneWidget);
 
     await app.dispose(tester);
   });
