@@ -21,6 +21,7 @@ import 'dart:math' as math;
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion.dart';
@@ -247,8 +248,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     final value = content.value;
     if (value != null) _forgetSaved(value);
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
+      body: TabScreenBody(
         child: ListView(
           padding: EdgeInsets.only(
             top: AppSpace.s16,
