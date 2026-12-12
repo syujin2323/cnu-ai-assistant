@@ -5,10 +5,10 @@
 //   할 일 전부다. 'LMS만'이면 탭 숫자·요약 줄·빈 화면을 LMS 할 일로만 센다. 개인 할 일 줄은 빼지 않고 접힌 줄
 //   ([TaskRow.folded])로 남겨, 화면이 제자리에서 접고 끄면 그 자리에서 다시 편다.
 // - 마감순은 마감이 이른 것부터(지난 마감이 맨 위, 같으면 영상이 뒤)이고 마감 없는 일은 맨 아래 '마감 없음' 묶음이다.
-//   과목별은 그 순서에서 과목이 처음 나오는 차례로 묶고(급한 과목부터) 개인 할 일은 늘 마지막 '개인' 묶음이다.
+//   분류별은 그 순서에서 과목이 처음 나오는 차례로 묶고(급한 과목부터) 개인 할 일은 늘 마지막 '개인' 묶음이다.
 // - 줄: 머리('{과목} · {종류}' 또는 '개인'), 제목, 마감, 해당하면 마감 변경·영상 길이·마감 지남·공개 전 안내와 계획 줄.
 //   LMS 항목에는 번호가 없어 프로토타입의 '과제 3' 같은 번호는 붙이지 않는다(임시). 마지막 LMS 동기화가 받지 못한
-//   과목의 할 일은 머리 뒤에 '· 확인 못 함'을 붙인다(과목별 정렬에서는 묶음 머리에).
+//   과목의 할 일은 머리 뒤에 '· 확인 못 함'을 붙인다(분류별 정렬에서는 묶음 머리에).
 // - 머리 아래 안내 칸([taskListNotice]): 일부 과목 실패, 연동 멈춤, 로그인 전. 점검·연결 실패·오프라인은 01·02·03
 //   맨 위의 띠가 알린다.
 // - 남은 할 일 아래 '완료' 묶음([TaskListContent.done]): 주간 할 일은 이번 주에 끝낸 일([isDoneInWeek]), 전체 할
@@ -38,7 +38,7 @@ enum TaskListSort {
   /// 마감순.
   due,
 
-  /// 과목별.
+  /// 분류별(과목마다 묶음).
   course,
 }
 
@@ -62,10 +62,10 @@ enum TaskGroupKind {
   /// 마감순 맨 아래의 '마감 없음'. 옅은 머리이고 수를 쓰지 않는다.
   noDue,
 
-  /// 과목별의 과목 묶음. 머리에 과목 이름과 수를 쓴다.
+  /// 분류별의 과목 묶음. 머리에 과목 이름과 수를 쓴다.
   course,
 
-  /// 과목별 맨 아래의 '개인' 묶음. 머리에 '개인'과 수를 쓴다.
+  /// 분류별 맨 아래의 '개인' 묶음. 머리에 '개인'과 수를 쓴다.
   personal,
 
   /// 전체 할 일 맨 아래의 '지난 할 일': 마감이 지난 LMS 할 일과 마감이 48시간 넘게 지난 직접 만든 할 일.
@@ -129,7 +129,7 @@ final class TaskRow {
 
   final TaskEntry entry;
 
-  /// 머리('{과목} · {종류}', '개인', 과목별 정렬에서는 '{종류}'·'직접 추가' 등).
+  /// 머리('{과목} · {종류}', '개인', 분류별 정렬에서는 '{종류}'·'직접 추가' 등).
   final String kicker;
 
   /// 마감 문구('내일 23:59 마감', '마감 없음').
@@ -153,7 +153,7 @@ final class TaskRow {
   /// 'LMS만'이라 접힌 개인 할 일. 화면은 줄을 제자리에서 접는다.
   final bool folded;
 
-  /// 마지막 LMS 동기화가 이 할 일의 과목을 받지 못했다. 머리 뒤에 '· 확인 못 함'을 붙인다(과목별 정렬에서는
+  /// 마지막 LMS 동기화가 이 할 일의 과목을 받지 못했다. 머리 뒤에 '· 확인 못 함'을 붙인다(분류별 정렬에서는
   /// 묶음 머리가 대신 알림).
   final bool unchecked;
 
@@ -180,7 +180,7 @@ final class TaskGroup {
 
   final List<TaskRow> rows;
 
-  /// 과목별 정렬의 과목 묶음인데 마지막 LMS 동기화가 그 과목을 받지 못했다. 머리에 '확인 못 함'을 붙인다.
+  /// 분류별 정렬의 과목 묶음인데 마지막 LMS 동기화가 그 과목을 받지 못했다. 머리에 '확인 못 함'을 붙인다.
   final bool unchecked;
 
   /// 접히지 않은 줄의 수(머리의 'N개'). 0이면 화면은 머리도 접는다.
@@ -235,8 +235,9 @@ final class TaskListContent {
   final int weeklyCount;
   final int allCount;
 
-  /// 요약 줄.
-  final String summary;
+  /// 요약 줄. 주간 할 일 탭에 이번 주 막대([week])가 있으면 막대와 같은 내용이라 쓰지 않고, 'LMS만'이면
+  /// 'LMS 할 일 N개'만 남는다. 남는 것이 없으면 null이다.
+  final String? summary;
 
   /// 이 탭의 묶음. 'LMS만'으로 접힌 줄도 들어 있어서, [empty]가 있어도 비지 않을 수 있다.
   final List<TaskGroup> groups;
@@ -321,18 +322,15 @@ TaskListContent taskListContent({
   final today = logicalDate(now, dayBoundaryMin: dayBoundaryMin);
   final weekEnd = DateTime(today.year, today.month, today.day + 7);
   final left = '남은 일 ${approxHoursText(soonMin)}';
-  final summary = [
+  // 주간 리스트가 있는 주간 할 일은 막대가 이번 주 합계와 빈 시간을 보여 요약에 다시 쓰지 않는다.
+  final summaryParts = [
     if (lmsOnly) 'LMS 할 일 $listedCount개',
-    if (weekly && week != null)
-      '이번 주 ${approxHoursText(week.quotaMin)} · '
-          '빈 시간 ${approxHoursText(week.availableMin)}'
-    else if (weekly)
-      '${monthDayText(weekEnd, today: today)}까지${soon.isEmpty ? '' : ' · $left'}'
-    else if (soon.isEmpty)
-      '7일 안 마감은 없어요'
-    else
-      '7일 안 마감 ${soon.length}개 · $left',
-  ].join(' · ');
+    if (!weekly)
+      soon.isEmpty ? '7일 안 마감은 없어요' : '7일 안 마감 ${soon.length}개 · $left'
+    else if (week == null)
+      '${monthDayText(weekEnd, today: today)}까지${soon.isEmpty ? '' : ' · $left'}',
+  ];
+  final summary = summaryParts.isEmpty ? null : summaryParts.join(' · ');
 
   TaskListEmpty? empty;
   var otherCount = 0;
@@ -499,7 +497,7 @@ bool _isLms(TaskEntry entry) => entry.task.lmsKey != null;
 String? _courseName(TaskEntry entry) =>
     entry.course?.name ?? entry.lmsItem?.courseName;
 
-/// 과목별 묶음의 열쇠. 과목이 없는 할 일은 개인 묶음이고, 과목을 모르는 LMS 할 일은 'LMS'다.
+/// 분류별 묶음의 열쇠. 과목이 없는 할 일은 개인 묶음이고, 과목을 모르는 LMS 할 일은 'LMS'다.
 String _groupKey(TaskEntry entry) {
   final course = _courseName(entry);
   if (course != null) return course;
@@ -617,7 +615,7 @@ TaskRow _row(
   );
 }
 
-/// 줄 머리('{과목} · {종류}', '개인'). 과목별 정렬에서는 묶음 이름이 과목이므로 과목을 빼고 쓴다. 작은 할 일 시트도 쓴다.
+/// 줄 머리('{과목} · {종류}', '개인'). 분류별 정렬에서는 묶음 이름이 과목이므로 과목을 빼고 쓴다. 작은 할 일 시트도 쓴다.
 String taskKicker(TaskEntry entry, {bool courseSort = false}) {
   final task = entry.task;
   final course = _courseName(entry);
