@@ -1,4 +1,5 @@
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/app_top_bar.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
 import 'package:flutter/services.dart' show SystemChrome;
@@ -49,11 +50,12 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(WeekReviewScreen), findsNothing);
-      // 닫으면 밝은 테마의 어두운 아이콘으로 돌아온다(docs/architecture.md '화면 이동').
-      expect(
-        SystemChrome.latestStyle?.statusBarIconBrightness,
-        Brightness.dark,
-      );
+      expect(find.byType(AppTopBar), findsOneWidget);
+      // 닫으면 상태 표시줄·내비게이션 바가 밝은 테마의 어두운 아이콘으로 돌아온다(docs/architecture.md '화면 이동').
+      final restored = SystemChrome.latestStyle;
+      expect(restored?.statusBarIconBrightness, Brightness.dark);
+      expect(restored?.systemNavigationBarIconBrightness, Brightness.dark);
+      expect(restored?.systemNavigationBarColor, AppColors.light.bg);
       await app.dispose(tester);
     });
   }
