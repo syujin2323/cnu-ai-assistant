@@ -1,11 +1,12 @@
 // 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 다시 로그인 칩, 이번 주 카드, 맨 위 카드(피드백 카드·알림 카드 등, 보일 것이 없으면 두지 않음),
-// 오늘 시간표다. 오늘 날짜와 브리핑 버튼은 맨 위 상단 바([TabTopBar])에 있다(docs/screens.md '상단 바').
+// 위에서부터 다시 로그인 칩, LMS 상태 띠, 시간 부족 카드, 이번 주 카드, 맨 위 카드(피드백 카드·알림 카드 등, 보일
+// 것이 없으면 두지 않음), 오늘 시간표다. 오늘 날짜와 브리핑 버튼은 맨 위 상단 바([TabTopBar])에 있다
+// (docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드를 누르면 빈 시간에 놓기 시트를 연다. 안 끝난 확정 블록은
-// 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 시간 부족·빈 시간 없음 카드는 그 카드 PR(W8, S3)에서 붙인다.
+// 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 빈 시간 없음 카드는 그 카드 PR(S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
 
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -172,7 +173,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           Rise(delay: const Duration(milliseconds: 150), child: top),
           const SizedBox(height: AppSpace.s8),
         ],
+        // 위 카드들이 생기고 사라져도 시간표가 다시 만들어지지 않도록(카드마다 rise가 다시 돌지 않게) 열쇠를 둔다.
         Semantics(
+          key: const ValueKey('today-timeline'),
           container: true,
           label: '오늘 일정',
           explicitChildNodes: true,

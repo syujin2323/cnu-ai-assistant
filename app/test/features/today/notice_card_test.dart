@@ -5,6 +5,7 @@
 
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
+import 'package:cnu_ai_assistant/design/widgets/day_timeline.dart';
 import 'package:cnu_ai_assistant/design/widgets/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
@@ -91,13 +92,17 @@ void main() {
     tester,
   ) async {
     final app = await _open(tester);
+    // 맨 위 카드 자리가 생기고 사라져도 시간표는 다시 만들지 않는다(카드마다 rise가 다시 돌지 않게).
+    final timeline = tester.state(find.byType(DayTimeline));
     final id = await _notice(app, HomeNoticeKind.lmsGone);
     await tester.pumpAndSettle();
     expect(find.text('LMS에서 운영체제 과제가 사라져서 일정에서 뺐어요'), findsOneWidget);
+    expect(tester.state(find.byType(DayTimeline)), same(timeline));
     await _tapInCard(tester, '확인');
     expect(await _resolved(app, id), isTrue);
     expect(find.byType(NoticeCardView), findsNothing);
     expect(find.byType(FeedbackCard), findsNothing);
+    expect(tester.state(find.byType(DayTimeline)), same(timeline));
     await app.dispose(tester);
   });
 
