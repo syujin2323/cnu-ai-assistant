@@ -1620,5 +1620,5 @@
 - 결정: 여러 줄이 될 수 있는 한글 글(제목·슬라이드 문장·카드 제목·시트 제목·빈 상태·안내)은 `design/widgets/keep_all_text.dart`의 `KeepAllText`로 그린다. 그릴 너비에서 어절(U+0020으로 나뉜 말)과 공백의 너비를 `Text`와 같은 글자 설정으로 재고, `domain/text/word_break.dart`의 `wordLineStarts`로 줄을 정해 고른 공백을 줄바꿈으로 바꾼다. 어절 안에서 끊지 않고(한 어절이 한 줄보다 길 때만 글자 단위), 2–4줄이면 CSS `text-wrap: balance`처럼 같은 줄 수가 되는 가장 좁은 너비로 나누며, 마지막 줄에 한 어절만 남으면 앞 줄의 마지막 어절이 들어갈 때 내린다. 붙여 둘 말은 U+00A0로 잇는다. 화면 읽기는 줄바꿈을 넣지 않은 원래 글을 읽는다. 이번 주 카드의 U+2060(`keepWordsWhole`)은 화면에 적용하는 PR에서 `KeepAllText`로 바꾼다.
 - 이유: 클라이언트(기획) 요청이다. 어절 안에서 끊기거나 마지막 줄에 한 어절만 남은 글은 읽기 어렵다. 단어 안에 U+2060을 넣으면 SkParagraph가 글자 묶음마다 자간을 더해, 음수 자간을 쓰는 제목 토큰에서 글자 사이가 달라진다. 너비를 재서 나누면 어절 단위 줄바꿈과 줄 길이 맞추기를 한 방법으로 할 수 있다.
 - 다른 후보: 단어 안에 U+2060(단어 잇기)을 넣기(자간 문제, 줄 길이를 맞추지 못함), 줄 길이를 맞추지 않고 어절 단위로만 끊기.
-- 받아들인 점: 너비를 알아야 해서 `LayoutBuilder`로 그리므로 `IntrinsicWidth`·`IntrinsicHeight` 안에서는 쓰지 못한다. 한 줄보다 긴 어절은 글자 단위로 끊긴다. 화면에는 PR마다 차례로 적용하므로 그 사이에는 화면마다 줄바꿈이 다르다.
-- 영향: architecture.md '앱 코드 규약'·'디자인 토큰'(글자), `app/lib/domain/text/word_break.dart`, `app/lib/design/widgets/keep_all_text.dart`, `app/test/helpers/finders.dart`.
+- 받아들인 점: 너비를 알아야 해서 `LayoutBuilder`로 그리므로 `IntrinsicWidth`·`IntrinsicHeight` 안에서는 쓰지 못한다. 한 줄보다 긴 어절은 글자 단위로 끊긴다. 줄 수 제한(`maxLines`)을 넘거나 양쪽 맞춤이면 줄바꿈을 넣지 않고 `Text`처럼 그린다(줄바꿈을 넣은 줄 끝에는 말줄임표가 붙지 않으므로). 화면에는 PR마다 차례로 적용하므로 그 사이에는 화면마다 줄바꿈이 다르다.
+- 영향: architecture.md '앱 코드 규약'·'디자인 토큰'(글자), `app/lib/domain/text/word_break.dart`, `app/lib/design/widgets/keep_all_text.dart`.
