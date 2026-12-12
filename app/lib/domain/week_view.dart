@@ -208,9 +208,9 @@ WeekView weekView({
       );
     }
     cells = [
-      WeekCell('마감', '${left.length}개'),
-      WeekCell('할 일 예상 시간', estimate == 0 ? '없음' : durationText(estimate)),
-      WeekCell('빈 시간', freeMin < 10 ? '없음' : durationText(freeMin)),
+      WeekCell('해야 할 일', '${left.length}개'),
+      WeekCell('총 예상 시간', estimate == 0 ? '없음' : durationText(estimate)),
+      WeekCell('남는 시간', freeMin < 10 ? '없음' : durationText(freeMin)),
     ];
   }
   return WeekView(
