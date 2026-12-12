@@ -1,5 +1,6 @@
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
@@ -101,7 +102,7 @@ class _WeekendSlideState extends State<WeekendSlide>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (gain > 0) ...[
-          Text.rich(
+          KeepAllText.rich(
             TextSpan(
               children: [
                 TextSpan(

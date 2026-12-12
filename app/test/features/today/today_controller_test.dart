@@ -74,12 +74,8 @@ class _Home {
     db.tasks,
   )..where((task) => task.id.equals(taskId))).getSingle();
 
-  HomeFeedback feedback(TodayHome home) => homeFeedback(
-    now: home.now,
-    blocks: home.blocks,
-    free: home.free,
-    answer: answer?.answer,
-  );
+  HomeFeedback? feedback(TodayHome home) =>
+      homeFeedback(now: home.now, blocks: home.blocks, answer: answer?.answer);
 }
 
 Future<_Home> _start({DateTime? now}) async {

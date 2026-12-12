@@ -40,41 +40,15 @@ BlockItem item(
   entry: withTask ? task(id) : null,
 );
 
-HomeFeedback feedback(
+HomeFeedback? feedback(
   List<BlockItem> blocks, {
   required DateTime now,
-  List<TimeSpan> free = const [],
   HomeAnswer? answer,
-}) => homeFeedback(now: now, blocks: blocks, free: free, answer: answer);
+}) => homeFeedback(now: now, blocks: blocks, answer: answer);
 
 int idOf(BlockItem item) => item.block.id;
 
 void main() {
-  test('확정 블록이 없으면 지금 뒤 오늘 남은 빈 시간과 가장 가까운 빈 시간이다', () {
-    final free = [
-      TimeSpan(at(9), at(9, 20)),
-      TimeSpan(at(12, 58), at(13, 24)),
-      TimeSpan(at(13, 30), at(13, 55)),
-      TimeSpan(at(14), at(16)),
-    ];
-    final none = feedback(const [], now: at(12, 50), free: free);
-    expect(none, isA<FeedbackNone>());
-    none as FeedbackNone;
-    // 12:58–13:24는 5분 올리면 24분이라 빼고, 13:30–13:55(25분)는 넣는다.
-    expect(none.freeMin, 25 + 120);
-    expect(none.nearest, TimeSpan(at(13, 30), at(13, 55)));
-
-    // 지금에 걸친 빈 시간은 지금부터 세고, 시작은 5분 단위로 올린다.
-    final clipped =
-        feedback(const [], now: at(14, 2), free: free) as FeedbackNone;
-    expect(clipped.freeMin, 118);
-    expect(clipped.nearest, TimeSpan(at(14, 5), at(16)));
-
-    final empty = feedback(const [], now: at(17), free: free) as FeedbackNone;
-    expect(empty.freeMin, 0);
-    expect(empty.nearest, isNull);
-  });
-
   test('다음 확정 블록과 오늘 남은 확정 블록 수다', () {
     final next = feedback([
       item(2, at(16), at(17)),
@@ -128,21 +102,19 @@ void main() {
     expect(idOf((ask as FeedbackAsk).block), 2);
   });
 
-  test('모두 끝냈거나 놓쳤으면 끝낸 수·분과 놓친 수다', () {
-    final all = feedback([
+  test('확정 블록이 없거나 오늘 블록을 모두 끝냈거나 놓쳐 답했으면 보일 것이 없다', () {
+    expect(feedback(const [], now: at(12)), isNull);
+    final all = [
       item(1, at(9), at(10), status: PlanBlockStatus.done),
-      item(2, at(13), at(13, 30), status: PlanBlockStatus.done),
       item(
-        3,
+        2,
         at(15),
         at(16),
         status: PlanBlockStatus.missed,
         answeredAt: at(16),
       ),
-    ], now: at(18));
-    expect(all, isA<FeedbackAllDone>());
-    all as FeedbackAllDone;
-    expect((all.done, all.missed, all.doneMin), (2, 1, 90));
+    ];
+    expect(feedback(all, now: at(18)), isNull);
   });
 
   test('방금 했어요면 기록했어요와 오늘 남은 확정 블록이고, 블록이 완료가 아니면 보지 않는다', () {
@@ -218,7 +190,7 @@ void main() {
         now: at(11, 5),
         answer: const HomeAnswer(blockId: 1, did: true),
       ),
-      isA<FeedbackAllDone>(),
+      isNull,
     );
     expect(
       feedback(
@@ -226,7 +198,7 @@ void main() {
         now: at(11, 5),
         answer: HomeAnswer(blockId: 1, did: false, slot: slot),
       ),
-      isA<FeedbackAllDone>(),
+      isNull,
     );
   });
 
@@ -235,6 +207,6 @@ void main() {
       item(1, at(14), at(15), status: PlanBlockStatus.suggested),
       item(2, at(16), at(17), withTask: false),
     ], now: at(12));
-    expect(result, isA<FeedbackNone>());
+    expect(result, isNull);
   });
 }

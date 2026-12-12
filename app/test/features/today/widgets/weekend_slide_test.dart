@@ -1,9 +1,12 @@
 import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/weekend_slide.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../helpers/finders.dart';
 
 /// 놓지 않은 시간이 [unplacedMin]분인 주말 여유 그래프를 글자 배율 [textScale]로 띄운다. 폭은 320pt 폰의
 /// 이번 주 돌아보기에서 그래프가 받는 192pt다(화면 여백 20·슬라이드 여백 24·카드 안 여백 20을 양쪽에서 뺌).
@@ -64,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('+11시간 30분 더 쉬어요', findRichText: true), findsOneWidget);
+    expect(findKeepAllText('+11시간 30분 더 쉬어요'), findsOneWidget);
     expect(find.text('8시간 30분'), findsOneWidget);
     expect(find.text('20시간'), findsOneWidget);
     expect(find.text('토 10시간'), findsOneWidget);
@@ -83,7 +86,7 @@ void main() {
     await _pump(tester, unplacedMin: 0);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('더 쉬어요', findRichText: true), findsNothing);
+    expect(find.byType(KeepAllText), findsNothing);
     expect(find.text('20시간'), findsNWidgets(2));
     expect(find.text('토 휴일'), findsNWidgets(2));
     expect(_tailWidth(tester), 0);

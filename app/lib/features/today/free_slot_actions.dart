@@ -1,9 +1,9 @@
 // 빈 시간에 놓기 시트를 열고 고른 동작을 한다. docs/screens.md '빈 시간에 놓기 시트'.
 //
-// 02 홈의 빈 시간 카드와 피드백 카드 [빈 시간에 할 일 놓기]가 쓰고, 09 일간과 06 AI 비서의 빈 시간 답도 같은
-// 것을 쓴다. 후보는 `domain/move_sheet.dart`의 [freeSlotContent]가 할 일 목록과 배치 엔진의 급한 순서로 고르고,
-// 할 일을 고르면 `PlanBlockRepository.place`로 그 빈 시간의 시작에 직접 정한 확정 블록을 만든다(10초 되돌리기
-// 토스트). [일정은 말로 추가하기]는 06 AI 비서를 연다. 토스트 문구는 디자인 전 임시 문구다.
+// 02 홈의 빈 시간 카드가 쓰고, 09 일간과 06 AI 비서의 빈 시간 답도 같은 것을 쓴다. 후보는
+// `domain/move_sheet.dart`의 [freeSlotContent]가 할 일 목록과 배치 엔진의 급한 순서로 고르고, 할 일을 고르면
+// `PlanBlockRepository.place`로 그 빈 시간의 시작에 직접 정한 확정 블록을 만든다(10초 되돌리기 토스트).
+// [일정은 말로 추가하기]는 06 AI 비서를 연다. 토스트 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
