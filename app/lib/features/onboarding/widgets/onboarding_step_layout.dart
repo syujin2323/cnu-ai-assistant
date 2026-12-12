@@ -3,6 +3,7 @@
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/features/onboarding/onboarding_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,10 +81,10 @@ class OnboardingStepPlaceholder extends StatelessWidget {
       content: [
         Semantics(
           header: true,
-          child: Text(step.title, style: AppText.heading),
+          child: KeepAllText(step.title, style: AppText.heading),
         ),
         const SizedBox(height: AppSpace.s8),
-        Text(
+        KeepAllText(
           AppStrings.inProgress,
           style: AppText.body.copyWith(color: AppColors.of(context).muted),
         ),

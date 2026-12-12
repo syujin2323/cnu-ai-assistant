@@ -8,6 +8,7 @@
 import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/external_link.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
@@ -41,10 +42,13 @@ class UpdateRequiredScreen extends StatelessWidget {
                 const SizedBox(height: AppSpace.s32),
                 Semantics(
                   header: true,
-                  child: Text('새 버전으로 업데이트해 주세요', style: AppText.heading),
+                  child: KeepAllText(
+                    '새 버전으로 업데이트해 주세요',
+                    style: AppText.heading,
+                  ),
                 ),
                 const SizedBox(height: AppSpace.s12),
-                Text(
+                KeepAllText(
                   '이 버전은 더 이상 쓸 수 없어요. 업데이트해도 이 폰에 있는 일정·할 일과 LMS 로그인은 그대로예요.',
                   style: AppText.body.copyWith(color: colors.ink2),
                 ),

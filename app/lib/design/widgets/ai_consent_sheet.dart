@@ -9,6 +9,7 @@ import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/ai_consent_body.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_sheet.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// AI 사용 동의를 묻는다. [동의하고 켜기]면 true, [동의하지 않음]이나 닫으면 false다. [pendingText]가 있으면
@@ -96,7 +97,7 @@ class _AiConsentSheet extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(
+            child: KeepAllText(
               ask && agent
                   ? 'AI 비서 이용을 위한 개인정보 국외 이전 동의'
                   : ask
@@ -107,7 +108,10 @@ class _AiConsentSheet extends StatelessWidget {
           ),
           if (lead != null) ...[
             const SizedBox(height: AppSpace.s4),
-            Text(lead, style: AppText.small.copyWith(color: colors.muted)),
+            KeepAllText(
+              lead,
+              style: AppText.small.copyWith(color: colors.muted),
+            ),
           ],
           if (pendingText case final text?) ...[
             const SizedBox(height: AppSpace.s16),

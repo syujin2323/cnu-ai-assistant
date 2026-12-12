@@ -23,6 +23,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 final now = DateTime(2026, 11, 16, 10);
@@ -360,10 +361,10 @@ void main() {
         expect(find.textContaining('AI를 끄면 AI 비서는'), findsOneWidget);
 
         await tapFinder(tester, ai);
-        expect(find.text('AI를 쓸까요?'), findsOneWidget);
+        expect(findKeepAllText('AI를 쓸까요?'), findsOneWidget);
         expect(find.text('보내는 것'), findsOneWidget);
         await tapFinder(tester, find.text('동의하지 않음'));
-        expect(find.text('AI를 쓸까요?'), findsNothing);
+        expect(findKeepAllText('AI를 쓸까요?'), findsNothing);
         expect((await readSettings(app.db)).aiEnabled, isFalse);
 
         await tapFinder(tester, ai);
@@ -376,7 +377,7 @@ void main() {
         expect(find.textContaining('AI 사용에 동의했어요'), findsOneWidget);
 
         await tapFinder(tester, ai);
-        expect(find.text('AI를 쓸까요?'), findsNothing);
+        expect(findKeepAllText('AI를 쓸까요?'), findsNothing);
         settings = await readSettings(app.db);
         expect(settings.aiEnabled, isFalse);
         expect(settings.aiConsentAt, now);
@@ -460,18 +461,18 @@ void main() {
         );
 
         await tapFinder(tester, find.text('동의 문구 다시 보기'));
-        expect(find.text('AI에 보내는 것'), findsOneWidget);
-        expect(find.text('11월 10일 (화)에 동의했어요'), findsOneWidget);
+        expect(findKeepAllText('AI에 보내는 것'), findsOneWidget);
+        expect(findKeepAllText('11월 10일 (화)에 동의했어요'), findsOneWidget);
         expect(find.text('보내는 것'), findsOneWidget);
         expect(find.text('동의하고 켜기'), findsNothing);
         await tapFinder(tester, find.widgetWithText(FilledButton, '확인'));
-        expect(find.text('AI에 보내는 것'), findsNothing);
+        expect(findKeepAllText('AI에 보내는 것'), findsNothing);
 
         await SettingsRepository(app.db).write(SettingKeys.aiEnabled, false);
         await tester.pumpAndSettle();
         await tapFinder(tester, find.text('동의 문구 다시 보기'));
-        expect(find.text('AI에 보내는 것'), findsOneWidget);
-        expect(find.textContaining('에 동의했어요'), findsNothing);
+        expect(findKeepAllText('AI에 보내는 것'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('에 동의했어요')), findsNothing);
 
         await app.dispose(tester);
       });

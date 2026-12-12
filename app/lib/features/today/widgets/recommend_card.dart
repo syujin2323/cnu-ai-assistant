@@ -6,6 +6,7 @@
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/recommend.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,10 +67,10 @@ class RecommendCardView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpace.s4),
-              Text(card.title, style: AppText.title),
+              KeepAllText(card.title, style: AppText.title),
               if (card.benefit case final benefit?) ...[
                 const SizedBox(height: 2),
-                Text(
+                KeepAllText(
                   benefit,
                   style: AppText.small.copyWith(color: colors.ink2),
                 ),

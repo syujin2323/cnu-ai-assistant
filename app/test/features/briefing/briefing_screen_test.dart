@@ -21,6 +21,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 DateTime at(int day, int hour, [int minute = 0]) =>
@@ -540,8 +541,8 @@ void main() {
     app.router.go(Routes.briefing);
     await tester.pumpAndSettle();
 
-    await scrollTo(tester, find.text('오늘 고를 할 일이 없어요'));
-    expect(find.text('오늘 고를 할 일이 없어요'), findsOneWidget);
+    await scrollTo(tester, findKeepAllText('오늘 고를 할 일이 없어요'));
+    expect(findKeepAllText('오늘 고를 할 일이 없어요'), findsOneWidget);
     expect(find.text('어제 못 한 일'), findsNothing);
 
     await app.dispose(tester);

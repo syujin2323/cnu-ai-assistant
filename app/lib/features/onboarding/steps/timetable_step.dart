@@ -13,6 +13,7 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/class_slot_sheet.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/design/widgets/timetable_grid.dart';
 import 'package:cnu_ai_assistant/domain/class_groups.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
@@ -77,13 +78,13 @@ class TimetableStep extends ConsumerWidget {
         const SizedBox(height: AppSpace.s8),
         Semantics(
           header: true,
-          child: Text(
+          child: KeepAllText(
             empty ? '불러온 수업이 없어요' : '이번 학기 시간표를 불러왔어요',
             style: AppText.heading,
           ),
         ),
         const SizedBox(height: AppSpace.s8),
-        Text(
+        KeepAllText(
           empty
               ? '시간표 화면에서 새로 고치거나 수업을 직접 넣을 수 있어요. 시간표가 생기기 전에는 빈 시간을 짐작하지 않아요.'
               : '학기 중에는 바뀌지 않아서 처음 한 번만 불러와요. 수강 정정이 있으면 시간표 화면에서 새로 고침을 눌러 주세요.',
