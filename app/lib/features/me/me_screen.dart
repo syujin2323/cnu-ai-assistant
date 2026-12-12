@@ -1,11 +1,12 @@
 // 10 나(나 탭 `/me`). docs/screens.md '10 나'·''충남대 비공식 앱' 표시'.
 //
-// 위에서부터 앱 이름과 '충남대 비공식 앱', 학기 카드(과목 수·이번 주 할 일 수, 누르면 03 할 일), LMS 계정(가린 학번,
-// 상태, 상태별 줄, 로그아웃, PC·웹 세션이 끊길 수 있다는 한 줄), 일정(시간표·고정 일정·내 규칙·하루 경계·이동·점심
-// 시간 표시), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기), 화면(글자 크기, 기록 비교 문구 보기),
-// 데이터(데모 모드, 데이터 삭제), 앱 정보(처리방침·이용약관·오픈소스 라이선스·문의 메일·버전)다. 데모 모드에서는 LMS
-// 계정 동작과 데이터 삭제, 사용 지표 보내기를 두지 않는다(데모를 끝내면 샘플이 지워지고, 지표는 실제 모드의 숫자만
-// 보냄). 데모를 끝내는 곳은 데이터의 '데모 모드 끝내기' 하나이고, 끝내는 중과 끝내지 못했음도 그 줄이 보인다.
+// 위에서부터 앱 이름과 '충남대 비공식 앱', 학기 카드(과목 수·이번 주 할 일 수, 누르면 03 할 일), LMS 계정(가린
+// 학번과 상태의 줄(누르면 LMS 정보 시트), 상태별 줄, 로그아웃, PC·웹 세션이 끊길 수 있다는 한 줄), 일정(시간표·고정
+// 일정·내 규칙·하루 경계·이동·점심 시간 표시), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기),
+// 화면(글자 크기, 기록 비교 문구 보기), 데이터(데모 모드, 데이터 삭제), 앱 정보(처리방침·이용약관·오픈소스 라이선스·
+// 문의 메일·버전)다. 데모 모드에서는 LMS 계정 동작과 데이터 삭제, 사용 지표 보내기를 두지 않는다(데모를 끝내면
+// 샘플이 지워지고, 지표는 실제 모드의 숫자만 보냄). 데모를 끝내는 곳은 데이터의 '데모 모드 끝내기' 하나이고, 끝내는
+// 중과 끝내지 못했음도 그 줄이 보인다.
 // 하루 경계·이동·점심 시간 표시·AI는 그 모드의 폰 DB에 쓴다(데모에서는 데모 DB). 알림 묶음(아침 브리핑 시각)은
 // 두지 않는다(알림은 재설계 예정, docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다').
 
@@ -564,7 +565,7 @@ class _SemesterCard extends ConsumerWidget {
   }
 }
 
-/// LMS 계정: 가린 학번과 상태, 상태별 줄, 로그아웃.
+/// LMS 계정: 가린 학번과 상태(누르면 LMS 정보 시트), 상태별 줄, 로그아웃.
 class _LmsAccount extends ConsumerWidget {
   const _LmsAccount({required this.demo});
 
@@ -577,12 +578,24 @@ class _LmsAccount extends ConsumerWidget {
     final busy = ref.watch(lmsSyncingProvider).value ?? false;
     final studentId = ref.watch(maskedStudentIdProvider).value;
     final kind = status?.kind;
+    final account = demo ? '데모 계정' : studentId ?? '로그인하지 않았어요';
+    // 데모 모드에서는 LMS 정보 시트를 열지 않는다(docs/screens.md '10 나').
+    final info = !demo && kind != null && kind != LmsStatusKind.demo;
     final rows = <Widget>[
       MeRow(
         icon: AppIconName.person,
-        label: demo ? '데모 계정' : studentId ?? '로그인하지 않았어요',
+        label: account,
         sub: status?.text,
         subColor: kind == null ? null : lmsStatusColor(colors, kind),
+        onTap: info
+            ? () => unawaited(
+                openLmsInfoSheet(context, ref, onRefresh: () => _sync(ref)),
+              )
+            : null,
+        // 읽기 도구는 누르면 여는 것까지 읽는다.
+        semanticsLabel: info
+            ? [account, ?status?.text, 'LMS 정보 보기'].join(', ')
+            : null,
       ),
     ];
     if (!demo) {
@@ -600,7 +613,7 @@ class _LmsAccount extends ConsumerWidget {
                   : (retry ? '다시 확인' : '지금 새로 고침'),
               sub: '할 일과 마감을 지금 다시 받아요',
               chevron: false,
-              onTap: busy ? null : () => _refresh(ref),
+              onTap: busy ? null : () => unawaited(_sync(ref)),
             ),
           );
         case LmsStatusKind.reloginNeeded:
@@ -643,11 +656,10 @@ class _LmsAccount extends ConsumerWidget {
     );
   }
 
-  void _refresh(WidgetRef ref) => unawaited(
-    ref
-        .read(syncCoordinatorProvider)
-        .run(trigger: SyncTrigger.manual, scope: SyncScope.list),
-  );
+  /// 할 일 목록을 지금 다시 받는다(사용자 새로 고침). 상태별 줄과 LMS 정보 시트의 [새로 고침]이 쓴다.
+  Future<void> _sync(WidgetRef ref) => ref
+      .read(syncCoordinatorProvider)
+      .run(trigger: SyncTrigger.manual, scope: SyncScope.list);
 
   /// 로그아웃: 지우는 것과 두는 것을 보이고, 로그아웃하면 14 온보딩 1단계로 간다.
   Future<void> _logout(BuildContext context, WidgetRef ref) async {

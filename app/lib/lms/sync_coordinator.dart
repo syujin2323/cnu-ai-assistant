@@ -1238,7 +1238,7 @@ final syncCoordinatorProvider = Provider<SyncCoordinator>((ref) {
   return coordinator;
 });
 
-/// LMS 동기화가 지금 도는지(03 할 일 LMS 정보 시트의 '불러오는 중'과 [새로 고침]).
+/// LMS 동기화가 지금 도는지(LMS 정보 시트의 '불러오는 중'과 [새로 고침]).
 final lmsSyncingProvider = StreamProvider<bool>((ref) async* {
   final coordinator = ref.watch(syncCoordinatorProvider);
   yield coordinator.isRunning;

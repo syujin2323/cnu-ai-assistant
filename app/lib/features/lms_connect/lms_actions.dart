@@ -1,5 +1,5 @@
 // LMS 상태 줄·'다시 로그인' 칩·LMS 정보 시트에서 하는 동작. docs/screens.md 'LMS 상태 줄과 다시 로그인',
-// '03 할 일', docs/architecture.md '화면 이동'.
+// '10 나', docs/architecture.md '화면 이동'.
 //
 // 다시 로그인 화면은 `context.push(Routes.login)`으로 열어 끝나면 연 화면으로 돌아온다. 데모 모드에서는 LMS에
 // 연결하지 않으므로 다시 로그인 화면과 LMS 정보 시트를 열지 않고 '데모에서는 LMS에 연결하지 않아요'를 띄운다.
@@ -32,9 +32,9 @@ void openRelogin(BuildContext context, WidgetRef ref) {
   unawaited(context.push<void>(Routes.login));
 }
 
-/// 03 할 일의 LMS 정보 시트를 연다. 시트는 LMS 상태와 할 일이 바뀌면 다시 그린다. [onRefresh]가 없으면 [새로 고침]을
-/// 두지 않는다. 새로 고치는 동안(`lmsSyncingProvider`) 버튼을 막고, 시트에서 누른 새로 고침이 끝나면 시트를 닫아
-/// 새 상태 줄이 보이게 한다(최종 프로토타입).
+/// 10 나 › LMS 계정의 LMS 정보 시트를 연다. 시트는 LMS 상태와 할 일이 바뀌면 다시 그린다. [onRefresh]가 없으면
+/// [새로 고침]을 두지 않는다. 새로 고치는 동안(`lmsSyncingProvider`) 버튼을 막고, 시트에서 누른 새로 고침이 끝나면
+/// 시트를 닫아 새 상태가 보이게 한다(최종 프로토타입).
 Future<void> openLmsInfoSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -79,9 +79,6 @@ Future<void> openLmsInfoSheet(
                 Navigator.of(sheetContext).pop();
                 if (_demoOnly(ref)) return;
                 unawaited(router.push<void>(Routes.login));
-              case LmsSheetAction.account:
-                Navigator.of(sheetContext).pop();
-                router.go(Routes.me);
             }
           },
         );

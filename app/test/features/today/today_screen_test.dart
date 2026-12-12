@@ -10,12 +10,12 @@ import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
 import 'package:cnu_ai_assistant/design/widgets/free_slot_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
-import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
 import 'package:cnu_ai_assistant/features/briefing/today_briefing_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -417,8 +417,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TodayBriefingSheet), findsOneWidget);
         expect(find.byType(BriefingScreen), findsNothing);
+        // 02 홈 이번 주 카드에도 '다음 일정'이 있어 시트 안에서 찾는다.
         for (final label in ['남은 일정', '가장 급한 일', '다음 일정', '빈 시간']) {
-          expect(find.text(label), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(TodayBriefingSheet),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
+          );
         }
 
         // [확인]은 닫고 02 홈에 남는다.
@@ -548,7 +555,7 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('할 일을 놓지 않은 날은 남은 빈 시간과 가장 가까운 빈 시간을 보인다', (tester) async {
+      testWidgets('답할 것이 없으면 맨 위 카드를 두지 않고 이번 주 카드를 보인다', (tester) async {
         final app = await pumpTestApp(
           tester,
           now: at(11, 2),
@@ -556,17 +563,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('오늘 놓은 할 일이 없어요'), findsOneWidget);
-        expect(find.textContaining('가장 가까운 빈 시간은 11:05'), findsOneWidget);
-
-        // [빈 시간에 할 일 놓기]는 가장 가까운 빈 시간의 시트를 열고, 놓을 할 일이 없으면 말로 추가하기만 둔다.
-        await tapText(tester, '빈 시간에 할 일 놓기');
-        expect(find.textContaining(RegExp(r'^11:05–')), findsOneWidget);
-        expect(find.text('이 시간에 놓을 남은 할 일이 없어요'), findsOneWidget);
-
-        await tapText(tester, '일정은 말로 추가하기');
-        expect(find.byType(AssistantScreen), findsOneWidget);
-        expect(app.router.state.uri.path, Routes.assistant);
+        expect(find.semantics.byLabel('이번 주 돌아보기 열기'), findsOneWidget);
+        expect(find.byType(FeedbackCard), findsNothing);
+        expect(find.text('오늘 놓은 할 일이 없어요'), findsNothing);
 
         await app.dispose(tester);
       });

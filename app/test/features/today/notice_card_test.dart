@@ -1,14 +1,16 @@
 // 02 홈 알림 카드 테스트. docs/screens.md '02 홈'의 알림 카드 표.
 //
 // 2026-11-16(월) 11:02. 카드는 재계산이 만들지만 여기서는 `home_notices` 표에 바로 넣고, 그 할 일에는 오늘 확정
-// 블록이 없어 피드백 카드는 '오늘 놓은 할 일이 없어요'(뒤 순서)다.
+// 블록이 없어 알림 카드를 닫으면 맨 위 카드가 없다.
 
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
+import 'package:cnu_ai_assistant/design/widgets/day_timeline.dart';
 import 'package:cnu_ai_assistant/design/widgets/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/took_sheet.dart';
+import 'package:cnu_ai_assistant/features/today/widgets/feedback_card.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/notice_card.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -87,16 +89,21 @@ Future<void> _tapInCard(WidgetTester tester, String text) async {
 }
 
 void main() {
-  testWidgets('LMS에서 사라짐은 [확인]으로 닫고 피드백 카드로 돌아간다', (tester) async {
+  testWidgets('LMS에서 사라짐은 [확인]으로 닫고, 답할 블록이 없으면 맨 위 카드를 두지 않는다', (
+    tester,
+  ) async {
     final app = await _open(tester);
+    // 맨 위 카드 자리가 생기고 사라져도 시간표는 다시 만들지 않는다(카드마다 rise가 다시 돌지 않게).
+    final timeline = tester.state(find.byType(DayTimeline));
     final id = await _notice(app, HomeNoticeKind.lmsGone);
     await tester.pumpAndSettle();
     expect(findKeepAllText('LMS에서 운영체제 과제가 사라져서 일정에서 뺐어요'), findsOneWidget);
-    expect(find.text('오늘 놓은 할 일이 없어요'), findsNothing);
+    expect(tester.state(find.byType(DayTimeline)), same(timeline));
     await _tapInCard(tester, '확인');
     expect(await _resolved(app, id), isTrue);
     expect(find.byType(NoticeCardView), findsNothing);
-    expect(find.text('오늘 놓은 할 일이 없어요'), findsOneWidget);
+    expect(find.byType(FeedbackCard), findsNothing);
+    expect(tester.state(find.byType(DayTimeline)), same(timeline));
     await app.dispose(tester);
   });
 
