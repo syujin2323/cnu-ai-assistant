@@ -109,9 +109,10 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('주간 할 일 맨 위에 합계 막대를 보이고, 줄에는 이번 주 분량을 쓰지 않는다', (tester) async {
+  testWidgets('주간 할 일 맨 위에 합계 막대를 보이고, 요약 줄과 줄에는 다시 쓰지 않는다', (tester) async {
     final (app, _) = await _open(tester);
     expect(find.textContaining(RegExp(r'^이번 주 .+ / 빈 시간 ')), findsOneWidget);
+    expect(find.textContaining('빈 시간 약'), findsNothing);
     expect(find.text('이번 주 1시간 · 필수'), findsNothing);
     await app.dispose(tester);
   });
