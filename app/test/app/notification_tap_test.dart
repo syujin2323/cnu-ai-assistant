@@ -1,14 +1,17 @@
 // 누른 알림의 화면 이동 테스트. docs/screens.md '18 알림'의 '알림을 눌렀을 때', docs/architecture.md '알림'.
 //
 // 앱을 켠 알림(`launchPayloadProvider`)과 앱이 켜져 있는 동안 누른 알림(`AppNotifications.taps`)이 정한 화면을 여는지,
-// 옮기지 않는 화면(01 계획)과 데모 모드에서는 그대로 두는지 본다. 누른 알림은 가짜 플러그인의 누름 처리기로 낸다.
+// 옮기지 않는 화면(사용자가 연 01 계획, 업데이트 필요)과 데모 모드에서는 그대로 두는지, 저절로 뜬 01 계획과 하루가
+// 바뀌어 돌아올 때의 확인보다 경로를 실은 알림이 이기는지 본다. 누른 알림은 가짜 플러그인의 누름 처리기로 낸다.
 
 import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
+import 'package:cnu_ai_assistant/features/system/update_required_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
@@ -112,21 +115,87 @@ void main() {
     expect(find.byType(TodayScreen), findsOneWidget);
     expect(app.router.state.uri.path, Routes.today);
 
+    // 남아 있던 03 할 일이 같은 할 일을 다시 받아도 시트를 연다(앞에서 주소의 할 일을 뺐으므로).
+    client.onTap!(Routes.tasksTaskSheet(1));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskSheet), findsOneWidget);
+
     await app.dispose(tester);
   });
 
-  testWidgets('01 계획에 있거나 데모 모드면 옮기지 않는다', (tester) async {
-    for (final (start, screen) in [
-      (TestStart.loggedIn, BriefingScreen),
-      (TestStart.demo, TodayScreen),
+  testWidgets('경로를 실은 알림은 저절로 뜬 01 계획을 이기고, 아침 브리핑 알림과 사용자가 연 01 계획은 그대로 둔다', (
+    tester,
+  ) async {
+    final (client, notifications) = await tapSource();
+    final app = await pumpTestApp(
+      tester,
+      now: now,
+      briefingOpenedToday: false,
+      overrides: [appNotificationsProvider.overrideWithValue(notifications)],
+    );
+    expect(find.byType(BriefingScreen), findsOneWidget);
+
+    client.onTap!('');
+    await tester.pumpAndSettle();
+    expect(find.byType(BriefingScreen), findsOneWidget);
+
+    client.onTap!(Routes.tasks);
+    await tester.pumpAndSettle();
+    expect(find.byType(BriefingScreen), findsNothing);
+    expect(find.byType(TaskListScreen), findsOneWidget);
+
+    unawaited(app.router.push(Routes.briefing));
+    await tester.pumpAndSettle();
+    client.onTap!(Routes.today);
+    client.onTap!(Routes.tasks);
+    await tester.pumpAndSettle();
+    expect(find.byType(BriefingScreen), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
+  testWidgets('하루가 바뀌어 돌아오는 사이 누른 알림은 01 계획으로 덮이지 않는다', (tester) async {
+    final (client, notifications) = await tapSource();
+    final app = await pumpTestApp(
+      tester,
+      now: now,
+      seed: seedTasks,
+      overrides: [appNotificationsProvider.overrideWithValue(notifications)],
+    );
+    app.clock.current = DateTime(2026, 12, 15, 9);
+    app.briefingOpenedToday = false;
+    // 돌아와서 하는 확인을 붙잡아 둔 사이 알림을 누른다.
+    app.holdBriefingCheck(nth: 1);
+    await sendAppToBackgroundAndBack(tester);
+    for (var i = 0; i < 20 && !app.briefingCheckHeld; i++) {
+      await tester.pump();
+    }
+    expect(app.briefingCheckHeld, isTrue);
+
+    client.onTap!(Routes.tasksTaskSheet(1));
+    await tester.pumpAndSettle();
+    app.releaseBriefingCheck();
+    await tester.pumpAndSettle();
+    expect(find.byType(BriefingScreen), findsNothing);
+    expect(find.byType(TaskSheet), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
+  testWidgets('업데이트 필요 화면이나 데모 모드면 옮기지 않는다', (tester) async {
+    for (final (start, screen, update) in [
+      (TestStart.loggedIn, UpdateRequiredScreen, true),
+      (TestStart.demo, TodayScreen, false),
     ]) {
       final (client, notifications) = await tapSource();
       final app = await pumpTestApp(
         tester,
         start: start,
         now: now,
-        briefingOpenedToday: start == TestStart.demo,
-        overrides: [appNotificationsProvider.overrideWithValue(notifications)],
+        overrides: [
+          appNotificationsProvider.overrideWithValue(notifications),
+          if (update) updateRequiredProvider.overrideWithValue(true),
+        ],
       );
       expect(find.byType(screen), findsOneWidget, reason: start.name);
 

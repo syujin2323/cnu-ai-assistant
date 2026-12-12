@@ -344,17 +344,27 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   // 시작 위치 규칙의 결과가 실제로 도착했는지 [StartRules]가 보게 한다(도착할 때마다 알림).
+  // 첫 화면에 도착하기 전에 누른 알림의 경로. 도착하면 그때의 화면을 보고 옮긴다.
+  String? heldTap;
+  void openTap(String route) =>
+      _openNotification(ref, router, rootNavigatorKey, route);
   router.routerDelegate.addListener(() {
     if (router.routerDelegate.currentConfiguration.isEmpty) return;
     startRules._landed(router.state.uri.path);
+    if (heldTap case final route?) {
+      heldTap = null;
+      openTap(route);
+    }
   });
-  // 앱이 켜져 있는 동안 누른 알림의 화면으로 옮긴다. 라우터는 앱 수명 동안 하나라 여기서 한 번만 듣는다.
-  final taps = ref
-      .read(appNotificationsProvider)
-      .taps
-      .listen(
-        (route) => _openNotification(ref, router, rootNavigatorKey, route),
-      );
+  // 앱이 켜져 있는 동안 누른 알림의 화면으로 옮긴다. 라우터는 앱 수명 동안 하나라 여기서 한 번만 듣는다. 이 구독
+  // 전에 누른 알림은 `AppNotifications`가 두었다가 내고, 첫 화면에 도착하기 전이면 여기서 둔다.
+  final taps = ref.read(appNotificationsProvider).taps.listen((route) {
+    if (router.routerDelegate.currentConfiguration.isEmpty) {
+      heldTap = route;
+    } else {
+      openTap(route);
+    }
+  });
   ref.onDispose(() => unawaited(taps.cancel()));
   ref.onDispose(router.dispose);
   return router;
@@ -459,8 +469,11 @@ Future<String?> _redirect(
 }
 
 /// 앱이 켜져 있는 동안 누른 알림의 경로 [route]로 옮긴다(docs/screens.md '18 알림'의 '알림을 눌렀을 때'). 데모
-/// 모드이거나, 맨 위 화면이 앱으로 돌아올 때 미루는 화면([StartRules])이거나 업데이트 필요면 옮기지 않는다. 옮길
-/// 때는 루트 Navigator에서 경로가 아닌 화면(시트, 대화 상자, 덮은 전체 화면)을 먼저 닫는다.
+/// 모드이거나, 맨 위 화면이 앱으로 돌아올 때 미루는 화면([StartRules])이거나 업데이트 필요면 옮기지 않는다. 다만
+/// 경로를 실은 알림(할 일 시작·마감 임박)은 시작 위치 규칙이 띄운 01 계획을 이긴다(앱을 켤 때처럼 01 없이 연다).
+/// 그 알림으로 옮기면 [StartRules]에 알려, 그사이 돌던 돌아올 때의 확인이 01로 보내지 않게 한다. 02 홈 경로(아침
+/// 브리핑)는 앱을 열 때와 같으므로 알리지 않는다. 옮길 때는 루트 Navigator에서 경로가 아닌 화면(시트, 대화 상자,
+/// 덮은 전체 화면)을 먼저 닫는다.
 void _openNotification(
   Ref ref,
   GoRouter router,
@@ -468,10 +481,16 @@ void _openNotification(
   String route,
 ) {
   if (ref.read(appModeProvider) == AppMode.demo) return;
-  if (StartRules._isDeferred(router) ||
-      router.state.uri.path == Routes.update) {
+  final startRules = ref.read(startRulesProvider);
+  final routed = route != Routes.today;
+  final path = router.state.uri.path;
+  final overStartBriefing =
+      routed && path == Routes.briefing && startRules._briefingByStartRules;
+  if (!overStartBriefing &&
+      (StartRules._isDeferred(router) || path == Routes.update)) {
     return;
   }
+  if (routed) startRules._routedTaps++;
   rootNavigatorKey.currentState?.popUntil(
     (open) => open.settings is Page<Object?>,
   );
@@ -517,6 +536,14 @@ class StartRules {
   /// 진행 중인 확인. 돌아왔다는 신호가 겹쳐 와도 확인은 하나만 돈다.
   Future<void>? _resumeCheck;
 
+  /// 경로를 실은 알림으로 옮긴 횟수([_openNotification]). 돌아올 때의 확인이 기다리는 사이 늘었으면 01로 보내지
+  /// 않는다.
+  int _routedTaps = 0;
+
+  /// 맨 위의 01 계획을 이 규칙이 띄웠는지(앱을 켤 때나 하루가 바뀌어 돌아왔을 때). 경로를 실은 알림은 이 01을
+  /// 이긴다([_openNotification]). 사용자가 연 01은 아니다.
+  bool _briefingByStartRules = false;
+
   void _willLand({
     required AppMode mode,
     required DateTime day,
@@ -526,6 +553,9 @@ class StartRules {
   /// 라우터가 [path](맨 위 화면의 경로)에 도착했을 때 부른다(routerDelegate의 리스너).
   void _landed(String path) {
     final pending = _pending;
+    _briefingByStartRules =
+        path == Routes.briefing &&
+        (pending?.path == path || _briefingByStartRules);
     if (pending == null) return;
     _pending = null;
     if (pending.path == path) _lastRun = (mode: pending.mode, day: pending.day);
@@ -537,6 +567,7 @@ class StartRules {
 
   Future<void> _checkOnResume() async {
     final router = _ref.read(routerProvider);
+    final taps = _routedTaps;
     final lastRun = _lastRun;
     // 첫 시작 위치를 정하는 중이면 견줄 날이 없다.
     if (lastRun == null || _isDeferred(router)) return;
@@ -570,8 +601,8 @@ class StartRules {
       );
       return;
     }
-    // 확인하는 동안 미루는 화면으로 옮겨 갔어도 그대로 둔다.
-    if (openedToday || _isDeferred(router)) return;
+    // 확인하는 동안 미루는 화면으로 옮겨 갔거나 알림으로 다른 화면을 열었으면 그대로 둔다.
+    if (openedToday || _isDeferred(router) || _routedTaps != taps) return;
     // `/`에서 [_redirect]가 시작 위치를 다시 정한다. 브리핑(셸 밖)으로 가면 하단 탭 셸이 내려가므로
     // 각 탭에서 보던 화면(탭 가지 상태)은 사라지고, 브리핑을 닫으면 탭은 첫 화면부터 다시 열린다.
     router.go(Routes.root);

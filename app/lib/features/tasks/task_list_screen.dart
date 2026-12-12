@@ -152,7 +152,8 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
       );
       entries = const [];
     }
-    if (!mounted) return;
+    // 기다리는 사이 다른 할 일로 다시 열렸으면 그 열기에 맡긴다.
+    if (!mounted || widget.openTaskId != id) return;
     context.go(Routes.tasksTab(_tab));
     final entry = entries.where((entry) => entry.task.id == id).firstOrNull;
     if (entry == null || !entry.isRemaining) return;
