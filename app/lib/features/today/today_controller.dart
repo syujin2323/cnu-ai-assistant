@@ -73,7 +73,7 @@ final class TodayHome {
       if (item is BlockItem) item,
   ];
 
-  /// 머리의 '남은 일정 N개': 지금 하거나 지금 뒤에 있는 수업(휴강 제외)·일정·고정 일정.
+  /// 오늘의 브리핑의 '남은 일정' 수: 지금 하거나 지금 뒤에 있는 수업(휴강 제외)·일정·고정 일정.
   int get eventsLeft => items
       .where(
         (item) =>
@@ -83,15 +83,6 @@ final class TodayHome {
               _ => false,
             } &&
             item.span.end.isAfter(now),
-      )
-      .length;
-
-  /// 머리의 '할 일 N개': 지금 뒤에 끝나는 확정 블록.
-  int get tasksLeft => blocks
-      .where(
-        (item) =>
-            item.block.status == PlanBlockStatus.confirmed &&
-            item.block.endAt.isAfter(now),
       )
       .length;
 }

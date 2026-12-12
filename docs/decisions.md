@@ -1621,3 +1621,10 @@
 - 이유: 클라이언트(기획) 요청이다.
 - 받아들인 점: 날짜 줄('빈 시간 N · 수업 N개 · 할 일 N개')과 다른 화면(02 홈·09 일간의 빈 시간 카드와 요약, 오늘의 브리핑 시트, 03 할 일의 주간 할 일 막대)은 '빈 시간'을 그대로 써서, 같은 값을 화면에 따라 두 이름으로 부른다. 지난주 칸의 '마감'은 '지킨 마감'과 짝이라 그대로 두므로, 주를 넘기면 첫 칸 이름이 '해야 할 일'과 '마감' 사이에서 바뀐다.
 - 영향: screens.md '11 주간', `app/lib/domain/week_view.dart`, `app/test/features/calendar/week_screen_test.dart`.
+
+## 2026-12-12 02 홈 머리 아래의 시각·남은 일정·할 일 줄을 뺀다 (2026-11-13 '날짜·시각 표기의 꼴(임시)'의 02 홈 머리 부분 바꿈)
+
+- 결정: 02 홈 상단 바 아래의 요약 줄('15:51 · 남은 일정 0개 · 할 일 0개')을 뺀다. 이 줄만 쓰던 표기 함수 `homeSummaryText`와 할 일 수 `TodayHome.tasksLeft`도 지운다. 남은 일정 수 `TodayHome.eventsLeft`는 '오늘의 브리핑' 시트가 쓰므로 그대로 둔다.
+- 이유: 클라이언트(기획) 요청이다. 지금 시각은 오늘 시간표의 지금 선이, 오늘 남은 일정과 할 일은 이번 주 카드('다음 일정', '오늘 할 일' n/m)와 오늘 시간표가 이미 보여 준다.
+- 받아들인 점: 02 홈에서 남은 일정 수와 남은 할 일 수를 한눈에 볼 수 없다. 남은 일정 수는 상단 바 브리핑 버튼의 '오늘의 브리핑' 시트에서 본다.
+- 영향: screens.md '날짜·시각 표기'·'오늘의 브리핑'·'02 홈'·'이번 주 돌아보기', architecture.md '화면과 기능 폴더'·'계획 화면', `app/lib/features/today/today_screen.dart`, `app/lib/features/today/today_controller.dart`, `app/lib/domain/text/time_text.dart`, `app/lib/domain/today_briefing.dart`.

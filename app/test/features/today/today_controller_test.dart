@@ -179,7 +179,7 @@ Future<_Home> _start({DateTime? now}) async {
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
-  test('오늘의 시간표 항목·빈 시간·하루 창 끝·과목 이름과 머리 숫자를 낸다', () async {
+  test('오늘의 시간표 항목·빈 시간·하루 창 끝·과목 이름과 남은 일정 수를 낸다', () async {
     final app = await _start();
     final home = await app.home();
     expect(home.date, DateTime(2026, 11, 16));
@@ -198,14 +198,14 @@ void main() {
     ]);
     expect(home.windowEndMin, 1080);
     expect(home.courseNames.values, ['자료구조']);
-    // 남은 일정: 수업·일정(끝난 것 빼고). 할 일: 지금 뒤에 끝나는 확정 블록.
-    expect((home.eventsLeft, home.tasksLeft), (2, 1));
+    // 남은 일정: 지금 하거나 지금 뒤에 있는 수업·일정.
+    expect(home.eventsLeft, 2);
     app.setNow(at(mon, 13, 30));
     final later = await app.home((home) => home.now == at(mon, 13, 30));
-    expect((later.eventsLeft, later.tasksLeft), (2, 1));
+    expect(later.eventsLeft, 2);
     app.setNow(at(mon, 16, 30));
     final evening = await app.home((home) => home.now == at(mon, 16, 30));
-    expect((evening.eventsLeft, evening.tasksLeft), (0, 1));
+    expect(evening.eventsLeft, 0);
   });
 
   test('남은 일정에는 휴강한 수업을 넣지 않고 고정 일정을 넣는다', () async {
@@ -377,15 +377,13 @@ void main() {
     expect(app.toast?.undoable, isTrue);
     expect((await app.stored(app.laterBlockId)).status, PlanBlockStatus.done);
 
-    final checked = await app.home(
+    await app.home(
       (home) => home.blocks.any(
         (item) =>
             item.block.id == app.laterBlockId &&
             item.block.status == PlanBlockStatus.done,
       ),
     );
-    // 끝낸 블록은 머리의 할 일 수에 넣지 않는다.
-    expect(checked.tasksLeft, 0);
     await app.answers.toggleBlock(await app.block(app.laterBlockId));
     expect(app.toast?.text, '과제 1을 다시 할 일로 돌렸어요');
     expect(
