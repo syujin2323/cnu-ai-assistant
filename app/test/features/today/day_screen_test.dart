@@ -344,7 +344,7 @@ void main() {
     expect(find.text('학회'), findsOneWidget);
     expect(find.text('하루 종일'), findsOneWidget);
     // 수업이 없어도 종일 일정이 있으면 빈 날 카드를 두지 않는다.
-    expect(find.text('수업·일정이 없는 날이에요'), findsNothing);
+    expect(findKeepAllText('수업·일정이 없는 날이에요'), findsNothing);
     await tester.tap(find.bySemanticsLabel('학회, 종일 일정, 정보 보기'));
     await tester.pumpAndSettle();
     expect(find.text('종일'), findsWidgets);

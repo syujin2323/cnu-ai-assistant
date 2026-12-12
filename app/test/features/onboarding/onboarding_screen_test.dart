@@ -422,7 +422,7 @@ void main() {
         start: TestStart.fresh,
         overrides: [devLoginSkipAllowedProvider.overrideWithValue(false)],
       );
-      expect(find.text(OnboardingStep.login.title), findsOneWidget);
+      expect(findKeepAllText(OnboardingStep.login.title), findsOneWidget);
       expect(find.text(_devSkip), findsNothing);
       expect(
         await app.container
@@ -439,7 +439,7 @@ void main() {
           LmsSessionState.disconnected,
         ),
       );
-      expect(find.text(OnboardingStep.login.title), findsOneWidget);
+      expect(findKeepAllText(OnboardingStep.login.title), findsOneWidget);
 
       await app.dispose(tester);
     },
