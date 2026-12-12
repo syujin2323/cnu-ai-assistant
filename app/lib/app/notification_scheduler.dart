@@ -34,6 +34,13 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// OS 알림 권한이 있는지. 앱으로 돌아올 때(폰 설정에서 바꾸고 왔을 수 있음) 다시 읽는다. 10 나 › 알림이 본다.
+final notificationPermittedProvider = FutureProvider.autoDispose<bool>((ref) {
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  return ref.read(appNotificationsProvider).client.permitted();
+});
+
 /// 알림 예약을 지금 계획에 맞추는 서비스.
 final notificationSchedulerProvider = Provider<NotificationScheduler>(
   NotificationScheduler.new,

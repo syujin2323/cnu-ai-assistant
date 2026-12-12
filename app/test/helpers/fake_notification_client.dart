@@ -5,10 +5,27 @@ import 'package:cnu_ai_assistant/platform/notifications.dart';
 
 /// 예약과 떠 있는 알림을 메모리에 두고, 부른 일을 적는 가짜.
 class FakeNotificationClient implements NotificationClient {
-  FakeNotificationClient({this.allowed = true, this.launch});
+  FakeNotificationClient({
+    this.allowed = true,
+    this.launch,
+    this.grantOnRequest = false,
+    this.settingsOpen = true,
+  });
 
   /// OS 알림 권한이 있는지.
   bool allowed;
+
+  /// 권한 창에서 허용하는지. 이미 허용돼 있으면 보지 않는다.
+  bool grantOnRequest;
+
+  /// OS 알림 설정 화면을 열 수 있는지.
+  bool settingsOpen;
+
+  /// 권한 창을 띄운 수.
+  int requests = 0;
+
+  /// OS 알림 설정 화면을 연 수.
+  int settingsOpened = 0;
 
   /// 앱을 켠 알림의 payload.
   String? launch;
@@ -40,7 +57,17 @@ class FakeNotificationClient implements NotificationClient {
   Future<bool> permitted() async => allowed;
 
   @override
-  Future<bool> requestPermission() async => allowed;
+  Future<bool> requestPermission() async {
+    requests++;
+    if (grantOnRequest) allowed = true;
+    return allowed;
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    if (settingsOpen) settingsOpened++;
+    return settingsOpen;
+  }
 
   @override
   Future<void> schedule(PlannedNotification notification) async {

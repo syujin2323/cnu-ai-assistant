@@ -2,16 +2,17 @@
 //
 // 위에서부터 앱 이름과 '충남대 비공식 앱', 학기 카드(과목 수·이번 주 할 일 수, 누르면 03 할 일), LMS 계정(가린
 // 학번과 상태의 줄(누르면 LMS 정보 시트), 상태별 줄, 로그아웃, PC·웹 세션이 끊길 수 있다는 한 줄), 일정(시간표·고정
-// 일정·내 규칙·하루 경계·이동·점심 시간 표시), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기),
-// 화면(글자 크기, 기록 비교 문구 보기), 데이터(데모 모드, 데이터 삭제), 앱 정보(처리방침·이용약관·오픈소스 라이선스·
-// 문의 메일·버전)다. 데모 모드에서는 LMS 계정 동작과 데이터 삭제, 사용 지표 보내기를 두지 않는다(데모를 끝내면
-// 샘플이 지워지고, 지표는 실제 모드의 숫자만 보냄). 데모를 끝내는 곳은 데이터의 '데모 모드 끝내기' 하나이고, 끝내는
-// 중과 끝내지 못했음도 그 줄이 보인다.
-// 하루 경계·이동·점심 시간 표시·AI는 그 모드의 폰 DB에 쓴다(데모에서는 데모 DB). 알림 묶음(아침 브리핑 시각)은
-// 두지 않는다(알림은 재설계 예정, docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다').
+// 일정·내 규칙·하루 경계·이동·점심 시간 표시), 알림(OS 권한, 알림 전체, 평소 기상·취침 시각, 아침 브리핑, 할 일 시작
+// 알림, 하루 최대 알림 수), AI(사용 스위치와 상태, 동의 문구 다시 보기, 사용 지표 보내기), 화면(글자 크기, 기록 비교
+// 문구 보기), 데이터(데모 모드, 데이터 삭제), 앱 정보(처리방침·이용약관·오픈소스 라이선스·문의 메일·버전)다. 데모
+// 모드에서는 LMS 계정 동작과 알림 묶음, 데이터 삭제, 사용 지표 보내기를 두지 않는다(데모를 끝내면 샘플이 지워지고,
+// 데모에서는 알림을 보내지 않으며, 지표는 실제 모드의 숫자만 보냄). 데모를 끝내는 곳은 데이터의 '데모 모드 끝내기'
+// 하나이고, 끝내는 중과 끝내지 못했음도 그 줄이 보인다.
+// 하루 경계·이동·점심 시간 표시·AI는 그 모드의 폰 DB에 쓰고(데모에서는 데모 DB), 알림 설정은 실제 DB에 쓴다.
 
 import 'dart:async';
 
+import 'package:cnu_ai_assistant/app/notification_scheduler.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/ai_consent.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
@@ -27,8 +28,10 @@ import 'package:cnu_ai_assistant/design/widgets/ai_consent_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/external_link.dart';
 import 'package:cnu_ai_assistant/design/widgets/legal_document.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
+import 'package:cnu_ai_assistant/design/widgets/time_wheel_sheet.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
+import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
@@ -41,6 +44,7 @@ import 'package:cnu_ai_assistant/features/me/timetable_screen.dart';
 import 'package:cnu_ai_assistant/features/me/widgets/me_rows.dart';
 import 'package:cnu_ai_assistant/features/me/widgets/me_sheets.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +105,11 @@ class MeScreen extends ConsumerWidget {
               delay: Duration(milliseconds: 170),
               child: _ScheduleGroup(),
             ),
+            if (!demo)
+              const Rise(
+                delay: Duration(milliseconds: 200),
+                child: _NotifyGroup(),
+              ),
             const Rise(delay: Duration(milliseconds: 230), child: _AiGroup()),
             const Rise(
               delay: Duration(milliseconds: 290),
@@ -300,6 +309,179 @@ class _ScheduleGroup extends ConsumerWidget {
       ref
           .read(toastControllerProvider.notifier)
           .show('하루 경계를 ${withJosa(hhmmText(picked), Josa.euroRo)} 바꿨어요');
+    }
+  }
+}
+
+/// 알림(docs/screens.md '10 나'의 알림): OS 알림 권한이 없으면 맨 위에 [켜기] 줄, 알림 전체, 평소 기상·취침 시각,
+/// 아침 브리핑, 할 일 시작 알림, 하루 최대 알림 수. '알림 전체'를 끄면 아래 줄을 흐리게 두고 바꿀 수 없다. 바꾸면
+/// 실제 DB `settings`에 바로 쓰고, 알림 예약은 그 표를 보는 [NotificationScheduleController]가 다시 맞춘다. 데모
+/// 모드에서는 두지 않는다(실제 DB만 씀).
+class _NotifyGroup extends ConsumerWidget {
+  const _NotifyGroup();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).value;
+    final permitted = ref.watch(notificationPermittedProvider).value;
+    final on = settings?.notifyEnabled ?? AppSettings.defaults.notifyEnabled;
+    final editable = settings != null && on;
+    Widget dim(Widget row) => Opacity(opacity: on ? 1 : .4, child: row);
+    return MeGroup(
+      title: '알림',
+      children: [
+        if (permitted == false)
+          MeRow(
+            icon: AppIconName.warning,
+            label: '알림 권한이 꺼져 있어요',
+            value: '켜기',
+            accent: true,
+            chevron: false,
+            onTap: () => unawaited(_enablePermission(ref)),
+          ),
+        MeSwitchRow(
+          icon: AppIconName.bell,
+          label: '알림 전체',
+          sub: '끄면 마감 임박을 포함해 아무 알림도 보내지 않아요',
+          value: on,
+          onChanged: settings == null
+              ? null
+              : (on) => _writeReal(ref, SettingKeys.notifyEnabled, on),
+        ),
+        dim(
+          MeRow(
+            icon: AppIconName.sun,
+            label: '평소 기상 시각',
+            sub:
+                '이 시각까지는 알림을 보내지 않고, ${Defaults.briefingAfterWakeMin}분 뒤 아침 브리핑을 보내요',
+            value: settings == null ? null : hhmmText(settings.notifyWakeMin),
+            onTap: editable
+                ? () => _pickTime(
+                    context,
+                    ref,
+                    settings.notifyWakeMin,
+                    wake: true,
+                  )
+                : null,
+          ),
+        ),
+        dim(
+          MeRow(
+            icon: AppIconName.moon,
+            label: '평소 취침 시각',
+            sub: '이 시각부터는 알림을 보내지 않아요',
+            value: settings == null ? null : hhmmText(settings.notifyBedMin),
+            onTap: editable
+                ? () => _pickTime(
+                    context,
+                    ref,
+                    settings.notifyBedMin,
+                    wake: false,
+                  )
+                : null,
+          ),
+        ),
+        dim(
+          MeSwitchRow(
+            icon: AppIconName.today,
+            label: '아침 브리핑',
+            sub: '오늘 수업·일정과 할 일 수를 알려요',
+            value: settings?.notifyBriefing ?? true,
+            onChanged: editable
+                ? (on) => _writeReal(ref, SettingKeys.notifyBriefing, on)
+                : null,
+          ),
+        ),
+        dim(
+          MeSwitchRow(
+            icon: AppIconName.clock,
+            label: '할 일 시작 알림',
+            sub: '확정한 할 일이 시작하기 ${Defaults.taskStartLeadMin}분 전에 알려요',
+            value: settings?.notifyTaskStart ?? true,
+            onChanged: editable
+                ? (on) => _writeReal(ref, SettingKeys.notifyTaskStart, on)
+                : null,
+          ),
+        ),
+        dim(
+          MeRow(
+            icon: AppIconName.hourglass,
+            label: '하루 최대 알림 수',
+            sub: '아침 브리핑은 세지 않아요',
+            value: settings == null ? null : '${settings.notifyDailyCap}회',
+            onTap: editable
+                ? () => _pickCap(context, ref, settings.notifyDailyCap)
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// OS 권한 창을 띄운다. OS가 더 묻지 않아 허용되지 않으면 이 앱의 OS 알림 설정을 열고, 그것도 열지 못하면 어디서
+  /// 켜는지 토스트로 알린다. 허용하면 바로 예약을 맞춘다.
+  Future<void> _enablePermission(WidgetRef ref) async {
+    final client = ref.read(appNotificationsProvider).client;
+    final toast = ref.read(toastControllerProvider.notifier);
+    final scheduler = ref.read(notificationSchedulerProvider);
+    final granted = await client.requestPermission();
+    if (!granted && !await client.openSettings()) {
+      toast.show(
+        '폰 설정 › 알림에서 ${withJosa(AppStrings.appName, Josa.eulReul)} 켜 주세요',
+      );
+    }
+    ref.invalidate(notificationPermittedProvider);
+    if (granted) unawaited(scheduler.sync());
+  }
+
+  /// 평소 기상·취침 시각을 시트에서 30분 단위로 고른다. 취침은 자정을 넘는 시각(01:00 등)도 고르므로 휠에서는
+  /// 1440을 더해 보이고, 쓸 때는 하루 안의 분으로 돌린다.
+  Future<void> _pickTime(
+    BuildContext context,
+    WidgetRef ref,
+    int current, {
+    required bool wake,
+  }) async {
+    final range = wake ? Defaults.notifyWakeRange : Defaults.notifyBedRange;
+    final picked = await showTimeWheelSheet(
+      context,
+      title: wake ? '평소 기상 시각' : '평소 취침 시각',
+      initial: !wake && current < range.low ? current + 1440 : current,
+      low: range.low,
+      high: range.high,
+      step: Defaults.notifyTimeStepMin,
+    );
+    if (picked == null || picked % 1440 == current) return;
+    await _writeReal(
+      ref,
+      wake ? SettingKeys.notifyWakeMin : SettingKeys.notifyBedMin,
+      picked % 1440,
+    );
+  }
+
+  Future<void> _pickCap(
+    BuildContext context,
+    WidgetRef ref,
+    int current,
+  ) async {
+    final picked = await showNotifyCapSheet(
+      context,
+      ref.read(motionLevelProvider),
+      current: current,
+    );
+    if (picked == null || picked == current) return;
+    await _writeReal(ref, SettingKeys.notifyDailyCap, picked);
+  }
+
+  /// 알림 설정은 실제 DB에 쓴다. 쓰지 못하면 토스트로 알린다.
+  static Future<void> _writeReal(
+    WidgetRef ref,
+    String key,
+    Object? value,
+  ) async {
+    final repository = SettingsRepository(ref.read(realDatabaseProvider));
+    if (await repository.write(key, value) case Err()) {
+      ref.read(toastControllerProvider.notifier).show(_saveFailedText);
     }
   }
 }

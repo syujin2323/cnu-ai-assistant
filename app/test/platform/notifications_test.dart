@@ -33,6 +33,9 @@ class _FakeNotificationClient implements NotificationClient {
   Future<bool> requestPermission() async => false;
 
   @override
+  Future<bool> openSettings() async => false;
+
+  @override
   Future<void> schedule(PlannedNotification notification) async {}
 
   @override
