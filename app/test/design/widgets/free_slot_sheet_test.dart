@@ -8,6 +8,7 @@ import 'package:cnu_ai_assistant/domain/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/planner/time_span.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/sheet_harness.dart';
 
 final gap = TimeSpan(
@@ -62,8 +63,8 @@ Future<SheetHarness> pumpSheet(
 void main() {
   testWidgets('빈 시간과 놓을 할 일을 보이고, 고른 할 일을 돌려준다', (tester) async {
     final harness = await pumpSheet(tester, content);
-    expect(find.text('15:00–16:30 · 1시간 30분 비어 있어요'), findsOneWidget);
-    expect(find.text('무엇을 놓을까요? 직접 놓은 시간은 확정으로 저장해요'), findsOneWidget);
+    expect(findKeepAllText('15:00–16:30 · 1시간 30분 비어 있어요'), findsOneWidget);
+    expect(findKeepAllText('무엇을 놓을까요? 직접 놓은 시간은 확정으로 저장해요'), findsOneWidget);
     expect(find.text('과제 · 내일 23:59 마감'), findsOneWidget);
     expect(find.text('1시간'), findsOneWidget);
     expect(find.text('1시간 30분'), findsOneWidget);
@@ -78,7 +79,7 @@ void main() {
 
     await tester.tap(find.text('자료구조 과제'));
     await tester.pumpAndSettle();
-    expect(find.text('무엇을 놓을까요? 직접 놓은 시간은 확정으로 저장해요'), findsNothing);
+    expect(findKeepAllText('무엇을 놓을까요? 직접 놓은 시간은 확정으로 저장해요'), findsNothing);
     final pick = harness.result as FreeSlotPlace?;
     expect(pick?.choice.taskId, 1);
     expect(pick?.choice.minutes, 60);

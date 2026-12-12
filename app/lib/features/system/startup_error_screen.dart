@@ -10,6 +10,7 @@ import 'package:cnu_ai_assistant/app/startup_failure.dart';
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 시작 실패 화면만 띄우는 앱.
@@ -82,10 +83,13 @@ class _StartupErrorScreenState extends State<StartupErrorScreen> {
               const SizedBox(height: AppSpace.s32),
               Semantics(
                 header: true,
-                child: Text(title, style: AppText.heading),
+                child: KeepAllText(title, style: AppText.heading),
               ),
               const SizedBox(height: AppSpace.s12),
-              Text(body, style: AppText.body.copyWith(color: colors.ink2)),
+              KeepAllText(
+                body,
+                style: AppText.body.copyWith(color: colors.ink2),
+              ),
               if (canRetry) ...[
                 const SizedBox(height: AppSpace.s24),
                 FilledButton(

@@ -8,6 +8,7 @@ import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/shortage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,7 +61,7 @@ class ShortageCardView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpace.s4),
-              Text(card.body, style: AppText.title),
+              KeepAllText(card.body, style: AppText.title),
               if (card.options.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.s12),
                 FilledButton(onPressed: onOpen, child: const Text('방법 보기')),
@@ -94,10 +95,13 @@ class ShortageSheet extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(card.title, style: AppText.title),
+            child: KeepAllText(card.title, style: AppText.title),
           ),
           const SizedBox(height: 2),
-          Text(card.body, style: AppText.small.copyWith(color: colors.muted)),
+          KeepAllText(
+            card.body,
+            style: AppText.small.copyWith(color: colors.muted),
+          ),
           const SizedBox(height: AppSpace.s16),
           for (final option in card.options) ...[
             _OptionRow(

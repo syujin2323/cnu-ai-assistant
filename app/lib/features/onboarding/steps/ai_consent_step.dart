@@ -13,6 +13,7 @@ import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/ai_consent_body.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_sheet.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/features/onboarding/onboarding_controller.dart';
 import 'package:cnu_ai_assistant/features/onboarding/widgets/onboarding_step_layout.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,10 +39,13 @@ class AiConsentStep extends ConsumerWidget {
       content: [
         Semantics(
           header: true,
-          child: Text(OnboardingStep.aiConsent.title, style: AppText.heading),
+          child: KeepAllText(
+            OnboardingStep.aiConsent.title,
+            style: AppText.heading,
+          ),
         ),
         const SizedBox(height: AppSpace.s8),
-        Text(
+        KeepAllText(
           'AI 비서에게 말로 일정·할 일·규칙을 넣을 때 쓰는 기능이에요. 쓰려면 동의가 필요해요.',
           style: AppText.body.copyWith(color: AppColors.of(context).muted),
         ),
@@ -100,10 +104,10 @@ class _DeclineAiSheet extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: const Text('AI 없이 시작할까요?', style: AppText.title),
+            child: const KeepAllText('AI 없이 시작할까요?', style: AppText.title),
           ),
           const SizedBox(height: AppSpace.s8),
-          Text(
+          KeepAllText(
             '동의하지 않으면 AI 비서에게 말로 일정·할 일·규칙을 넣을 수 없어요. '
             '직접 추가는 그대로 쓸 수 있고, 나중에 ‘나’ 탭 › AI에서 켤 수 있어요.',
             style: AppText.body.copyWith(color: AppColors.of(context).ink2),

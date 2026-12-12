@@ -27,6 +27,7 @@ import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/dashed_border.dart';
 import 'package:cnu_ai_assistant/design/widgets/day_timeline.dart';
 import 'package:cnu_ai_assistant/design/widgets/day_timeline_layout.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/day_view.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
@@ -747,12 +748,12 @@ class _EmptyCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                KeepAllText(
                   empty.title,
                   style: AppText.body.copyWith(fontWeight: AppText.semibold),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                KeepAllText(
                   empty.body,
                   style: AppText.small.copyWith(color: colors.muted),
                 ),

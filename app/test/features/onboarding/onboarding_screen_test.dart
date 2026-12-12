@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/data/repositories/rules_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:cnu_ai_assistant/domain/models/lms_session_state.dart';
@@ -27,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_login_flow.dart';
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 /// 개발용 버튼 문구.
@@ -223,9 +225,9 @@ void main() {
         await _goToStep(tester, OnboardingStep.aiConsent);
 
         await _tapInStep(tester, _stepButton('동의하지 않고 계속'));
-        expect(find.text('AI 없이 시작할까요?'), findsOneWidget);
+        expect(findKeepAllText('AI 없이 시작할까요?'), findsOneWidget);
         expect(
-          find.textContaining('AI 비서에게 말로 일정·할 일·규칙을 넣을 수 없어요'),
+          find.bySemanticsLabel(RegExp('AI 비서에게 말로 일정·할 일·규칙을 넣을 수 없어요')),
           findsOneWidget,
         );
         // 주 버튼은 동의 쪽이다.
@@ -235,7 +237,7 @@ void main() {
         // 닫으면(뒤로 가기) 아무것도 쓰지 않고 4단계에 남는다.
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
-        expect(find.text('AI 없이 시작할까요?'), findsNothing);
+        expect(findKeepAllText('AI 없이 시작할까요?'), findsNothing);
         // 글자가 크면 단계 이름은 위로 밀려 그려지지 않을 수 있어 컨트롤러의 단계로 본다.
         expect(
           app.container.read(onboardingControllerProvider).value?.step,
@@ -420,7 +422,7 @@ void main() {
         start: TestStart.fresh,
         overrides: [devLoginSkipAllowedProvider.overrideWithValue(false)],
       );
-      expect(find.text(OnboardingStep.login.title), findsOneWidget);
+      expect(findKeepAllText(OnboardingStep.login.title), findsOneWidget);
       expect(find.text(_devSkip), findsNothing);
       expect(
         await app.container
@@ -437,7 +439,7 @@ void main() {
           LmsSessionState.disconnected,
         ),
       );
-      expect(find.text(OnboardingStep.login.title), findsOneWidget);
+      expect(findKeepAllText(OnboardingStep.login.title), findsOneWidget);
 
       await app.dispose(tester);
     },
@@ -577,11 +579,17 @@ class _GatedSettings extends SettingsRepository {
   }
 }
 
-/// 지금 단계가 [step]인지(그 단계 이름이 있는지). 글자가 크면 아래 버튼을 보려고 스크롤해 이름이 화면
-/// 위로 밀려 있을 수 있으므로 화면 밖도 찾는다.
+/// 지금 단계가 [step]인지(그 단계 이름이 머리(`KeepAllText`)나 머리 위 줄(`Text`)에 있는지). 글자가 크면 아래
+/// 버튼을 보려고 스크롤해 이름이 화면 위로 밀려 있을 수 있으므로 화면 밖도 찾는다.
 void _expectStep(OnboardingStep step) {
   expect(
-    find.text(step.title, skipOffstage: false),
+    find.byWidgetPredicate(
+      (widget) => switch (widget) {
+        Text(:final data) || KeepAllText(:final data) => data == step.title,
+        _ => false,
+      },
+      skipOffstage: false,
+    ),
     findsOneWidget,
     reason: step.name,
   );

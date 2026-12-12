@@ -17,6 +17,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 final _now = DateTime(2026, 11, 19, 10, 30);
@@ -248,7 +249,7 @@ void main() {
     );
     await _say(tester, '안녕');
 
-    expect(find.text('AI 비서 이용을 위한 개인정보 국외 이전 동의'), findsOneWidget);
+    expect(findKeepAllText('AI 비서 이용을 위한 개인정보 국외 이전 동의'), findsOneWidget);
     expect(find.textContaining('다시 동의해 주세요'), findsOneWidget);
     await tapText(tester, '동의하지 않음');
 
