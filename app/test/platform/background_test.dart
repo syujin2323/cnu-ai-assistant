@@ -1,8 +1,8 @@
 // 백그라운드 동기화 테스트. docs/architecture.md '앱 코드 규약'의 백그라운드 작업, docs/lms.md '동기화'.
 //
-// 작업 이름이 iOS 설정과 같은지, 앱을 켤 때의 작업 등록, 백그라운드 엔진의 작업 한 번(준비 → 갱신 → 정리)을 본다.
-// OS 작업·Firebase 대신 가짜를 쓰고, LMS는 합성 응답의 가짜 서버다. 작업은 폰 DB를 닫으므로 임시 폴더의 파일 DB를
-// 쓰고 다른 연결로 결과를 읽는다.
+// 작업 이름이 iOS 설정과 같은지, 앱을 켤 때의 작업 등록, 백그라운드 엔진의 작업 한 번(준비 → 갱신 → 알림 예약 →
+// 정리)을 본다. OS 작업·Firebase·알림 플러그인 대신 가짜를 쓰고, LMS는 합성 응답의 가짜 서버다. 작업은 폰 DB를
+// 닫으므로 임시 폴더의 파일 DB를 쓰고 다른 연결로 결과를 읽는다.
 
 import 'dart:convert';
 import 'dart:io';
@@ -20,6 +20,7 @@ import 'package:cnu_ai_assistant/lms/cookie_vault.dart';
 import 'package:cnu_ai_assistant/lms/lms_client.dart';
 import 'package:cnu_ai_assistant/lms/lms_config.dart';
 import 'package:cnu_ai_assistant/platform/background.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../helpers/fake_lms_server.dart';
+import '../helpers/fake_notification_client.dart';
 import '../helpers/lms_samples.dart';
 
 final _now = DateTime(2026, 11, 18, 10, 30);
@@ -159,7 +161,11 @@ void main() {
     List<Override> overrides(
       FakeLmsServer lms, {
       String minVersion = '0.0.0',
+      FakeNotificationClient? notifications,
     }) => [
+      appNotificationsProvider.overrideWithValue(
+        AppNotifications(notifications ?? FakeNotificationClient()),
+      ),
       lmsRemoteValuesProvider.overrideWithValue(
         () => (
           enabled: true,
@@ -183,6 +189,7 @@ void main() {
       'Firebase → 폰 DB → Remote Config 받기 차례로 준비한 뒤 백그라운드 계기로 갱신하고 폰 DB를 닫는다',
       () async {
         final lms = server();
+        final notifications = FakeNotificationClient()..active.add(777);
         final steps = <String>[];
         late AppDatabase opened;
 
@@ -193,11 +200,14 @@ void main() {
             steps.add('open');
             return opened = AppDatabase(NativeDatabase(file));
           },
-          overrides: overrides(lms),
+          overrides: overrides(lms, notifications: notifications),
         );
 
         expect(result?.kind, SyncResultKind.normal);
         expect(steps, ['firebase', 'open', 'fetch']);
+        // 플러그인을 준비하고 계획에 없는 떠 있는 알림을 거둔다.
+        expect(notifications.onTap, isNotNull);
+        expect(notifications.cancelled, contains(777));
         expect(lms.to('/api/synthetic-todos'), hasLength(1));
         final runs = await withDb((db) => db.select(db.syncRuns).get());
         expect(runs.map((run) => (run.trigger, run.scope, run.result)), [
