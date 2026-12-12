@@ -188,7 +188,7 @@ String monthDayText(DateTime date, {required DateTime today}) =>
     '${_yearPrefix(date, today)}${date.month}월 ${date.day}일 '
     '(${weekdayText(date.weekday)})';
 
-/// 상단 바의 오늘 날짜 '12월 2일 수요일'(임시, Univ Planner GUI 프로토타입). [date]는 오늘의 논리적 날짜다.
+/// 데일리 탭 상단 바의 오늘 날짜 '12월 2일 수요일'(임시, Univ Planner GUI 프로토타입). [date]는 오늘의 논리적 날짜다.
 String topBarDateText(DateTime date) =>
     '${date.month}월 ${date.day}일 ${weekdayText(date.weekday)}요일';
 

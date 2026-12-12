@@ -13,7 +13,7 @@ void main() {
         theme: buildAppTheme(),
         home: Scaffold(
           body: AppTopBar(
-            dateText: '12월 1일 화요일',
+            title: '12월 1일 화요일',
             onSearch: () {},
             onBriefing: () {},
             onSettings: () {},
