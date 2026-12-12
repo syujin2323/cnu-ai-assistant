@@ -1,10 +1,10 @@
 // 내 규칙의 값 검사와, 기본값 위에 규칙을 덮은 설정. docs/architecture.md '내 규칙'.
 //
-// - 배치 엔진은 [PlannerConfig]만 받고 `rules` 행을 직접 읽지 않는다. [PlannerConfig]와 [NotifyConfig]는
+// - 배치 엔진은 [PlannerConfig]만 받고 `rules` 행을 직접 읽지 않는다. [PlannerConfig]는
 //   `domain/defaults.dart`의 기본값(임시값)에서 시작해 켜진 규칙을 덮어 만든다.
-// - 알림은 재설계 예정이다. `notify` 규칙은 브리핑 시각을 포함해 어떤 값도 지금 저장하지 않는다
-//   ([ruleKindSavable], docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다').
-//   알림 값의 검사와 [NotifyConfig]는 지우지 않고 재설계 때 다시 보며, 이 값들로 알림 기능을 새로 만들지 않는다.
+// - `notify` 규칙은 브리핑 시각을 포함해 어떤 값도 저장하지 않는다([ruleKindSavable]). 알림 설정은 `settings`의
+//   `notify*` 키에 있다(docs/decisions.md 2026-12-12 '알림 설정은 settings 키에 두고 내 규칙의 알림 종류는 쓰지
+//   않는다'). 이 열거값은 폰 DB와 `/v1/parse` 응답에 나올 수 있으므로 값 검사는 남긴다.
 // - 같은 자리를 다투는 규칙이 여럿이면 나중에 저장한 것(`updatedAt`, 같으면 `id`가 큰 것)을 쓴다.
 //   입력 순서와 상관없이 같은 규칙이면 같은 설정이 나온다.
 // - 저장 정책([RuleKindPolicy], [canonicalWeekdays], [rulesReplacedBy], [paramsToStore])은 여기 순수
@@ -36,7 +36,7 @@ abstract final class RuleLimits {
   /// 같다. 배치 엔진은 그보다 짧은 조각을 만들지 않으므로 더 낮은 상한은 지킬 수 없다.
   static const maxBlock = (low: Defaults.minChunkMin, high: 240);
 
-  /// 알림 하루 상한(`notifyCap`)의 범위. 알림은 재설계 예정이라 검사만 둔다.
+  /// `notify` 규칙의 하루 상한(`notifyCap`) 범위. 저장하지 않는 종류라 검사만 둔다.
   static const notifyCap = (low: 0, high: 20);
 
   /// 브리핑 시각(`briefingMin`)의 범위 06:00–12:00. [briefingStepMin] 단위만 받는다.
@@ -65,14 +65,14 @@ abstract final class RuleLimits {
   ]);
 }
 
-/// 지금 저장하는 규칙 종류인지. 알림(`notify`)은 재설계 예정이라 브리핑 시각까지 어떤 값도 저장하지 않는다
-/// (docs/decisions.md 2026-11-19 '온보딩은 네 단계이고 브리핑 시각은 정하지 않는다'). 06 AI 비서는 이런
+/// 지금 저장하는 규칙 종류인지. 알림(`notify`)은 브리핑 시각까지 어떤 값도 저장하지 않는다. 알림 설정은 `settings`
+/// 키에 있다(docs/decisions.md 2026-12-12 '알림 설정은 settings 키에 두고 …'). 06 AI 비서는 이런
 /// 종류를 받으면 값과 관계없이 '아직 그런 조건은 정할 수 없어요'로 답하고, 12 내 규칙은 새 규칙 종류에 두지
-/// 않는다(docs/architecture.md '내 규칙'). 그 값의 검사와 [NotifyConfig]는 지우지 않고 재설계 때 다시 본다.
+/// 않는다(docs/architecture.md '내 규칙'). 그 값의 검사는 남긴다.
 bool ruleKindSavable(RuleKind kind) => kind != RuleKind.notify;
 
 /// 지금 저장하지 않는 값의 자리. 저장하지 않는 종류([ruleKindSavable])면 넣은 값의 자리 모두이고, 다른
-/// 종류면 빈 목록이다. [validateRule]은 값의 범위만 보므로(알림 값의 검사는 재설계 때 쓰려고 남김) 저장하기
+/// 종류면 빈 목록이다. [validateRule]은 값의 범위만 보므로(`notify` 값의 검사도 남김) 저장하기
 /// 전에는 이것도 본다. 비어 있지 않으면 06 AI 비서와 12 내 규칙은 '아직 그런 조건은 정할 수 없어요'로 답하고,
 /// 저장소(`RulesRepository`)는 [ArgumentError]를 던진다.
 List<RuleField> unsavableFields(RuleKind kind, RuleParams params) => [
@@ -156,7 +156,7 @@ final class RuleIssue {
 }
 
 /// 규칙 값을 검사한다. 빈 목록이면 값이 범위 안이다. 저장할 수 있는지는 [unsavableFields]도 비어야 한다
-/// (알림 재설계 전에는 `notify`의 하루 상한·조용한 시간을 범위 안이어도 저장하지 않는다).
+/// (`notify`는 값이 범위 안이어도 저장하지 않는다).
 ///
 /// 하나만 두는 종류(`class_buffer`, `max_block`, `notify`)는 기존 행과 합친 뒤의 값을 넣는다.
 /// 범위는 [RuleLimits](임시값)이고, 시각은 하루 안(0–1439)에서 시작해 끝이 시작보다 늦고
@@ -383,7 +383,7 @@ RuleParams paramsToStore(
 
 /// 12 내 규칙에서 새 규칙을 만들 때 폼에 처음 넣는 값(임시, docs/screens.md '12 내 규칙'의 '새 폼 값'). 모두
 /// [validateRule]을 통과한다. 12는 지금 저장하는 종류([ruleKindSavable])만 새 규칙으로 두므로 알림(`notify`)의
-/// 값은 쓰이지 않고 재설계 때 다시 본다.
+/// 값은 쓰이지 않는다.
 RuleParams ruleFormDefault(RuleKind kind) => switch (kind) {
   RuleKind.travel => const RuleParams(
     minutes: 30,
@@ -738,48 +738,6 @@ final class PlannerConfig {
     }
     return null;
   }
-}
-
-/// 알림 설정. 기본값([Defaults]) 위에 `notify` 규칙을 덮은 것이다.
-///
-/// 알림은 재설계 예정이다. 지금은 `notify` 규칙을 저장하지 않으므로([ruleKindSavable]) 늘 기본값이고,
-/// [briefingMin]·[notifyCap]·[quietHours]와 이 클래스는 재설계 때 다시 본다. 이 값들로 알림 기능을 새로
-/// 만들지 않는다. `notify` 행에서 값 하나가 검사를 통과하지 못하면 그 행 전체를 버리는데, 값마다 따로
-/// 무시할지도 재설계 때 정한다.
-final class NotifyConfig {
-  const NotifyConfig({
-    required this.briefingMin,
-    required this.notifyCap,
-    required this.quietHours,
-  });
-
-  /// 값마다 그 값을 가진 가장 최근 `notify` 규칙을 쓰고, 없으면 기본값을 쓴다.
-  factory NotifyConfig.from(Iterable<Rule> rules) {
-    final notify = _usableLatestFirst(rules)
-        .where((rule) => rule.kind == RuleKind.notify)
-        .map((rule) => rule.params);
-    final quiet = notify.where((params) => params.quietStartMin != null);
-    return NotifyConfig(
-      briefingMin:
-          notify.map((params) => params.briefingMin).nonNulls.firstOrNull ??
-          Defaults.briefingMin,
-      notifyCap:
-          notify.map((params) => params.notifyCap).nonNulls.firstOrNull ??
-          Defaults.notifyCap,
-      quietHours: quiet.isEmpty
-          ? const MinuteRange(Defaults.quietStartMin, Defaults.quietEndMin)
-          : MinuteRange(quiet.first.quietStartMin!, quiet.first.quietEndMin!),
-    );
-  }
-
-  /// 브리핑 시각(자정 기준 분).
-  final int briefingMin;
-
-  /// 알림 하루 상한(재설계 대상).
-  final int notifyCap;
-
-  /// 조용한 시간(재설계 대상). 자정을 넘으면 끝에 1440을 더한 값이다.
-  final MinuteRange quietHours;
 }
 
 /// 종류마다 쓰는 값. [oneOf]가 비어 있지 않으면 그 가운데 하나 이상이 있어야 한다. 요일을 쓰는지는

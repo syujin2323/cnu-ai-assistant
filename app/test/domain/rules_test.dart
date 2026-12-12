@@ -490,8 +490,8 @@ void main() {
           const RuleParams(
             briefingMin: Defaults.briefingMin,
             notifyCap: Defaults.notifyCap,
-            quietStartMin: Defaults.quietStartMin,
-            quietEndMin: Defaults.quietEndMin,
+            quietStartMin: Defaults.bedtimeMin,
+            quietEndMin: Defaults.wakeMin + 24 * 60,
           ),
         ),
         for (final MapEntry(key: kind, value: minutes)
@@ -945,15 +945,6 @@ void main() {
         config.forWeekday(DateTime.monday).workWindow,
         const MinuteRange(540, 1080),
       );
-      final notify = NotifyConfig.from([
-        rule(RuleKind.notify, const RuleParams(briefingMin: 450), id: 1),
-        rule(
-          RuleKind.notify,
-          const UnreadableRuleParams('{"briefingMin":"x"}'),
-          id: 2,
-        ),
-      ]);
-      expect(notify.briefingMin, 450);
     });
 
     test('예상 시간은 과목·종류, 과목, 종류 순서로 찾는다', () {
@@ -1019,92 +1010,6 @@ void main() {
       expect(config.forWeekday(DateTime.monday).blackouts, const [
         MinuteRange(600, 660),
       ]);
-    });
-  });
-
-  group('NotifyConfig.from', () {
-    test('규칙이 없으면 기본값이다', () {
-      final config = NotifyConfig.from(const []);
-      expect(config.briefingMin, Defaults.briefingMin);
-      expect(config.notifyCap, Defaults.notifyCap);
-      expect(
-        config.quietHours,
-        const MinuteRange(Defaults.quietStartMin, Defaults.quietEndMin),
-      );
-    });
-
-    test('값마다 그 값을 가진 가장 최근 규칙을 쓴다', () {
-      final config = NotifyConfig.from([
-        rule(
-          RuleKind.notify,
-          const RuleParams(
-            briefingMin: 420,
-            quietStartMin: 0,
-            quietEndMin: 420,
-          ),
-          id: 1,
-        ),
-        rule(
-          RuleKind.notify,
-          const RuleParams(briefingMin: 540, notifyCap: 3),
-          id: 2,
-        ),
-      ]);
-      expect(config.briefingMin, 540);
-      expect(config.notifyCap, 3);
-      expect(config.quietHours, const MinuteRange(0, 420));
-    });
-
-    test('꺼진 행과 값 검사를 통과하지 못한 행은 쓰지 않는다', () {
-      final config = NotifyConfig.from([
-        rule(RuleKind.notify, const RuleParams(briefingMin: 420), id: 1),
-        rule(
-          RuleKind.notify,
-          const RuleParams(briefingMin: 600),
-          id: 2,
-          active: false,
-        ),
-        // 단위가 맞지 않는 브리핑 시각이 든 행은 행 전체를 버린다(같은 행의 상한도).
-        rule(
-          RuleKind.notify,
-          const RuleParams(briefingMin: 615, notifyCap: 3),
-          id: 3,
-        ),
-      ]);
-      expect(config.briefingMin, 420);
-      expect(config.notifyCap, Defaults.notifyCap);
-    });
-
-    test('저장 시각이 같으면 id가 큰 행을 쓴다', () {
-      final at = DateTime(2026, 10, 1);
-      for (final (firstId, secondId) in [(3, 7), (7, 3)]) {
-        final config = NotifyConfig.from([
-          rule(
-            RuleKind.notify,
-            const RuleParams(briefingMin: 420),
-            id: firstId,
-            updatedAt: at,
-          ),
-          rule(
-            RuleKind.notify,
-            const RuleParams(briefingMin: 540),
-            id: secondId,
-            updatedAt: at,
-          ),
-        ]);
-        expect(
-          config.briefingMin,
-          secondId > firstId ? 540 : 420,
-          reason: '$firstId, $secondId',
-        );
-      }
-    });
-
-    test('notify가 아닌 규칙은 보지 않는다', () {
-      final config = NotifyConfig.from([
-        rule(RuleKind.maxBlock, const RuleParams(minutes: 60)),
-      ]);
-      expect(config.notifyCap, Defaults.notifyCap);
     });
   });
 

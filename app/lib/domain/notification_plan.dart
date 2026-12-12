@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
+import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_availability.dart';
@@ -83,6 +84,17 @@ final class NotificationSettings {
     this.taskStart = true,
     this.dailyCap = Defaults.notifyCap,
   });
+
+  /// `settings` 표의 알림 설정 키(`notify*`)로 만든다.
+  NotificationSettings.of(AppSettings settings)
+    : this(
+        enabled: settings.notifyEnabled,
+        wakeMin: settings.notifyWakeMin,
+        bedMin: settings.notifyBedMin,
+        briefing: settings.notifyBriefing,
+        taskStart: settings.notifyTaskStart,
+        dailyCap: settings.notifyDailyCap,
+      );
 
   /// 알림 전체. 끄면 아무 알림도 보내지 않는다.
   final bool enabled;
