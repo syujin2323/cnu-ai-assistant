@@ -1,5 +1,6 @@
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/week_eve.dart';
 import 'package:cnu_ai_assistant/domain/week_promise.dart';
 import 'package:cnu_ai_assistant/domain/week_review.dart';
@@ -160,9 +161,12 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                 ),
                 const SizedBox(height: AppSpace.s16),
                 if (tallies != null) ...[
-                  Text(weekChangeTextOf(tallies), style: AppText.heading),
+                  KeepAllText(
+                    weekChangeTextOf(tallies),
+                    style: AppText.heading,
+                  ),
                   if (averageLine != null)
-                    Text(
+                    KeepAllText(
                       averageLine,
                       style: AppText.heading.copyWith(
                         color: AppColors.dark.accent,
@@ -179,8 +183,8 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(streak.copy.fact, style: AppText.title),
-                        Text(
+                        KeepAllText(streak.copy.fact, style: AppText.title),
+                        KeepAllText(
                           streak.copy.meaning,
                           style: AppText.title.copyWith(
                             color: AppColors.dark.accent,
@@ -212,7 +216,7 @@ class _WeekReviewScreenState extends ConsumerState<WeekReviewScreen> {
                 // 이번 주 마감이 없으면 영역 1의 문구가 이미 말하므로 두지 않는다.
                 if (checklist != null && (tallies?.last.total ?? 0) > 0) ...[
                   const SizedBox(height: AppSpace.s32),
-                  Text(
+                  KeepAllText(
                     weekChecklistTitleText(checklist),
                     style: AppText.heading,
                   ),
@@ -246,8 +250,8 @@ class _SlidePage extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(fact, style: AppText.heading),
-      Text(
+      KeepAllText(fact, style: AppText.heading),
+      KeepAllText(
         meaning,
         style: AppText.heading.copyWith(color: AppColors.dark.accent),
       ),

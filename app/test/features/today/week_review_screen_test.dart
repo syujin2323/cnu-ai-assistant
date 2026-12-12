@@ -7,9 +7,12 @@ import 'package:cnu_ai_assistant/domain/week_slides.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/slide_carousel.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/finders.dart';
 
 /// 슬라이드 목록을 테스트가 바꾸는 가짜 계산.
 class _FakeSlides extends Notifier<AsyncValue<List<WeekSlideKind>>> {
@@ -41,7 +44,7 @@ final _fakeAverageProvider = NotifierProvider<_FakeAverage, AsyncValue<int?>>(
 );
 
 /// 슬라이드 영역만 보이게 다른 영역은 계산 중으로 두고 이번 주 돌아보기를 띄운다. 수면·마감 전날·약속 장의
-/// 숫자는 [sleep]·[eve]·[promise]다. [tallies]를 주면 지킨 마감 영역도 보인다.
+/// 숫자는 [sleep]·[eve]·[promise]다. [tallies]를 주면 지킨 마감 영역도 보인다. 글자 배율은 [textScale]이다.
 Future<ProviderContainer> _pump(
   WidgetTester tester, {
   ProviderContainer? container,
@@ -49,6 +52,7 @@ Future<ProviderContainer> _pump(
   EveNumbers? eve,
   PromiseView? promise,
   List<WeekTally>? tallies,
+  double textScale = 1,
 }) async {
   final scope =
       container ??
@@ -84,7 +88,14 @@ Future<ProviderContainer> _pump(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: scope,
-      child: const MaterialApp(home: WeekReviewScreen()),
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const WeekReviewScreen(),
+      ),
     ),
   );
   return scope;
@@ -108,12 +119,12 @@ void main() {
     container.read(_fakeAverageProvider.notifier).set(57);
     await tester.pump();
     expect(find.text('이용자 평균 57%'), findsNothing, reason: '그래프가 밀리지 않음');
-    expect(find.text('이용자 평균보다 3%p 앞서요'), findsNothing);
+    expect(findKeepAllText('이용자 평균보다 3%p 앞서요'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await _pump(tester, container: container);
     expect(find.text('이용자 평균 57%'), findsOneWidget);
-    expect(find.text('이용자 평균보다 3%p 앞서요'), findsOneWidget);
+    expect(findKeepAllText('이용자 평균보다 3%p 앞서요'), findsOneWidget);
   });
 
   testWidgets('주말 여유를 계산하지 못하면 슬라이드 영역을 두지 않는다', (tester) async {
@@ -195,8 +206,8 @@ void main() {
         .set(const AsyncData([WeekSlideKind.sleep]));
     await tester.pumpAndSettle();
 
-    expect(find.text('미루면 오늘 밤 잠을 못 자요'), findsOneWidget);
-    expect(find.text('지금 10시간만 하면 23:30에 잘 수 있어요'), findsOneWidget);
+    expect(findKeepAllText('미루면 오늘 밤 잠을 못 자요'), findsOneWidget);
+    expect(findKeepAllText('지금 10시간만 하면 23:30에 잘 수 있어요'), findsOneWidget);
     expect(find.text('목표 수면 7시간'), findsOneWidget);
   });
 
@@ -213,10 +224,63 @@ void main() {
         .set(const AsyncData([WeekSlideKind.eve]));
     await tester.pumpAndSettle();
 
-    expect(find.text('미루면 목요일에 6시간 50분을 몰아서 해요'), findsOneWidget);
-    expect(find.text('나눠 하면 하루 1시간 50분이면 끝나요'), findsOneWidget);
+    expect(findKeepAllText('미루면 목요일에 6시간 50분을 몰아서 해요'), findsOneWidget);
+    expect(findKeepAllText('나눠 하면 하루 1시간 50분이면 끝나요'), findsOneWidget);
     expect(find.text('하루 기준 3시간'), findsOneWidget);
   });
+
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets('320pt 폭, 글자 배율 $textScale: 슬라이드 문장은 어절 사이에서만 줄을 바꾼다', (
+      tester,
+    ) async {
+      tester.view.physicalSize =
+          const Size(320, 640) * tester.view.devicePixelRatio;
+      addTearDown(tester.view.resetPhysicalSize);
+      final container = await _pump(
+        tester,
+        eve: (
+          load: (days: 2, pileMin: 120, shareMin: 60, overflowMin: 0),
+          today: DateTime(2026, 11, 16),
+        ),
+        textScale: textScale,
+      );
+      container
+          .read(_fakeSlidesProvider.notifier)
+          .set(const AsyncData([WeekSlideKind.eve]));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      for (final sentence in ['미루면 내일 2시간을 몰아서 해요', '나눠 하면 하루 1시간이면 끝나요']) {
+        final text = find.descendant(
+          of: findKeepAllText(sentence),
+          matching: find.byType(RichText),
+        );
+        final rendered = tester.widget<RichText>(text).text.toPlainText();
+        expect(rendered, contains('\n'), reason: '한 줄에 다 들어가지 않음');
+        expect(
+          rendered.replaceAll('\n', ' '),
+          sentence,
+          reason: '공백만 줄바꿈으로 바뀜',
+        );
+        // 어절이 둘 이상인 줄은 그릴 때 다시 끊기지 않는다(한 줄보다 긴 어절만 글자 단위로 끊긴다).
+        final paragraph = tester.renderObject<RenderParagraph>(text);
+        var start = 0;
+        for (final line in rendered.split('\n')) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: start + line.length),
+          );
+          if (line.contains(' ')) {
+            expect(
+              boxes.map((box) => box.top).toSet(),
+              hasLength(1),
+              reason: line,
+            );
+          }
+          start += line.length + 1;
+        }
+      }
+    });
+  }
 
   testWidgets('약속 장은 두 줄과 그래프를 보인다', (tester) async {
     DateTime nov(int day, [int hour = 0]) => DateTime(2026, 11, day, hour);
@@ -258,8 +322,11 @@ void main() {
         .set(const AsyncData([WeekSlideKind.promise]));
     await tester.pumpAndSettle();
 
-    expect(find.text('미루면 내일 동아리 모임 시간에 연결 리스트 구현을 해야 해요'), findsOneWidget);
-    expect(find.text('오늘 끝내면 동아리 모임에 집중해요'), findsOneWidget);
+    expect(
+      findKeepAllText('미루면 내일 동아리 모임 시간에 연결 리스트 구현을 해야 해요'),
+      findsOneWidget,
+    );
+    expect(findKeepAllText('오늘 끝내면 동아리 모임에 집중해요'), findsOneWidget);
     expect(find.text('겹침 1시간'), findsOneWidget);
   });
 }
