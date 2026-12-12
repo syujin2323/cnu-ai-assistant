@@ -146,9 +146,9 @@ abstract final class Routes {
   ) => values.asNameMap()[state.uri.queryParameters[name]];
 }
 
-/// 앱을 켠 알림의 payload(go_router 경로 문자열). 알림으로 켜지지 않았으면 null이다.
+/// 앱을 켠 알림의 payload(go_router 경로 문자열). 알림으로 켜지지 않았거나 정해 둔 꼴의 경로가 아니면 null이다.
 ///
-/// (알림은 재설계 예정) 자리만 두고 재설계 때 다시 본다. 그전까지 여기에 알림 코드를 붙이지 않는다.
+/// bootstrap이 `platform/notifications.dart`의 `AppNotifications.initialize`로 읽은 값으로 덮어쓴다.
 final launchPayloadProvider = Provider<String?>((ref) => null);
 
 /// 앱의 라우터. 한 번 만들고 다시 만들지 않는다(안에서는 `ref.read`만 쓴다).
@@ -346,7 +346,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 ///
 /// 시작 위치(`/`)에서 순서대로 정한다.
 /// 실제 모드에서 온보딩을 끝내지 않았거나 LMS 상태가 로그인 전(`disconnected`·`connecting`. 로그아웃 뒤처럼
-/// 로그인 정보가 없거나 로그인하는 중)이면 `/onboarding` → 알림 payload 경로(알림은 재설계 예정. 순서는 재설계 때 다시 봄) →
+/// 로그인 정보가 없거나 로그인하는 중)이면 `/onboarding` → 앱을 켠 알림의 payload 경로 →
 /// 오늘(논리적 하루)의 브리핑을 아직 보지 않았으면 `/briefing` → 그 밖에는 `/today`다. 데모 모드면
 /// `onboarding_done`·LMS 상태·payload를 보지 않고 브리핑 규칙만 따른다. settings는 한 번만 읽고,
 /// 읽지 못하면 `/today`로 간다.

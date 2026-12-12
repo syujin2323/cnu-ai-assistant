@@ -1,0 +1,260 @@
+// 예약 알림. docs/architecture.md '알림', docs/screens.md '18 알림'.
+//
+// `flutter_local_notifications`를 부르는 곳은 이 파일 하나다. 초기화(`timezone`의 Asia/Seoul), OS 알림 권한 확인과
+// 요청, `zonedSchedule`, 예약된 목록과 떠 있는 목록 읽기, 지우기, 누른 알림의 경로 받기를 둔다. Android는 정확한
+// 알람 권한 없이 `AndroidScheduleMode.inexactAllowWhileIdle`로 예약하므로 OS가 몇 분 늦출 수 있다. iOS는 초기화할 때
+// 권한을 묻지 않고 [NotificationClient.requestPermission]에서만 묻는다.
+//
+// 알림의 payload는 누르면 열 go_router 경로이고, [notificationRoute]가 정해 둔 꼴만 받는다. bootstrap이 앱을 켤 때
+// [AppNotifications.initialize]를 부르고, 앱을 켠 알림의 경로를 `launchPayloadProvider`로 라우터에 넘긴다. 앱이 켜져
+// 있는 동안 누른 알림의 경로는 [AppNotifications.taps]로 낸다.
+
+import 'dart:async';
+
+import 'package:cnu_ai_assistant/app/logging.dart';
+import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/domain/notification_plan.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:timezone/data/latest_10y.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+/// 마감 임박 알림 경로에서 할 일 id를 담는 쿼리 이름(`/tasks?task=<id>`).
+const notificationTaskParam = 'task';
+
+/// 알림 payload가 정해 둔 경로면 그 경로를, 아니면 null을 돌려준다. 받는 꼴은 02 홈(`/today`)과 03 할 일(`/tasks`,
+/// 할 일 시트를 열 때는 `/tasks?task=<양의 정수>`)뿐이다. scheme·host·fragment가 있거나 다른 쿼리가 붙으면 버린다.
+String? notificationRoute(String? payload) {
+  if (payload == null) return null;
+  final uri = Uri.tryParse(payload);
+  if (uri == null ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      uri.hasFragment ||
+      uri.queryParametersAll.values.any((values) => values.length != 1)) {
+    return null;
+  }
+  final query = uri.queryParameters;
+  final valid = switch (uri.path) {
+    Routes.today => query.isEmpty,
+    Routes.tasks =>
+      query.isEmpty ||
+          (query.length == 1 &&
+              (int.tryParse(query[notificationTaskParam] ?? '') ?? 0) > 0),
+    _ => false,
+  };
+  return valid ? payload : null;
+}
+
+/// 알림 플러그인 호출. 테스트는 가짜로 바꾼다.
+abstract interface class NotificationClient {
+  /// 플러그인과 시간대를 준비한다. 앱이 켜져 있는 동안 알림을 누르면 [onTap]에 payload를 넘긴다.
+  Future<void> initialize({required void Function(String? payload) onTap});
+
+  /// 앱을 켠 알림의 payload. 알림으로 켜지지 않았으면 null이다.
+  Future<String?> launchPayload();
+
+  /// OS 알림 권한이 있는지.
+  Future<bool> permitted();
+
+  /// OS 권한 창을 띄우고 허용했는지 돌려준다. 이미 정했으면 창 없이 지금 값을 돌려준다.
+  Future<bool> requestPermission();
+
+  /// [notification]을 예약한다. 같은 id가 있으면 덮어쓴다. 지난 시각이면 [ArgumentError]다.
+  Future<void> schedule(PlannedNotification notification);
+
+  /// 예약해 두고 아직 뜨지 않은 알림의 id.
+  Future<Set<int>> pendingIds();
+
+  /// 알림 센터에 떠 있는 이 앱 알림의 id.
+  Future<Set<int>> activeIds();
+
+  /// [id]의 예약과 떠 있는 알림을 지운다.
+  Future<void> cancel(int id);
+
+  /// 이 앱의 예약과 떠 있는 알림을 모두 지운다.
+  Future<void> cancelAll();
+}
+
+/// [FlutterLocalNotificationsPlugin]을 쓰는 [NotificationClient].
+class PluginNotificationClient implements NotificationClient {
+  PluginNotificationClient([FlutterLocalNotificationsPlugin? plugin])
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  final FlutterLocalNotificationsPlugin _plugin;
+
+  // 앱 아이콘의 모양(투명 바탕의 벡터)이다. 상태 표시줄은 알파만 보므로 한 색으로 그려진다. 적응형 아이콘이 쓰는
+  // drawable이라 리소스 줄이기에 지워지지 않는다.
+  static const _androidIcon = 'ic_launcher_foreground';
+
+  static const _seoul = 'Asia/Seoul';
+
+  @override
+  Future<void> initialize({
+    required void Function(String? payload) onTap,
+  }) async {
+    tz_data.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation(_seoul));
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings(_androidIcon),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (response) => onTap(response.payload),
+    );
+  }
+
+  @override
+  Future<String?> launchPayload() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return null;
+    return details.notificationResponse?.payload;
+  }
+
+  @override
+  Future<bool> permitted() async {
+    final android = _android;
+    if (android != null) {
+      return await android.areNotificationsEnabled() ?? false;
+    }
+    final options = await _ios?.checkPermissions();
+    return options?.isEnabled ?? false;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    final android = _android;
+    if (android != null) {
+      return await android.requestNotificationsPermission() ?? false;
+    }
+    return await _ios?.requestPermissions(alert: true, sound: true) ?? false;
+  }
+
+  @override
+  Future<void> schedule(PlannedNotification notification) {
+    final at = notification.at;
+    return _plugin.zonedSchedule(
+      id: notification.id,
+      scheduledDate: tz.TZDateTime(
+        tz.getLocation(_seoul),
+        at.year,
+        at.month,
+        at.day,
+        at.hour,
+        at.minute,
+        at.second,
+      ),
+      notificationDetails: _details(notification),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      body: notification.body,
+      payload: notification.route,
+    );
+  }
+
+  @override
+  Future<Set<int>> pendingIds() async => {
+    for (final request in await _plugin.pendingNotificationRequests())
+      request.id,
+  };
+
+  @override
+  Future<Set<int>> activeIds() async => {
+    for (final active in await _plugin.getActiveNotifications()) ?active.id,
+  };
+
+  @override
+  Future<void> cancel(int id) => _plugin.cancel(id: id);
+
+  @override
+  Future<void> cancelAll() => _plugin.cancelAll();
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  IOSFlutterLocalNotificationsPlugin? get _ios => _plugin
+      .resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
+      >();
+
+  /// 종류의 Android 채널(OS 설정에 보이는 이름)과 여러 줄 문구를 담는다. iOS는 초기화의 기본값대로 앱을 쓰는
+  /// 중에도 띄운다.
+  static NotificationDetails _details(PlannedNotification notification) {
+    final (id, name, description, importance) = switch (notification.kind) {
+      NotificationKind.briefing => (
+        'briefing',
+        '아침 브리핑',
+        '기상 시각 뒤에 오늘 수업·일정과 할 일 수를 알려요.',
+        Importance.defaultImportance,
+      ),
+      NotificationKind.taskStart => (
+        'task_start',
+        '할 일 시작',
+        '확정한 할 일이 시작하기 전에 알려요.',
+        Importance.high,
+      ),
+      NotificationKind.due24h || NotificationKind.due3h => (
+        'due_soon',
+        '마감 임박',
+        '할 일의 마감이 다가오면 알려요.',
+        Importance.high,
+      ),
+    };
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        id,
+        name,
+        channelDescription: description,
+        importance: importance,
+        priority: importance == Importance.high
+            ? Priority.high
+            : Priority.defaultPriority,
+        styleInformation: BigTextStyleInformation(notification.body),
+      ),
+      iOS: const DarwinNotificationDetails(),
+    );
+  }
+}
+
+/// 앱의 예약 알림. 시작과 누른 알림의 경로를 맡고, 예약·지우기는 [client]를 그대로 쓴다.
+class AppNotifications {
+  AppNotifications(this.client);
+
+  final NotificationClient client;
+
+  final _taps = StreamController<String>.broadcast();
+
+  /// 앱이 켜져 있는 동안 누른 알림의 경로([notificationRoute]를 지난 것만).
+  Stream<String> get taps => _taps.stream;
+
+  /// 플러그인을 준비하고 앱을 켠 알림의 경로를 돌려준다. 알림으로 켜지지 않았거나 경로가 정해 둔 꼴이 아니면
+  /// null이다. 실패하면 기록만 남기고 null이다(던지지 않음).
+  Future<String?> initialize() async {
+    try {
+      await client.initialize(onTap: _onTap);
+      return notificationRoute(await client.launchPayload());
+    } catch (error) {
+      appLog(
+        'notifications_init_failed',
+        area: 'notifications',
+        data: {'error': errorKind(error)},
+      );
+      return null;
+    }
+  }
+
+  void _onTap(String? payload) {
+    final route = notificationRoute(payload);
+    if (route != null) _taps.add(route);
+  }
+}
+
+/// 앱의 예약 알림. bootstrap이 앱을 켤 때 초기화한 것으로 덮어쓴다.
+final appNotificationsProvider = Provider<AppNotifications>(
+  (ref) => AppNotifications(PluginNotificationClient()),
+);
