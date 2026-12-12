@@ -116,30 +116,31 @@ void main() {
     test('실행 중에 누른 알림은 정해 둔 꼴의 경로만 낸다', () async {
       final client = _FakeNotificationClient();
       final notifications = AppNotifications(client);
-      final taps = <String>[];
-      notifications.taps.listen(taps.add);
+      final taps = <(String, bool)>[];
+      notifications.taps.listen((tap) => taps.add((tap.route, tap.routed)));
       await notifications.initialize();
 
       client.onTap!('/tasks?task=5');
+      client.onTap!('/today');
       client.onTap!('/me');
       client.onTap!('https://example.invalid/today');
       await pumpEventQueue();
 
-      expect(taps, ['/tasks?task=5']);
+      expect(taps, [('/tasks?task=5', true), ('/today', true)]);
     });
 
-    test('경로가 없는 알림(아침 브리핑)은 02 홈으로 내고, 앱을 켠 때는 null이다', () async {
+    test('경로가 없는 알림(아침 브리핑)은 경로를 싣지 않은 02 홈으로 내고, 앱을 켠 때는 null이다', () async {
       final client = _FakeNotificationClient(launch: '');
       final notifications = AppNotifications(client);
-      final taps = <String>[];
-      notifications.taps.listen(taps.add);
+      final taps = <(String, bool)>[];
+      notifications.taps.listen((tap) => taps.add((tap.route, tap.routed)));
 
       expect(await notifications.initialize(), isNull);
       client.onTap!(null);
       client.onTap!('');
       await pumpEventQueue();
 
-      expect(taps, ['/today', '/today']);
+      expect(taps, [('/today', false), ('/today', false)]);
     });
 
     test('듣는 쪽이 생기기 전에 누른 알림은 마지막 하나를 처음 듣는 쪽에 낸다', () async {
@@ -150,10 +151,10 @@ void main() {
       client.onTap!('/today');
       client.onTap!('/tasks?task=7');
       final first = <String>[];
-      notifications.taps.listen(first.add);
+      notifications.taps.listen((tap) => first.add(tap.route));
       await pumpEventQueue();
       final second = <String>[];
-      notifications.taps.listen(second.add);
+      notifications.taps.listen((tap) => second.add(tap.route));
       await pumpEventQueue();
 
       expect(first, ['/tasks?task=7']);

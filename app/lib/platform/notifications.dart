@@ -19,16 +19,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// 마감 임박 알림 경로에서 할 일 id를 담는 쿼리 이름(`/tasks?task=<id>`).
-const notificationTaskParam = 'task';
-
 /// 할 일 [id]의 할 일 시트를 여는 03 할 일 경로(마감 임박 알림의 payload).
 String notificationTaskRoute(int id) {
   assert(id > 0, '할 일 id는 1부터다');
-  return '${Routes.tasks}?$notificationTaskParam=$id';
+  return Routes.tasksTaskSheet(id);
 }
 
-const _taskRoutePrefix = '${Routes.tasks}?$notificationTaskParam=';
+const _taskRoutePrefix = '${Routes.tasks}?${Routes.taskSheetParam}=';
 final _taskId = RegExp(r'^[1-9][0-9]*$');
 
 /// 알림 payload가 정해 둔 경로면 다시 만든 경로를, 아니면 null을 돌려준다. 받는 꼴은 02 홈(`/today`)과 03 할 일
@@ -228,20 +225,35 @@ class PluginNotificationClient implements NotificationClient {
   }
 }
 
+/// 앱이 켜져 있는 동안 누른 알림.
+final class NotificationTap {
+  const NotificationTap(this.route, {required this.routed});
+
+  /// 옮길 경로([notificationRoute]를 지난 것). 경로를 싣지 않는 아침 브리핑은 02 홈 경로다.
+  final String route;
+
+  /// 알림이 경로를 실었는지(할 일 시작·마감 임박). 아침 브리핑이면 false다.
+  final bool routed;
+}
+
 /// 앱의 예약 알림. 시작과 누른 알림의 경로를 맡고, 예약·지우기는 [client]를 그대로 쓴다.
 class AppNotifications {
   AppNotifications(this.client);
 
   final NotificationClient client;
 
-  late final _taps = StreamController<String>.broadcast(onListen: _flush);
+  late final _taps = StreamController<NotificationTap>.broadcast(
+    onListen: _flush,
+  );
 
-  /// 듣는 쪽이 없을 때 누른 알림의 경로. 처음 듣는 쪽이 생기면 낸다(마지막 하나만 둠).
-  String? _pendingTap;
+  /// 듣는 쪽이 없을 때 누른 알림. 처음 듣는 쪽이 생기면 낸다(마지막 하나만 둠).
+  NotificationTap? _pendingTap;
 
-  /// 앱이 켜져 있는 동안 누른 알림의 경로([notificationRoute]를 지난 것). 경로가 없는 알림(아침 브리핑)은 02 홈
-  /// 경로로 낸다. 듣는 쪽이 생기기 전에 누른 알림은 마지막 하나를 두었다가 처음 듣는 쪽에 낸다.
-  Stream<String> get taps => _taps.stream;
+  /// 앱이 켜져 있는 동안 누른 알림. 경로는 [notificationRoute]를 지난 것만 내고, 경로가 없는 알림(아침 브리핑)은
+  /// 02 홈 경로에 [NotificationTap.routed] false로 낸다. 듣는 쪽(라우터)이 생기기 전에 누른 알림은 마지막 하나를
+  /// 두었다가 처음 듣는 쪽에 낸다. 라우터가 첫 화면에 도착하기 전에 받은 알림은 라우터가 다시 두었다가 도착한 뒤
+  /// 옮긴다(`app/router.dart`).
+  Stream<NotificationTap> get taps => _taps.stream;
 
   /// 플러그인을 준비하고 앱을 켠 알림의 경로를 돌려준다. 알림으로 켜지지 않았거나 경로가 정해 둔 꼴이 아니면
   /// null이다. 실패하면 기록만 남기고 null이다(던지지 않음).
@@ -263,21 +275,25 @@ class AppNotifications {
 
   void _onTap(String? payload) {
     // 경로를 싣지 않는 알림은 아침 브리핑뿐이다. 플러그인은 Android에서 빈 문자열, iOS에서 null을 넘긴다.
-    final route = payload == null || payload.isEmpty
-        ? Routes.today
-        : notificationRoute(payload);
-    if (route == null) return;
-    if (_taps.hasListener) {
-      _taps.add(route);
+    final NotificationTap tap;
+    if (payload == null || payload.isEmpty) {
+      tap = const NotificationTap(Routes.today, routed: false);
+    } else if (notificationRoute(payload) case final route?) {
+      tap = NotificationTap(route, routed: true);
     } else {
-      _pendingTap = route;
+      return;
+    }
+    if (_taps.hasListener) {
+      _taps.add(tap);
+    } else {
+      _pendingTap = tap;
     }
   }
 
   void _flush() {
-    final route = _pendingTap;
+    final tap = _pendingTap;
     _pendingTap = null;
-    if (route != null) _taps.add(route);
+    if (tap != null) _taps.add(tap);
   }
 }
 
