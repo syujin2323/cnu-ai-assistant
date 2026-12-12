@@ -43,6 +43,22 @@ void main() {
     expect(Defaults.briefingTodayTaskMax, 5);
   });
 
+  test('알림: 7일, 기상 15분 뒤 브리핑, 시작 5분 전, 마감 24·3시간 전, 상한 6, 묶는 창 5분', () {
+    expect(Defaults.notifyHorizonDays, 7);
+    expect(Defaults.briefingAfterWakeMin, 15);
+    expect(Defaults.briefingFirstItemLeadMin, 60);
+    expect(Defaults.taskStartLeadMin, 5);
+    expect(Defaults.due24hLeadMin, 24 * 60);
+    expect(Defaults.due3hLeadMin, 3 * 60);
+    expect(Defaults.notifyCap, 6);
+    expect(Defaults.notifyPerTaskGapMin, 60);
+    expect(Defaults.notifyBundleWindowMin, 5);
+    expect(Defaults.iosScheduledNotificationLimit, 64);
+    // `notify` 규칙의 조용한 시간 23:30–08:00은 평소 취침·기상 시각과 같다.
+    expect(Defaults.quietStartMin, Defaults.bedtimeMin);
+    expect(Defaults.quietEndMin, Defaults.wakeMin + 24 * 60);
+  });
+
   test('종류별 기본 예상 시간과 길이 모르는 영상', () {
     expect(Defaults.estimateMinByKind, {
       TaskKind.assignment: 60,

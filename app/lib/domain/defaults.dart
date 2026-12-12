@@ -180,39 +180,50 @@ abstract final class Defaults {
 
   // 브리핑
 
-  /// 브리핑 시각 08:00(`notify` 규칙).
+  /// `notify` 규칙의 브리핑 시각 08:00. 아침 브리핑 알림은 이 값을 쓰지 않고 기상 [briefingAfterWakeMin]분
+  /// 뒤에 보낸다.
   static const int briefingMin = 480;
 
   /// 01 계획 '오늘 할 일'에 보이는 최대 수.
   static const int briefingTodayTaskMax = 5;
 
-  // 알림(재설계 예정. 새 코드에서 쓰지 않고 재설계 때 다시 본다, docs/architecture.md '알림')
+  // 알림(docs/architecture.md '알림', docs/screens.md '18 알림')
 
-  /// 마감 리마인더를 보내는 날(마감 며칠 전, 논리적 하루로 센다). D-3, D-1.
-  static const List<int> reminderDaysBefore = [3, 1];
+  /// 알림을 계획하는 날 수(오늘부터, 논리적 하루).
+  static const int notifyHorizonDays = 7;
 
-  /// D-3·D-1 리마인더 시각 20:00.
-  static const int reminderAtMin = 1200;
+  /// 아침 브리핑 알림은 평소 기상 시각 이만큼(분) 뒤에 보낸다.
+  static const int briefingAfterWakeMin = 15;
 
-  /// 마감 당일 알림은 마감 이만큼(분) 전에 보낸다(3시간).
-  static const int dueTodayLeadMin = 180;
+  /// 첫 일정이 아침 브리핑 시각부터 이만큼(분) 안에 시작하면 아침 브리핑을 첫 일정 이만큼 전에 보낸다.
+  static const int briefingFirstItemLeadMin = 60;
 
-  /// 확정 블록과 일정의 시작 알림은 시작 이만큼(분) 전에 보낸다.
-  static const int startLeadMin = 10;
+  /// 할 일 시작 알림은 확정 블록 시작 이만큼(분) 전에 보낸다.
+  static const int taskStartLeadMin = 5;
 
-  /// 알림 하루 상한(브리핑과 마감 당일 알림은 세지 않는다, `notify` 규칙).
+  /// 마감 임박 알림은 마감 이만큼(분) 전에 보낸다(24시간 전).
+  static const int due24hLeadMin = 24 * 60;
+
+  /// 마감 임박 알림은 마감 이만큼(분) 전에 보낸다(3시간 전).
+  static const int due3hLeadMin = 3 * 60;
+
+  /// 논리적 하루에 보내는 할 일 시작·마감 임박 알림 수(아침 브리핑은 세지 않는다, `notifyDailyCap`의 기본값).
   static const int notifyCap = 6;
 
-  /// 조용한 시간 시작 23:30(`notify` 규칙).
+  /// `notify` 규칙의 조용한 시간 시작 23:30. 알림의 방해 금지는 `notifyBedMin`(기본 [bedtimeMin])부터다.
   static const int quietStartMin = 1410;
 
-  /// 조용한 시간 끝 다음 날 07:00(자정을 넘으므로 420 + 1440).
-  static const int quietEndMin = 1860;
+  /// `notify` 규칙의 조용한 시간 끝 다음 날 08:00(자정을 넘으므로 480 + 1440). 알림의 방해 금지는
+  /// `notifyWakeMin`(기본 [wakeMin])까지다.
+  static const int quietEndMin = 1920;
 
-  /// 이 길이(분)의 같은 창에 보낼 알림이 둘 이상이면 하나로 묶는다.
-  static const int notifyBundleWindowMin = 30;
+  /// 같은 할 일의 알림이 이 길이(분) 안에 둘 이상이면 우선순위가 높은 것만 보낸다.
+  static const int notifyPerTaskGapMin = 60;
 
-  /// iOS에 예약해 두는 알림 수(발화 시각이 가까운 순).
+  /// 이 길이(분) 안에 보낼 알림이 둘 이상이면 하나로 묶는다.
+  static const int notifyBundleWindowMin = 5;
+
+  /// iOS에 예약해 두는 알림 수(발화 시각이 가까운 순). 두 OS 모두 이만큼만 예약한다.
   static const int iosScheduledNotificationLimit = 64;
 
   // 폰 DB
