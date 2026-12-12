@@ -1,4 +1,4 @@
-// 03 할 일의 LMS 정보 시트 테스트. docs/screens.md '03 할 일'.
+// LMS 정보 시트 테스트. docs/screens.md '10 나'.
 
 import 'package:cnu_ai_assistant/app/theme.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
@@ -64,23 +64,24 @@ void main() {
         LmsStatusKind.connectionFailed,
         'LMS에 연결할 수 없어요',
         '정해진 시간마다 · 연결되면 바로',
-        LmsSheetAction.account,
-        'LMS 계정 보기',
+        null,
+        null,
+      ),
+      (
+        LmsStatusKind.offline,
+        '인터넷에 연결되지 않았어요',
+        '정해진 시간마다 · 연결되면 바로',
+        null,
+        null,
       ),
       (
         LmsStatusKind.maintenance,
         'LMS가 점검 중이거나 응답하지 않아요',
         '정해진 시간마다',
-        LmsSheetAction.account,
-        'LMS 계정 보기',
+        null,
+        null,
       ),
-      (
-        LmsStatusKind.paused,
-        'LMS 연동을 잠시 멈췄어요',
-        '멈춤',
-        LmsSheetAction.account,
-        'LMS 계정 보기',
-      ),
+      (LmsStatusKind.paused, 'LMS 연동을 잠시 멈췄어요', '멈춤', null, null),
       (
         LmsStatusKind.beforeLogin,
         'LMS에 로그인하지 않았어요',
@@ -107,6 +108,11 @@ void main() {
       expect(find.text('받은 LMS 할 일'), findsOneWidget);
       expect(find.text('4개'), findsOneWidget);
       expect(find.text(AppStrings.unofficialReadOnly), findsOneWidget);
+      if (label == null) {
+        // 10 나 › LMS 계정에서 열어 [LMS 계정 보기]를 두지 않는다.
+        expect(find.byType(FilledButton), findsNothing, reason: '$kind');
+        continue;
+      }
       await tester.tap(find.text(label));
       expect(actions, [action], reason: '$kind');
     }

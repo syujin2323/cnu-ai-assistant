@@ -1,6 +1,6 @@
 // 03 할 일(할 일 탭 `/tasks`). docs/screens.md '03 할 일'.
 //
-// LMS 상태 줄, 탭 [주간 N | 전체 N], 'LMS만' 칩과 정렬 [마감순 | 분류별], 요약 줄(있을 때),
+// '다시 로그인' 칩, 탭 [주간 N | 전체 N], 'LMS만' 칩과 정렬 [마감순 | 분류별], 요약 줄(있을 때),
 // 묶음과 줄, 빈 화면이다. 보일 것은 [taskListProvider](`domain/task_list.dart`)가 주고, 이 화면은 그리기와
 // 탭·칩·정렬·끝내기만 한다. 모양은 최종 프로토타입(03 할 일)을 따른다.
 // - 'LMS만'은 개인 할 일 줄을 제자리에서 접고, 끄면 그 자리에서 다시 편다(줄은 목록에 남아 있음).
@@ -10,7 +10,8 @@
 // - 줄을 누르면 작은 할 일 시트를 연다([openTaskSheet], docs/screens.md '할 일 시트').
 // - 남은 할 일 아래 '완료 N' 묶음은 접힌 채로 시작하고 머리를 누르면 편다. 끝낸 줄의 동그라미를 다시 누르면 남은
 //   일로 돌리고 되돌리기 토스트를 띄운다(LMS가 끝냈다고 알려 준 일은 돌릴 수 없음).
-// - LMS 상태 줄을 누르면 LMS 정보 시트, 다시 로그인이 필요하면 칩이 다시 로그인 화면을 연다.
+// - LMS 상태 줄은 두지 않고, 다시 로그인이 필요할 때만 칩을 두어 누르면 다시 로그인 화면을 연다(docs/decisions.md
+//   2026-12-12 '03 할 일의 LMS 상태 줄을 빼고 LMS 정보 시트는 10 나에서 연다').
 // 처음 열 탭은 `/tasks?tab=all`처럼 받는다(`Routes.tasksTab`). 01 계획의 '할 일 전체 보기'가 [TaskListTab.all]로
 // 연다. 화면에서 탭을 바꾸면 주소의 탭도 바꿔, 같은 탭으로 다시 열어도 그 탭이 열리게 한다. 문구는 디자인 전 임시
 // 문구다.
@@ -35,7 +36,6 @@ import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
-import 'package:cnu_ai_assistant/domain/models/sync_run.dart';
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/weekly.dart';
 import 'package:cnu_ai_assistant/domain/task_list.dart';
@@ -48,7 +48,6 @@ import 'package:cnu_ai_assistant/features/tasks/record_comparison_controller.dar
 import 'package:cnu_ai_assistant/features/tasks/task_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/week_pin_actions.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_controller.dart';
-import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:flutter/semantics.dart';
@@ -256,11 +255,18 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
             bottom: MediaQuery.paddingOf(context).bottom + AppSpace.s24,
           ),
           children: [
-            if (status != null)
+            // LMS 상태 줄은 두지 않고, 다시 로그인이 필요할 때만 칩을 둔다(02 홈과 같음).
+            if (status != null && status.kind == LmsStatusKind.reloginNeeded)
               _padded(
                 Rise(
                   delay: const Duration(milliseconds: 50),
-                  child: _LmsLine(status: status),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: LmsReloginChip(
+                      status: status,
+                      onTap: () => openRelogin(context, ref),
+                    ),
+                  ),
                 ),
               ),
             _padded(const LmsSystemBandSlot(directAdd: DirectAddKind.task)),
@@ -460,43 +466,6 @@ void _openAdd(BuildContext context) => unawaited(
     extra: const AssistantArgs(form: DirectAddKind.task),
   ),
 );
-
-/// LMS 상태 줄. 다시 로그인이 필요하면 칩이 다시 로그인 화면을 열고, 그 밖에는 누르면 LMS 정보 시트를 연다.
-class _LmsLine extends ConsumerWidget {
-  const _LmsLine({required this.status});
-
-  final LmsStatus status;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (status.kind == LmsStatusKind.reloginNeeded) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: LmsReloginChip(
-          status: status,
-          onTap: () => openRelogin(context, ref),
-        ),
-      );
-    }
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: LmsStatusLine(
-        status: status,
-        busy: ref.watch(lmsSyncingProvider).value ?? false,
-        onTap: () => unawaited(
-          openLmsInfoSheet(
-            context,
-            ref,
-            onRefresh: () => ref
-                .read(syncCoordinatorProvider)
-                .run(trigger: SyncTrigger.manual, scope: SyncScope.list),
-          ),
-        ),
-        tapHint: '자세히 보기',
-      ),
-    );
-  }
-}
 
 /// 탭 [주간 N | 전체 N]. 고른 쪽 뒤의 표시가 옮겨 간다. 화면 읽기 프로그램에는 '주간 할 일 N개'처럼 읽는다
 /// ('주간 N개'만으로는 무엇의 수인지 알기 어려워서).

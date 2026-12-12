@@ -2,9 +2,9 @@
 //
 // 상태 줄은 아이콘과 문구 한 줄이다(최종 프로토타입: 12pt 글자). 연동됨·데모는 새로 고침 아이콘, 연결 실패는
 // 경고 아이콘과 경고색, 다시 로그인 필요는 강조색, 그 밖은 안내 아이콘과 보조 글자색이다. 다시 로그인이 필요하면
-// 강조색 칩([LmsReloginChip])으로 그린다. 누르면 하는 일은 화면마다 달라(01 계획은 새로 고침, 03 할 일은
-// LMS 정보 시트) 부르는 화면이 정한다. 상태는 `lmsStatusProvider`(`app/providers.dart`)가 준다. 글자를 키우면
-// 줄을 바꾼다.
+// 강조색 칩([LmsReloginChip])으로 그린다. 상태 줄은 01 계획이 두고 누르면 하는 일도 그 화면이 정한다. 칩은
+// 01 계획·02 홈·03 할 일이 두고 누르면 다시 로그인 화면을 연다. 상태는 `lmsStatusProvider`(`app/providers.dart`)가
+// 준다. 글자를 키우면 줄을 바꾼다.
 
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
