@@ -4,9 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- 알림 권한과 예약 알림 (docs/architecture.md '플랫폼 프로젝트 설정', '알림').
-         알림은 재설계 예정이라 권한은 그대로 두고 재설계 때 다시 정한다. 정확한 알람 권한은 두지 않는다.
-         USE_EXACT_ALARM은 Play 신고와 심사가, SCHEDULE_EXACT_ALARM은 Android 14부터 사용자 허용이 필요하고
-         지금 코드는 정확한 알람을 쓰지 않는다
+         POST_NOTIFICATIONS는 Android 13부터 실행 중에 묻고(lib/platform/notifications.dart), RECEIVE_BOOT_COMPLETED는
+         재부팅 뒤 예약을 되살리는 리시버가 쓴다. 정확한 알람 권한은 두지 않는다. USE_EXACT_ALARM은 Play 신고와 심사가,
+         SCHEDULE_EXACT_ALARM은 Android 14부터 사용자 허용이 필요하고 예약은 부정확 예약(inexactAllowWhileIdle)만 쓴다
          (docs/decisions.md 2026-11-15 '첫 테스터 release에 네이티브 바닥을 미리 넣는다'). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

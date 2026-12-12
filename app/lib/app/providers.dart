@@ -139,7 +139,6 @@ class AppModeController extends Notifier<AppMode> {
     final preferences = ref.read(sharedPreferencesProvider);
     await preferences.setString(PrefKeys.demoEntry, entry.name);
     await preferences.setString(PrefKeys.appMode, AppMode.demo.name);
-    // (알림은 재설계 예정) 재설계 때 다시 본다. 그전까지 여기에 알림 코드를 붙이지 않는다.
     if (!ref.mounted) return;
     state = AppMode.demo;
   }
@@ -170,7 +169,6 @@ class AppModeController extends Notifier<AppMode> {
     await _closeQuietly(demoDatabase);
     await preferences.setString(PrefKeys.appMode, AppMode.real.name);
     await preferences.remove(PrefKeys.demoEntry);
-    // (알림은 재설계 예정) 재설계 때 다시 본다. 그전까지 여기에 알림 코드를 붙이지 않는다.
     if (ref.mounted) state = AppMode.real;
     return Ok(entry);
   }

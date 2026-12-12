@@ -1,0 +1,168 @@
+// 예약 알림 테스트. docs/architecture.md '알림'.
+//
+// payload 검사, 앱을 켠 알림과 실행 중에 누른 알림의 경로 넘기기, 초기화 실패를 본다. 플러그인 대신 정한 값을
+// 돌려주는 가짜를 쓴다.
+
+import 'package:cnu_ai_assistant/domain/notification_plan.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 앱을 켠 payload를 정해 두고, 초기화에서 받은 누름 처리기를 테스트가 부르게 하는 가짜.
+class _FakeNotificationClient implements NotificationClient {
+  _FakeNotificationClient({this.launch, this.failInitialize = false});
+
+  final String? launch;
+  final bool failInitialize;
+  void Function(String? payload)? onTap;
+
+  @override
+  Future<void> initialize({
+    required void Function(String? payload) onTap,
+  }) async {
+    if (failInitialize) throw StateError('합성');
+    this.onTap = onTap;
+  }
+
+  @override
+  Future<String?> launchPayload() async => launch;
+
+  @override
+  Future<bool> permitted() async => false;
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<void> schedule(PlannedNotification notification) async {}
+
+  @override
+  Future<Set<int>> pendingIds() async => {};
+
+  @override
+  Future<Set<int>> activeIds() async => {};
+
+  @override
+  Future<void> cancel(int id) async {}
+
+  @override
+  Future<void> cancelAll() async {}
+}
+
+void main() {
+  group('경로 검사', () {
+    test('02 홈과 03 할 일, 할 일 id를 붙인 03 할 일만 받는다', () {
+      expect(notificationRoute('/today'), '/today');
+      expect(notificationRoute('/tasks'), '/tasks');
+      expect(notificationRoute('/tasks?task=12'), '/tasks?task=12');
+      expect(notificationTaskRoute(12), '/tasks?task=12');
+    });
+
+    test('다른 경로·쿼리, 바깥 주소, 잘못된 id는 버린다', () {
+      for (final payload in [
+        null,
+        '',
+        '/',
+        '/briefing',
+        '/onboarding',
+        '/tasks/3',
+        '/today/day/2026-12-12',
+        '/today?from=week',
+        '/tasks?tab=all',
+        '/tasks?task=0',
+        '/tasks?task=-1',
+        '/tasks?task=abc',
+        '/tasks?task=1&task=2',
+        '/tasks?task=1&tab=all',
+        '/today#top',
+        'https://example.invalid/today',
+        '//example.invalid/today',
+        'today',
+        '/tasks/../today',
+        '/to%64ay',
+        '/tasks%3Ftask=1',
+        '/today?',
+        '/tasks?task=0x1F',
+        '/tasks?task=+5',
+        '/tasks?task=%205',
+        '/tasks?task=05',
+        '/tasks?task=99999999999999999999',
+      ]) {
+        expect(notificationRoute(payload), isNull, reason: '$payload');
+      }
+    });
+  });
+
+  group('누른 알림', () {
+    test('앱을 켠 알림의 경로를 돌려주고, 정해 둔 꼴이 아니면 null이다', () async {
+      expect(
+        await AppNotifications(_FakeNotificationClient(launch: '/tasks?task=3'))
+            .initialize(),
+        '/tasks?task=3',
+      );
+      expect(
+        await AppNotifications(_FakeNotificationClient(launch: '/briefing'))
+            .initialize(),
+        isNull,
+      );
+      expect(
+        await AppNotifications(_FakeNotificationClient()).initialize(),
+        isNull,
+      );
+    });
+
+    test('실행 중에 누른 알림은 정해 둔 꼴의 경로만 낸다', () async {
+      final client = _FakeNotificationClient();
+      final notifications = AppNotifications(client);
+      final taps = <String>[];
+      notifications.taps.listen(taps.add);
+      await notifications.initialize();
+
+      client.onTap!('/tasks?task=5');
+      client.onTap!('/me');
+      client.onTap!('https://example.invalid/today');
+      await pumpEventQueue();
+
+      expect(taps, ['/tasks?task=5']);
+    });
+
+    test('경로가 없는 알림(아침 브리핑)은 02 홈으로 내고, 앱을 켠 때는 null이다', () async {
+      final client = _FakeNotificationClient(launch: '');
+      final notifications = AppNotifications(client);
+      final taps = <String>[];
+      notifications.taps.listen(taps.add);
+
+      expect(await notifications.initialize(), isNull);
+      client.onTap!(null);
+      client.onTap!('');
+      await pumpEventQueue();
+
+      expect(taps, ['/today', '/today']);
+    });
+
+    test('듣는 쪽이 생기기 전에 누른 알림은 마지막 하나를 처음 듣는 쪽에 낸다', () async {
+      final client = _FakeNotificationClient();
+      final notifications = AppNotifications(client);
+      await notifications.initialize();
+
+      client.onTap!('/today');
+      client.onTap!('/tasks?task=7');
+      final first = <String>[];
+      notifications.taps.listen(first.add);
+      await pumpEventQueue();
+      final second = <String>[];
+      notifications.taps.listen(second.add);
+      await pumpEventQueue();
+
+      expect(first, ['/tasks?task=7']);
+      expect(second, isEmpty);
+    });
+
+    test('초기화가 실패하면 던지지 않고 null이다', () async {
+      final notifications = AppNotifications(
+        _FakeNotificationClient(launch: '/today', failInitialize: true),
+      );
+
+      expect(await notifications.initialize(), isNull);
+    });
+  });
+}

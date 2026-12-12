@@ -7,8 +7,8 @@
 //
 // 서버 주소, Firebase 초기화, 폰 DB 열기, shared_preferences·날짜 형식·화면 방향 준비가 실패하거나 예상하지
 // 못한 오류가 나면 [BootFailed]를 돌려주고, main은 앱 대신 20 시스템의 시작 실패 화면을 띄운다(OS 시작 화면에서
-// 멈추지 않게). App Check 활성화, Remote Config의 세 단계, 시작 작업 안의 DB 읽기·쓰기 실패는 기록만 남기고
-// 앱을 띄우며, 데모 DB를 열지 못하면 데모를 버리고 실제 모드로 연다. 함께 시작한 준비(화면 방향·
+// 멈추지 않게). App Check 활성화, Remote Config의 세 단계, 시작 작업 안의 DB 읽기·쓰기 실패, 예약 알림 준비
+// 실패는 기록만 남기고 앱을 띄우며, 데모 DB를 열지 못하면 데모를 버리고 실제 모드로 연다. 함께 시작한 준비(화면 방향·
 // shared_preferences·날짜 형식)는 만들자마자 `ignore()`해, 앞 단계를 기다리는 사이 실패해도 잡히지 않은 오류로
 // 먼저 알리지 않는다(뒤의 await가 그 오류를 받아 시작 실패로 다룬다). 시작이 실패하면 [_settle]로 남은 준비가
 // 끝나기를 기다린 뒤 돌려준다. Remote Config `fetchAndActivate()`([fetchRemoteConfigAfterLaunch])와 보관 기간이
@@ -21,6 +21,7 @@ import 'package:cnu_ai_assistant/app/config.dart';
 import 'package:cnu_ai_assistant/app/crash_reports.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/features/today/lms_urgent_watcher.dart';
 import 'package:cnu_ai_assistant/app/startup.dart';
 import 'package:cnu_ai_assistant/app/startup_failure.dart';
@@ -32,6 +33,7 @@ import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/firebase_options.dart';
 import 'package:cnu_ai_assistant/lms/sync_triggers.dart';
 import 'package:cnu_ai_assistant/platform/background.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:cnu_ai_assistant/platform/push.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -85,6 +87,9 @@ Future<BootOutcome> bootstrap() async {
   ])..ignore();
   final preferences = SharedPreferences.getInstance()..ignore();
   final dateFormatting = initializeDateFormatting('ko')..ignore();
+  // 예약 알림의 플러그인 준비. 던지지 않고, 앱을 켠 알림의 경로를 라우터에 넘기려고 컨테이너를 만들기 전에 기다린다.
+  final notifications = AppNotifications(PluginNotificationClient());
+  final notificationLaunch = notifications.initialize();
 
   AppDatabase? realDb;
   ProviderContainer? container;
@@ -114,10 +119,20 @@ Future<BootOutcome> bootstrap() async {
       secureStorage: appSecureStorage,
     );
 
+    // 플러그인이 답하지 않아도 시작을 막지 않는다(알림으로 켠 경로만 잃고 앱을 열 때와 같음).
+    final launchPayload = await notificationLaunch.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        appLog('notifications_init_timeout', area: 'notifications');
+        return null;
+      },
+    );
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         realDatabaseProvider.overrideWithValue(realDb),
+        appNotificationsProvider.overrideWithValue(notifications),
+        launchPayloadProvider.overrideWithValue(launchPayload),
       ],
     );
     // 잡히지 않은 오류를 오류 보고로도 보내고, 개인정보 처리 안내 동의에 맞춰 켜고 끈다(app/crash_reports.dart).
