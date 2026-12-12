@@ -1046,7 +1046,7 @@ class _WeekBar extends StatelessWidget {
     final over = week.quotaMin > week.availableMin;
     final whole = math.max(1, math.max(week.quotaMin, week.availableMin));
     final done = weekDoneText(week);
-    // 요약 줄 대신 이 막대가 이번 주 합계를 알리므로, 값이 바뀌면 화면 읽기가 다시 읽는다.
+    // 주간 탭에서 이번 주 합계를 알리는 곳은 이 막대뿐이라, 값이 바뀌면 화면 읽기가 다시 읽게 한다.
     return Semantics(
       container: true,
       liveRegion: true,
