@@ -336,12 +336,8 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
     final permitted = ref.watch(notificationPermittedProvider).value;
     final on = settings?.notifyEnabled ?? AppSettings.defaults.notifyEnabled;
     final editable = settings != null && on;
-    // 흐린 줄은 줄마다 읽기 도구의 노드를 두고 바꿀 수 없다고 알린다.
-    Widget dim(Widget row) => Semantics(
-      container: true,
-      enabled: on ? null : false,
-      child: Opacity(opacity: on ? 1 : .4, child: row),
-    );
+    // 흐린 줄은 읽기 도구에도 바꿀 수 없다고 알린다(MeRow의 `disabled`, MeSwitchRow는 `onChanged`가 null).
+    Widget dim(Widget row) => Opacity(opacity: on ? 1 : .4, child: row);
     return MeGroup(
       title: '알림',
       children: [
@@ -372,6 +368,7 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
             sub:
                 '이 시각까지는 알림을 보내지 않고, ${Defaults.briefingAfterWakeMin}분 뒤 아침 브리핑을 보내요',
             value: settings == null ? null : hhmmText(settings.notifyWakeMin),
+            disabled: !on,
             onTap: editable
                 ? () => _pickTime(
                     context,
@@ -388,6 +385,7 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
             label: '평소 취침 시각',
             sub: '이 시각부터는 알림을 보내지 않아요',
             value: settings == null ? null : hhmmText(settings.notifyBedMin),
+            disabled: !on,
             onTap: editable
                 ? () => _pickTime(
                     context,
@@ -426,6 +424,7 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
             label: '하루 최대 알림 수',
             sub: '아침 브리핑은 세지 않아요',
             value: settings == null ? null : '${settings.notifyDailyCap}회',
+            disabled: !on,
             onTap: editable
                 ? () => _pickCap(context, ref, settings.notifyDailyCap)
                 : null,
@@ -435,13 +434,16 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
     );
   }
 
-  /// 앱이 아직 알림 권한을 물은 적이 없으면(`notifyPermissionAskedAt`) 그 시각을 적고 OS 권한 창을 띄운다. 허용하지
-  /// 않아도 설정을 열지 않는다. 이미 물었는데 권한이 없으면 이 앱의 OS 알림 설정을 열고, 열지 못하면 어디서 켜는지
-  /// 토스트로 알린다. 허용하면 바로 예약을 맞춘다.
+  /// 앱이 아직 알림 권한을 물은 적이 없으면(`notifyPermissionAskedAt`) 그 시각을 적고 OS 권한 창을 띄운다. 그래도
+  /// 권한이 없으면(창에서 허용하지 않음, OS가 창을 띄우지 않음) 설정을 열지 않고 어디서 켜는지 토스트로 알린다. 이미
+  /// 물었는데 권한이 없으면 이 앱의 OS 알림 설정을 열고, 열지 못하면 같은 토스트를 띄운다. 허용하면 바로 예약을 맞춘다.
   Future<void> _enablePermission(AppSettings settings) async {
     final client = ref.read(appNotificationsProvider).client;
     final toast = ref.read(toastControllerProvider.notifier);
     final scheduler = ref.read(notificationSchedulerProvider);
+    void showWhere() => toast.show(
+      '폰 설정 › 알림에서 ${withJosa(AppStrings.appName, Josa.eulReul)} 켜 주세요',
+    );
     setState(() => _enabling = true);
     try {
       if (settings.notifyPermissionAskedAt == null) {
@@ -450,11 +452,13 @@ class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
           SettingKeys.notifyPermissionAskedAt,
           ref.read(clockProvider).now(),
         );
-        if (await client.requestPermission()) unawaited(scheduler.sync());
+        if (await client.requestPermission()) {
+          unawaited(scheduler.sync());
+        } else {
+          showWhere();
+        }
       } else if (!await client.openSettings()) {
-        toast.show(
-          '폰 설정 › 알림에서 ${withJosa(AppStrings.appName, Josa.eulReul)} 켜 주세요',
-        );
+        showWhere();
       }
     } catch (error) {
       appLog(
