@@ -94,6 +94,7 @@ class MeRow extends StatelessWidget {
     this.alert = false,
     this.accent = false,
     this.chevron = true,
+    this.disabled = false,
     this.semanticsLabel,
   });
 
@@ -118,6 +119,10 @@ class MeRow extends StatelessWidget {
 
   /// 누를 수 있을 때 오른쪽 화살표를 둘지.
   final bool chevron;
+
+  /// 평소에는 누를 수 있지만 지금은 꺼져 있는지(묶음의 다른 설정이 꺼서 흐리게 둔 줄). 읽기 도구에 바꿀 수
+  /// 없다고 알린다. 누를 수 없게 하는 것은 [onTap]이 null인 것이다.
+  final bool disabled;
 
   /// 읽기 도구 문구. 없으면 제목·설명·값을 잇는다.
   final String? semanticsLabel;
@@ -150,10 +155,14 @@ class MeRow extends StatelessWidget {
         ],
       ],
     );
+    // 줄마다 따로 읽히고(묶음 제목·옆 줄과 합쳐지지 않음), 누를 수 있는 줄은 자기 누르기 동작을 가진다.
     return Semantics(
+      container: true,
       button: onTap != null,
+      enabled: disabled ? false : null,
       label: semanticsLabel ?? [label, ?sub, ?value].join(', '),
       excludeSemantics: true,
+      onTap: onTap,
       child: Press(
         enabled: onTap != null,
         child: InkWell(onTap: onTap, child: row),
@@ -190,6 +199,7 @@ class MeSwitchRow extends StatelessWidget {
     final onChanged = this.onChanged;
     final toggle = onChanged == null ? null : () => onChanged(!value);
     return Semantics(
+      container: true,
       toggled: value,
       enabled: onChanged != null,
       label: [label, ?sub].join(', '),

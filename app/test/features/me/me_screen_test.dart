@@ -567,8 +567,27 @@ void main() {
       );
       final app = await pumpMe(tester, notifications: client);
 
-      await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+      // 읽기 도구에서 [켜기]는 묶음 제목·알림 전체와 합쳐지지 않은 자기 노드이고, 누르면 권한 창을 띄운다.
+      final semantics = tester.ensureSemantics();
+      await scrollTo(tester, find.text('알림 권한이 꺼져 있어요'));
+      final node = tester.getSemantics(
+        find.widgetWithText(MeRow, '알림 권한이 꺼져 있어요'),
+      );
+      expect(
+        node,
+        isSemantics(
+          label: '알림 권한이 꺼져 있어요, 켜기',
+          isButton: true,
+          hasTapAction: true,
+          isHeader: false,
+          hasToggledState: false,
+        ),
+      );
+      tester.semantics.tap(find.semantics.byLabel('알림 권한이 꺼져 있어요, 켜기'));
+      await tester.pumpAndSettle();
+      semantics.dispose();
       expect(client.requests, 1);
+      expect((await readSettings(app.db)).notifyEnabled, isTrue);
       expect(client.settingsOpened, 0);
       expect(find.text('알림 권한이 꺼져 있어요'), findsNothing);
       // 앱이 물은 시각을 적어 첫 확정 뒤의 안내 시트를 띄우지 않는다.
@@ -578,25 +597,30 @@ void main() {
     });
 
     testWidgets(
-      '권한 창에서 허용하지 않으면 그대로 두고, 이미 물었으면 OS 알림 설정을 열며 열지 못하면 켜는 곳을 알린다',
+      '권한 창 뒤에도 권한이 없으면 켜는 곳을 알리고, 이미 물었으면 OS 알림 설정을 열며 열지 못하면 켜는 곳을 알린다',
       (tester) async {
         final client = FakeNotificationClient(allowed: false);
         final app = await pumpMe(tester, notifications: client);
+        final where = find.text('폰 설정 › 알림에서 ${AppStrings.appName}를 켜 주세요');
 
+        // 권한 창에서 허용하지 않았거나 OS가 창을 띄우지 않았으면 켜는 곳을 알린다.
         await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
         expect(client.requests, 1);
         expect(client.settingsOpened, 0);
+        expect(where, findsOneWidget);
+        app.container.read(toastControllerProvider.notifier).hide();
+        await tester.pumpAndSettle();
+        expect(where, findsNothing);
 
         await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
         expect(client.requests, 1);
         expect(client.settingsOpened, 1);
 
+        expect(where, findsNothing);
+
         client.settingsOpen = false;
         await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
-        expect(
-          find.text('폰 설정 › 알림에서 ${AppStrings.appName}를 켜 주세요'),
-          findsOneWidget,
-        );
+        expect(where, findsOneWidget);
 
         await app.dispose(tester);
       },
