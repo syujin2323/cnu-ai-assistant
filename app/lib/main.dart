@@ -12,6 +12,7 @@ import 'package:cnu_ai_assistant/app/app.dart';
 import 'package:cnu_ai_assistant/app/app_binding.dart';
 import 'package:cnu_ai_assistant/app/bootstrap.dart';
 import 'package:cnu_ai_assistant/app/logging.dart';
+import 'package:cnu_ai_assistant/app/notification_scheduler.dart';
 import 'package:cnu_ai_assistant/features/system/startup_error_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +31,8 @@ Future<void> _launch() async {
       runApp(
         UncontrolledProviderScope(container: container, child: const RootApp()),
       );
+      // 알림 예약을 지금 계획에 맞추고, 그 뒤로는 계기마다 다시 맞춘다(app/notification_scheduler.dart).
+      listenNotificationSchedule(container);
       // 화면은 기다리지 않는다. 앱 열기 계기의 동기화와 LMS 설정 읽기는 이것이 끝난 뒤에 시작한다.
       unawaited(fetchRemoteConfigAfterLaunch(container));
       // 보관 기간이 지난 기록 정리도 화면이 기다리지 않는다.

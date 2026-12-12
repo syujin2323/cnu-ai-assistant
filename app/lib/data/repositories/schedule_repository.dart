@@ -3,7 +3,8 @@
 //
 // 수업 칸과 고정 일정은 매주 되풀이하므로 모두 읽는다. 수업 예외는 [start]의 전날부터 [end]의 날짜까지 읽고
 // (자정을 넘는 수업이 전날 날짜에 묶이므로), 일정과 블록은 [start]–[end]와 겹치는 것만 읽는다(모든 상태의
-// 블록. 빈 시간 계산은 확정·완료 블록만 뺀다). 표의 시각 열은 그 순간의 UTC 문자열로 저장되고 견줄 값은
+// 블록. 빈 시간 계산은 확정·완료 블록만 뺀다). 알림 계획은 남은 할 일의 블록을 범위 밖 것까지 함께 읽는다
+// ([read]의 `blocksOf`). 표의 시각 열은 그 순간의 UTC 문자열로 저장되고 견줄 값은
 // 변환기를 거치지 않으므로 [kstToUtc]로 바꿔 넘긴다. 이 저장소는 읽기만 하고, 각 표의 쓰기는 그 표의
 // 저장소가 한다.
 
@@ -20,16 +21,18 @@ class ScheduleRepository {
 
   final AppDatabase _db;
 
-  /// [start]부터 [end] 전까지(한국 시각)에 걸친 일정을 한 트랜잭션에서 한 번 읽는다. 배치 엔진이 쓴다.
-  /// [end]가 [start]보다 늦지 않으면 [ArgumentError]다.
+  /// [start]부터 [end] 전까지(한국 시각)에 걸친 일정을 한 트랜잭션에서 한 번 읽는다. 배치 엔진과 알림 계획이
+  /// 쓴다. [blocksOf]의 할 일 블록은 범위 밖 것(지난 블록 등)도 넣는다. [end]가 [start]보다 늦지 않으면
+  /// [ArgumentError]다.
   Future<Result<Schedule>> read({
     required DateTime start,
     required DateTime end,
+    Set<int> blocksOf = const {},
   }) {
     _checkRange(start, end);
     return guardStorage(
       'schedule.read',
-      () => _db.transaction(() => _read(start, end)),
+      () => _db.transaction(() => _read(start, end, blocksOf: blocksOf)),
     );
   }
 
@@ -55,7 +58,11 @@ class ScheduleRepository {
         .asyncMap((_) => _read(start, end));
   }
 
-  Future<Schedule> _read(DateTime start, DateTime end) async {
+  Future<Schedule> _read(
+    DateTime start,
+    DateTime end, {
+    Set<int> blocksOf = const {},
+  }) async {
     final from = kstToUtc(start);
     final to = kstToUtc(end);
     final firstDate = isoDate(DateTime(start.year, start.month, start.day - 1));
@@ -84,11 +91,14 @@ class ScheduleRepository {
             .get();
     final planBlocks =
         await (_db.select(_db.planBlocks)
-              ..where(
-                (t) =>
+              ..where((t) {
+                final inRange =
                     t.startAt.isSmallerThanValue(to) &
-                    t.endAt.isBiggerThanValue(from),
-              )
+                    t.endAt.isBiggerThanValue(from);
+                return blocksOf.isEmpty
+                    ? inRange
+                    : inRange | t.taskId.isIn(blocksOf);
+              })
               ..orderBy([(t) => OrderingTerm(expression: t.id)]))
             .get();
     return Schedule(

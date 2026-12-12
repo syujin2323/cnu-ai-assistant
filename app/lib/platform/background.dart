@@ -7,10 +7,12 @@
 // [runBackgroundSync]가 그 엔진에서 Firebase → 폰 DB → provider → Remote Config(`fetchAndActivate`)를 다시 준비한
 // 뒤 갱신(`list`)을 `SyncCoordinator.run(trigger: background)`으로 부른다. LMS를 부를지는 코디네이터가 정한다(원격
 // 스위치, 데모 모드, 업데이트 필요, `settings`의 LMS 상태, 호출 예산). 쓴 결과는 폰 DB로만 전해지므로 앱으로 돌아올
-// 때 `LmsAutoSync`가 화면의 스트림을 다시 읽게 한다. 같은 파일을 두 엔진이 함께 쓰는 충돌은 WAL·`busy_timeout`·
+// 때 `LmsAutoSync`가 화면의 스트림을 다시 읽게 한다. 동기화가 끝나면 알림 예약도 폰 DB에 맞춘다(`NotificationScheduler`,
+// docs/architecture.md '알림'). 같은 파일을 두 엔진이 함께 쓰는 충돌은 WAL·`busy_timeout`·
 // `sync_lease`가 막는다. 서버 신호 푸시(FCM)는 따로 붙인다.
 
 import 'package:cnu_ai_assistant/app/logging.dart';
+import 'package:cnu_ai_assistant/app/notification_scheduler.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
@@ -20,6 +22,7 @@ import 'package:cnu_ai_assistant/domain/models/sync_run.dart';
 import 'package:cnu_ai_assistant/firebase_options.dart';
 import 'package:cnu_ai_assistant/lms/lms_config.dart';
 import 'package:cnu_ai_assistant/lms/sync_coordinator.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -107,6 +110,9 @@ Future<SyncResult?> runBackgroundSync({
       area: 'background',
       data: {'kind': result.kind.name},
     );
+    // 동기화가 바꾼 할 일로 알림 예약을 맞춘다. 이 엔진의 플러그인과 시간대를 먼저 준비한다(둘 다 던지지 않음).
+    await container.read(appNotificationsProvider).initialize();
+    await container.read(notificationSchedulerProvider).sync();
     return result;
   } catch (error) {
     appLog(
