@@ -34,8 +34,7 @@ void openRelogin(BuildContext context, WidgetRef ref) {
 
 /// 10 나 › LMS 계정의 LMS 정보 시트를 연다. 시트는 LMS 상태와 할 일이 바뀌면 다시 그린다. [onRefresh]가 없으면
 /// [새로 고침]을 두지 않는다. 새로 고치는 동안(`lmsSyncingProvider`) 버튼을 막고, 시트에서 누른 새로 고침이 끝나면
-/// 시트를 닫아 새 상태가 보이게 한다(최종 프로토타입). 10 나 › LMS 계정 위에 열리므로 [LMS 계정 보기]는 두지
-/// 않는다(docs/screens.md '10 나').
+/// 시트를 닫아 새 상태가 보이게 한다(최종 프로토타입).
 Future<void> openLmsInfoSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -54,8 +53,6 @@ Future<void> openLmsInfoSheet(
           return const SizedBox.shrink();
         }
         final entries = ref.watch(taskEntriesProvider).value ?? const [];
-        final account =
-            LmsSheetCopy.of(status.kind).action == LmsSheetAction.account;
         return LmsInfoSheet(
           status: status,
           taskCount: entries
@@ -64,32 +61,26 @@ Future<void> openLmsInfoSheet(
           now: ref.watch(minuteClockProvider),
           canRefresh: onRefresh != null,
           busy: ref.watch(lmsSyncingProvider).value ?? false,
-          onAction: account
-              ? null
-              : (action) {
-                  switch (action) {
-                    case LmsSheetAction.refresh:
-                      final refresh = onRefresh;
-                      if (refresh == null) return;
-                      unawaited(
-                        refresh().then((_) {
-                          // 그사이 닫았거나 다른 시트가 위에 열렸으면 그대로 둔다.
-                          if (sheetContext.mounted &&
-                              (ModalRoute.of(sheetContext)?.isCurrent ??
-                                  false)) {
-                            Navigator.of(sheetContext).pop();
-                          }
-                        }),
-                      );
-                    case LmsSheetAction.login:
+          onAction: (action) {
+            switch (action) {
+              case LmsSheetAction.refresh:
+                final refresh = onRefresh;
+                if (refresh == null) return;
+                unawaited(
+                  refresh().then((_) {
+                    // 그사이 닫았거나 다른 시트가 위에 열렸으면 그대로 둔다.
+                    if (sheetContext.mounted &&
+                        (ModalRoute.of(sheetContext)?.isCurrent ?? false)) {
                       Navigator.of(sheetContext).pop();
-                      if (_demoOnly(ref)) return;
-                      unawaited(router.push<void>(Routes.login));
-                    // 버튼을 두지 않아 오지 않는다(위).
-                    case LmsSheetAction.account:
-                      break;
-                  }
-                },
+                    }
+                  }),
+                );
+              case LmsSheetAction.login:
+                Navigator.of(sheetContext).pop();
+                if (_demoOnly(ref)) return;
+                unawaited(router.push<void>(Routes.login));
+            }
+          },
         );
       },
     ),

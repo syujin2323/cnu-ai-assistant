@@ -512,6 +512,10 @@ void main() {
   testWidgets('LMS 계정의 학번 줄을 누르면 LMS 정보 시트를 연다', (tester) async {
     final app = await pumpMe(tester);
 
+    expect(
+      find.bySemanticsLabel('2024•••45, LMS 정보 받기 전, LMS 정보 보기'),
+      findsOneWidget,
+    );
     await tapFinder(tester, find.text('2024•••45'));
     expect(find.text('LMS와 연동돼 있어요'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, '새로 고침'), findsOneWidget);

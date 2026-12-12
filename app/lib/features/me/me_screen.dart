@@ -578,18 +578,24 @@ class _LmsAccount extends ConsumerWidget {
     final busy = ref.watch(lmsSyncingProvider).value ?? false;
     final studentId = ref.watch(maskedStudentIdProvider).value;
     final kind = status?.kind;
+    final account = demo ? '데모 계정' : studentId ?? '로그인하지 않았어요';
+    // 데모 모드에서는 LMS 정보 시트를 열지 않는다(docs/screens.md '10 나').
+    final info = !demo && kind != null && kind != LmsStatusKind.demo;
     final rows = <Widget>[
       MeRow(
         icon: AppIconName.person,
-        label: demo ? '데모 계정' : studentId ?? '로그인하지 않았어요',
+        label: account,
         sub: status?.text,
         subColor: kind == null ? null : lmsStatusColor(colors, kind),
-        // 데모 모드에서는 LMS 정보 시트를 열지 않는다(docs/screens.md '10 나').
-        onTap: demo || kind == null || kind == LmsStatusKind.demo
-            ? null
-            : () => unawaited(
+        onTap: info
+            ? () => unawaited(
                 openLmsInfoSheet(context, ref, onRefresh: () => _sync(ref)),
-              ),
+              )
+            : null,
+        // 읽기 도구는 누르면 여는 것까지 읽는다.
+        semanticsLabel: info
+            ? [account, ?status?.text, 'LMS 정보 보기'].join(', ')
+            : null,
       ),
     ];
     if (!demo) {
