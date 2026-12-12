@@ -1644,6 +1644,13 @@
 - 받아들인 점: 너비를 알아야 해서 `LayoutBuilder`로 그리므로 `IntrinsicWidth`·`IntrinsicHeight` 안에서는 쓰지 못한다. 한 줄보다 긴 어절은 글자 단위로 끊긴다. 줄 수 제한(`maxLines`)을 넘거나 양쪽 맞춤이면 줄바꿈을 넣지 않고 `Text`처럼 그린다(줄바꿈을 넣은 줄 끝에는 말줄임표가 붙지 않으므로). 화면에는 PR마다 차례로 적용하므로 그 사이에는 화면마다 줄바꿈이 다르다.
 - 영향: architecture.md '앱 코드 규약'·'디자인 토큰'(글자), `app/lib/domain/text/word_break.dart`, `app/lib/design/widgets/keep_all_text.dart`.
 
+## 2026-12-12 상단 바 제목은 데일리만 날짜, 태스크는 '할 일 목록', 캘린더는 '일정'으로 한다 (2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'의 상단 바 날짜 부분 바꿈)
+
+- 결정: 상단 바 왼쪽의 제목을 탭마다 다르게 둔다. 데일리 탭(02 홈)은 지금처럼 오늘 날짜와 요일('12월 2일 수요일', 논리적 하루), 태스크 탭(03 할 일)은 '할 일 목록', 캘린더 탭(11 주간, 08 월간)은 '일정'이다. 오른쪽 버튼(브리핑, 검색, 설정)은 그대로다.
+- 이유: 클라이언트(기획) 요청이다. 탭마다 무엇을 보는 화면인지 제목으로 알린다.
+- 받아들인 점: 태스크·캘린더 탭에서는 오늘 날짜가 상단 바에 없다. 11 주간은 주 범위, 08 월간은 달을 화면 머리에 보인다. 2026-12-02 항목의 '03 할 일 머리의 '할 일'은 상단 바로 옮겨 뺀다'는 그대로이고, 그 화면 이름은 상단 바의 '할 일 목록'이 맡는다.
+- 영향: screens.md '상단 바'·'03 할 일', architecture.md '화면 이동', `app/lib/app/tab_top_bar.dart`(`TabTopBar.title`·`TabScreenBody.title`), `app/lib/design/widgets/app_top_bar.dart`(`dateText`를 `title`로), `app/lib/design/strings.dart`(`tasksTitle`·`calendarTitle`), `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/calendar/week_screen.dart`, `app/lib/features/calendar/month_screen.dart`.
+
 ## 2026-12-12 02 홈의 '오늘 할 일' 피드백 카드(6·7번)를 빼고 이번 주 카드를 키운다 (2026-12-01 '02 홈 카드와 이번 주 돌아보기'의 '피드백 카드는 그 아래에 그대로 둔다'와 2026-12-03 '06 밖의 화면은 …'의 피드백 카드 일곱 가지, '기획 답변에 없어 구현 전에 정한 것'의 카드 순서 '4–7번' 바꿈)
 
 - 결정:
