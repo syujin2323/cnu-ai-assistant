@@ -2,7 +2,7 @@
 //
 // 라우터는 이 파일 하나다. 경로 문자열은 [Routes] 상수로만 쓰고, 새 화면은 문서의 라우트 표에
 // 먼저 더한다. 하단 탭은 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나다.
-// 하단 탭바에는 앞의 셋만 두고, 나 가지는 상단 바의 설정 버튼이 연다([_TabShell]). 탭바 옆 'AI 비서에게
+// 하단 탭바에는 앞의 셋만 두고, 나 가지는 상단 바의 설정 버튼이 연다([_TabShell], [TabTopBar]). 탭바 옆 'AI 비서에게
 // 말하기' 버튼은 06 AI 비서를 push로 열어, 닫으면 같은 탭으로 돌아온다.
 // 셸 밖 전체 화면은 루트 Navigator에 띄우고, 여는 곳에서 push로 열어 닫으면 연 화면으로 돌아오게
 // 한다(go로 열면 돌아갈 곳이 없다). 그 가운데 `/tasks/:id`, `/me/rules`, `/me/timetable`은 그 탭 경로
@@ -23,23 +23,20 @@
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
 import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_tab_bar.dart';
-import 'package:cnu_ai_assistant/design/widgets/app_top_bar.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
-import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
-import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
-import 'package:cnu_ai_assistant/features/briefing/today_briefing_sheet.dart';
 import 'package:cnu_ai_assistant/features/calendar/month_screen.dart';
 import 'package:cnu_ai_assistant/features/calendar/week_screen.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
@@ -234,8 +231,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            _TabShell(shell: shell, location: state.uri.path),
+        builder: (context, state, shell) => _TabShell(shell: shell),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -596,18 +592,18 @@ class DemoExit extends Notifier<DemoExitState> {
 DateTime? _dayParam(GoRouterState state) =>
     tryParseIsoDate(state.pathParameters[Routes._dateParam]!);
 
+/// 나 가지(10 나)의 순서. 하단 탭바에 없는 넷째 가지이고, 상단 바의 설정 버튼이 연다([TabTopBar]).
+const int meBranchIndex = 3;
+
 /// 하단 탭 셸. 탭을 다시 누르면 그 탭의 첫 화면으로 돌아가고, 탭을 바꿔도 각 탭의 화면은 남는다.
 ///
 /// 가지는 데일리 · 할 일 · 캘린더 · 나 순서이고, 하단 탭바에는 앞의 셋만 둔다. 나 가지(10 나)는 상단 바의 설정
-/// 버튼으로 열며, 그 화면에서는 어느 탭도 고른 것으로 보이지 않는다. 상단 바는 탭의 첫 화면(02 홈, 03 할 일,
-/// 11 주간, 08 월간)에서만 그리고, 그때는 아래 화면의 위쪽 시스템 여백을 상단 바가 대신 맡는다.
-class _TabShell extends ConsumerWidget {
-  const _TabShell({required this.shell, required this.location});
+/// 버튼으로 열며, 그 화면에서는 어느 탭도 고른 것으로 보이지 않는다. 상단 바는 셸이 아니라 탭의 첫 화면(02 홈,
+/// 03 할 일, 11 주간, 08 월간)이 저마다 그린다([TabTopBar]).
+class _TabShell extends StatelessWidget {
+  const _TabShell({required this.shell});
 
   final StatefulNavigationShell shell;
-
-  /// 지금 위치의 경로. 상단 바를 그릴지 정한다.
-  final String location;
 
   static const List<AppTabItem> _tabs = [
     AppTabItem(label: AppStrings.tabToday, icon: AppIconName.clock),
@@ -615,61 +611,13 @@ class _TabShell extends ConsumerWidget {
     AppTabItem(label: AppStrings.tabCalendar, icon: AppIconName.calendar),
   ];
 
-  /// 상단 바를 그리는 경로(탭의 첫 화면).
-  static const Set<String> _topBarPaths = {
-    Routes.today,
-    Routes.tasks,
-    Routes.calendar,
-    Routes.calendarMonth,
-  };
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final index = shell.currentIndex;
-    Widget body = shell;
-    if (_topBarPaths.contains(location)) {
-      final boundary =
-          ref.watch(settingsProvider).value?.dayBoundaryMin ??
-          Defaults.dayBoundaryMin;
-      final today = logicalDate(
-        ref.watch(minuteClockProvider),
-        dayBoundaryMin: boundary,
-      );
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SafeArea(
-            bottom: false,
-            child: AppTopBar(
-              dateText: topBarDateText(today),
-              // 오늘의 브리핑 시트. [계획 세우기]는 01 계획을 push로 열어 닫을 때 지금 탭으로 돌아온다.
-              onBriefing: () => openTodayBriefingSheet(
-                context,
-                ref,
-                onPlan: () => context.push(Routes.briefing),
-              ),
-              // push라야 닫을 때 지금 탭으로 돌아온다.
-              onSearch: () => context.push(Routes.search),
-              onSettings: () => shell.goBranch(_tabs.length),
-            ),
-          ),
-          // Scaffold 안쪽 context로 읽어야 extendBody가 더한 아래 탭 바 높이(padding.bottom)가 남는다. 바깥
-          // context를 쓰면 그 값이 사라져 목록 맨 아래 줄이 탭 바 밑에 가린다.
-          Expanded(
-            child: Builder(
-              builder: (context) => MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: shell,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
     return Scaffold(
+      // 아래 탭 바 높이를 화면의 아래 여백(padding.bottom)으로 넘겨, 목록 맨 아래 줄이 탭 바에 가리지 않게 한다.
       extendBody: true,
-      body: body,
+      body: shell,
       bottomNavigationBar: AppTabBar(
         items: _tabs,
         // 나 가지에서는 고른 탭이 없다.

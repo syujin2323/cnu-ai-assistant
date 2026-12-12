@@ -1,6 +1,7 @@
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
 import 'package:cnu_ai_assistant/features/today/widgets/week_streak_circles.dart';
+import 'package:flutter/services.dart' show SystemChrome;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,11 @@ void main() {
       tester.semantics.tap(card);
       await tester.pumpAndSettle();
       expect(find.byType(WeekReviewScreen), findsOneWidget);
+      // 어두운 화면이라 상태 표시줄 아이콘이 밝다.
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.light,
+      );
       expect(find.text('이번 주 0% 해냈어요'), findsOneWidget);
       expect(find.text('4주 전'), findsOneWidget);
       expect(find.text('–'), findsNWidgets(4));
@@ -43,6 +49,11 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(WeekReviewScreen), findsNothing);
+      // 닫으면 밝은 테마의 어두운 아이콘으로 돌아온다(docs/architecture.md '화면 이동').
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
       await app.dispose(tester);
     });
   }
