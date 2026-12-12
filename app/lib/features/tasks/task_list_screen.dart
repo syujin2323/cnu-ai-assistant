@@ -13,8 +13,8 @@
 // - LMS 상태 줄은 두지 않고, 다시 로그인이 필요할 때만 칩을 두어 누르면 다시 로그인 화면을 연다(docs/decisions.md
 //   2026-12-12 '03 할 일의 LMS 상태 줄을 빼고 LMS 정보 시트는 10 나에서 연다').
 // 처음 열 탭은 `/tasks?tab=all`처럼 받는다(`Routes.tasksTab`). 01 계획의 '할 일 전체 보기'가 [TaskListTab.all]로
-// 연다. 화면에서 탭을 바꾸면 주소의 탭도 바꿔, 같은 탭으로 다시 열어도 그 탭이 열리게 한다. 문구는 디자인 전 임시
-// 문구다.
+// 연다. 화면에서 탭을 바꾸면 주소의 탭도 바꿔, 같은 탭으로 다시 열어도 그 탭이 열리게 한다. 마감 임박 알림은
+// `/tasks?task=<id>`로 열어 그 할 일의 시트를 연다(`Routes.tasksTaskSheet`). 문구는 디자인 전 임시 문구다.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -70,10 +70,17 @@ enum TaskListTab {
 /// 않고, 남아 있던 이 화면이 새 값을 받는다(위젯만 바뀌고 상태는 그대로). 그때 `didUpdateWidget`이 그 탭으로
 /// 옮긴다.
 class TaskListScreen extends ConsumerStatefulWidget {
-  const TaskListScreen({super.key, this.initialTab = TaskListTab.weekly});
+  const TaskListScreen({
+    super.key,
+    this.initialTab = TaskListTab.weekly,
+    this.openTaskId,
+  });
 
   /// 처음 열 탭.
   final TaskListTab initialTab;
+
+  /// 열자마자 할 일 시트를 열 할 일(마감 임박 알림). 남은 할 일이 아니면(끝냈거나 없음) 시트 없이 연다.
+  final int? openTaskId;
 
   @override
   ConsumerState<TaskListScreen> createState() => _TaskListScreenState();
@@ -113,6 +120,12 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   bool _doneOpen = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.openTaskId case final id?) unawaited(_openTask(id));
+  }
+
+  @override
   void didUpdateWidget(covariant TaskListScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != oldWidget.initialTab &&
@@ -120,6 +133,32 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
       _flushPending();
       _tab = widget.initialTab;
     }
+    if (widget.openTaskId case final id? when id != oldWidget.openTaskId) {
+      unawaited(_openTask(id));
+    }
+  }
+
+  /// 할 일 [id]가 남은 할 일이면 그 할 일 시트를 연다. 먼저 주소에서 할 일을 빼, 같은 할 일의 알림을 다시 눌러도
+  /// 새 값으로 받게 한다.
+  Future<void> _openTask(int id) async {
+    List<TaskEntry> entries;
+    try {
+      entries = await ref.read(taskEntriesProvider.future);
+    } catch (error) {
+      appLog(
+        'task_sheet_open_failed',
+        area: 'tasks',
+        data: {'error': errorKind(error)},
+      );
+      entries = const [];
+    }
+    if (!mounted) return;
+    context.go(Routes.tasksTab(_tab));
+    final entry = entries.where((entry) => entry.task.id == id).firstOrNull;
+    if (entry == null || !entry.isRemaining) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await openTaskSheet(context, ref, id);
   }
 
   @override

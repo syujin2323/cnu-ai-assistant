@@ -9,7 +9,8 @@
 // 아래에 두어, 바로 열어도(go) 뒤로 가면 그 탭으로 돌아간다.
 // 화면 진입 인자: 06 AI 비서는 [AssistantArgs]를 `extra`로만 받고(사용자 문장을 경로에 넣지 않음),
 // 03 할 일·13 시간표·고정 일정은 처음 탭을 `?tab=` 쿼리로 받는다([Routes.tasksTab],
-// [Routes.meTimetableTab]). 모르는 값이면 기본 탭이다.
+// [Routes.meTimetableTab]). 모르는 값이면 기본 탭이다. 03 할 일은 열자마자 할 일 시트를 열 할 일을 `?task=`로
+// 받는다([Routes.tasksTaskSheet], 마감 임박 알림).
 // 캘린더 탭은 11 주간(`/calendar`)부터 열고, 08 월간(`/calendar/month`)은 같은 가지의 형제 경로라 '주 | 월'로
 // 바꿔 끼운다(go). 09 일간은 어디서 열든 오늘 탭에 두고(go), 11·08에서 열었으면 뒤로 가면 그 화면으로
 // 돌아간다([DayViewFrom], `features/today/day_screen.dart`).
@@ -17,9 +18,12 @@
 // 시작 위치는 [_redirect] 한 곳에서만 정한다. 앱으로 돌아올 때(resumed)는 RootApp이
 // [StartRules.onResume]으로 그 규칙을 다시 돌릴지 본다. 플랫폼이 넘기는 경로(Android intent의
 // `route` 값과 딥링크)는 받지 않는다(`overridePlatformDefaultLocation`과 AndroidManifest의
-// `flutter_deeplinking_enabled` false). 뒤로 가기 제어는 `PopScope`만 쓴다. 탭 전환에는
+// `flutter_deeplinking_enabled` false). 알림 경로는 앱을 켠 알림이면 `launchPayloadProvider`로 [_redirect]가,
+// 앱이 켜져 있는 동안 누른 알림이면 [_openNotification]이 받는다. 뒤로 가기 제어는 `PopScope`만 쓴다. 탭 전환에는
 // 화면 전환 애니메이션을 쓰지 않는다(indexedStack).
 // 데모 끝내기(10 나의 '데모 모드 끝내기')는 [demoExitProvider]가 데모 DB를 비운 뒤 들어온 곳으로 보낸다.
+
+import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -49,6 +53,7 @@ import 'package:cnu_ai_assistant/features/tasks/task_detail_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_screen.dart';
 import 'package:cnu_ai_assistant/features/today/day_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
+import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,6 +99,13 @@ abstract final class Routes {
   /// 03 할 일을 [tab] 탭으로 연다(`/tasks?tab=all`). 기본 탭(주간 할 일)이면 [tasks]와 같다.
   static String tasksTab(TaskListTab tab) =>
       tab == TaskListTab.weekly ? tasks : '$tasks?$_tabParam=${tab.name}';
+
+  /// 03 할 일을 열고 할 일 [taskId]의 할 일 시트를 연다(`/tasks?task=<id>`, 마감 임박 알림). 할 일이 끝났거나
+  /// 없으면 03 할 일만 연다.
+  static String tasksTaskSheet(int taskId) => '$tasks?$taskSheetParam=$taskId';
+
+  /// [tasksTaskSheet]의 쿼리 이름. 알림 payload 검사(`platform/notifications.dart`)도 쓴다.
+  static const String taskSheetParam = 'task';
 
   /// 04 할 일 상세(셸 밖 전체 화면, 재설계 예정).
   static String task(int id) => '$tasks/$id';
@@ -268,6 +280,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                         TaskListTab.values,
                       ) ??
                       TaskListTab.weekly,
+                  openTaskId: _taskSheetParam(state),
                 ),
                 routes: [
                   GoRoute(
@@ -335,6 +348,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     if (router.routerDelegate.currentConfiguration.isEmpty) return;
     startRules._landed(router.state.uri.path);
   });
+  // 앱이 켜져 있는 동안 누른 알림의 화면으로 옮긴다. 라우터는 앱 수명 동안 하나라 여기서 한 번만 듣는다.
+  final taps = ref
+      .read(appNotificationsProvider)
+      .taps
+      .listen(
+        (route) => _openNotification(ref, router, rootNavigatorKey, route),
+      );
+  ref.onDispose(() => unawaited(taps.cancel()));
   ref.onDispose(router.dispose);
   return router;
 });
@@ -435,6 +456,26 @@ Future<String?> _redirect(
     );
     return decide(Routes.today);
   }
+}
+
+/// 앱이 켜져 있는 동안 누른 알림의 경로 [route]로 옮긴다(docs/screens.md '18 알림'의 '알림을 눌렀을 때'). 데모
+/// 모드이거나, 맨 위 화면이 앱으로 돌아올 때 미루는 화면([StartRules])이거나 업데이트 필요면 옮기지 않는다. 옮길
+/// 때는 루트 Navigator에서 경로가 아닌 화면(시트, 대화 상자, 덮은 전체 화면)을 먼저 닫는다.
+void _openNotification(
+  Ref ref,
+  GoRouter router,
+  GlobalKey<NavigatorState> rootNavigatorKey,
+  String route,
+) {
+  if (ref.read(appModeProvider) == AppMode.demo) return;
+  if (StartRules._isDeferred(router) ||
+      router.state.uri.path == Routes.update) {
+    return;
+  }
+  rootNavigatorKey.currentState?.popUntil(
+    (open) => open.settings is Page<Object?>,
+  );
+  router.go(route);
 }
 
 /// 앱으로 돌아왔을 때 시작 위치 규칙을 다시 돌릴지 정하는 것. RootApp의 `AppLifecycleListener`가
@@ -585,6 +626,14 @@ class DemoExit extends Notifier<DemoExitState> {
         state = DemoExitState.failed;
     }
   }
+}
+
+/// 03 할 일 경로에서 할 일 시트를 열 할 일 id. 없거나 양의 정수가 아니면 null이다.
+int? _taskSheetParam(GoRouterState state) {
+  final id = int.tryParse(
+    state.uri.queryParameters[Routes.taskSheetParam] ?? '',
+  );
+  return id != null && id > 0 ? id : null;
 }
 
 /// 09 일간 경로의 날짜. 형식이 다르거나 없는 날짜면 null이다.

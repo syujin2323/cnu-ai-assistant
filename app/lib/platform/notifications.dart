@@ -19,16 +19,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/data/latest_10y.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// 마감 임박 알림 경로에서 할 일 id를 담는 쿼리 이름(`/tasks?task=<id>`).
-const notificationTaskParam = 'task';
-
 /// 할 일 [id]의 할 일 시트를 여는 03 할 일 경로(마감 임박 알림의 payload).
 String notificationTaskRoute(int id) {
   assert(id > 0, '할 일 id는 1부터다');
-  return '${Routes.tasks}?$notificationTaskParam=$id';
+  return Routes.tasksTaskSheet(id);
 }
 
-const _taskRoutePrefix = '${Routes.tasks}?$notificationTaskParam=';
+const _taskRoutePrefix = '${Routes.tasks}?${Routes.taskSheetParam}=';
 final _taskId = RegExp(r'^[1-9][0-9]*$');
 
 /// 알림 payload가 정해 둔 경로면 다시 만든 경로를, 아니면 null을 돌려준다. 받는 꼴은 02 홈(`/today`)과 03 할 일

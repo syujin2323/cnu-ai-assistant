@@ -12,6 +12,9 @@ import workmanager_apple
     BackupExclusion.apply()
     // BGTaskScheduler는 앱 시작이 끝나기 전에 등록한 작업만 받는다.
     BackgroundTasks.register()
+    // 앱을 쓰는 중에 뜨는 예약 알림과 누른 알림을 FlutterAppDelegate가 받아 플러그인
+    // (flutter_local_notifications, firebase_messaging)에 넘기게 한다.
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
