@@ -2,7 +2,7 @@
 //
 // 라우터는 이 파일 하나다. 경로 문자열은 [Routes] 상수로만 쓰고, 새 화면은 문서의 라우트 표에
 // 먼저 더한다. 하단 탭은 `StatefulShellRoute.indexedStack`이고 가지 순서는 데일리 · 할 일 · 캘린더 · 나다.
-// 하단 탭바에는 앞의 셋만 두고, 나 가지는 상단 바의 설정 버튼이 연다([_TabShell], [TabTopBar]). 탭바 옆 'AI 비서에게
+// 하단 탭바에는 앞의 셋만 두고, 나 가지는 상단 바의 설정 버튼이 연다([_TabShell]). 탭바 옆 'AI 비서에게
 // 말하기' 버튼은 06 AI 비서를 push로 열어, 닫으면 같은 탭으로 돌아온다.
 // 셸 밖 전체 화면은 루트 Navigator에 띄우고, 여는 곳에서 push로 열어 닫으면 연 화면으로 돌아오게
 // 한다(go로 열면 돌아갈 곳이 없다). 그 가운데 `/tasks/:id`, `/me/rules`, `/me/timetable`은 그 탭 경로
@@ -23,7 +23,6 @@
 
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
-import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
 import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
@@ -592,14 +591,14 @@ class DemoExit extends Notifier<DemoExitState> {
 DateTime? _dayParam(GoRouterState state) =>
     tryParseIsoDate(state.pathParameters[Routes._dateParam]!);
 
-/// 나 가지(10 나)의 순서. 하단 탭바에 없는 넷째 가지이고, 상단 바의 설정 버튼이 연다([TabTopBar]).
+/// 나 가지(10 나)의 순서. 하단 탭바에 없는 넷째 가지이고, 상단 바의 설정 버튼(`TabTopBar`)이 연다.
 const int meBranchIndex = 3;
 
 /// 하단 탭 셸. 탭을 다시 누르면 그 탭의 첫 화면으로 돌아가고, 탭을 바꿔도 각 탭의 화면은 남는다.
 ///
 /// 가지는 데일리 · 할 일 · 캘린더 · 나 순서이고, 하단 탭바에는 앞의 셋만 둔다. 나 가지(10 나)는 상단 바의 설정
 /// 버튼으로 열며, 그 화면에서는 어느 탭도 고른 것으로 보이지 않는다. 상단 바는 셸이 아니라 탭의 첫 화면(02 홈,
-/// 03 할 일, 11 주간, 08 월간)이 저마다 그린다([TabTopBar]).
+/// 03 할 일, 11 주간, 08 월간)이 저마다 그린다(`TabTopBar`).
 class _TabShell extends StatelessWidget {
   const _TabShell({required this.shell});
 
