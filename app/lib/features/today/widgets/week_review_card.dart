@@ -85,7 +85,8 @@ class _WeekReviewCardState extends ConsumerState<WeekReviewCard> {
                             ),
                           ),
                         ),
-                        // 기획안 시안: '다음 일정'과 '오늘 할 일' 이름을 값 앞에 둔다. '다음 일정'은 값이 길어 이름 아래 줄에 둔다.
+                        // 기획안 시안: '다음 일정'과 '오늘 할 일' 이름을 값 앞에 둔다.
+                        // '다음 일정'은 값이 길어 이름 아래 줄에 둔다.
                         const SizedBox(height: AppSpace.s20),
                         Text(
                           '다음 일정',
