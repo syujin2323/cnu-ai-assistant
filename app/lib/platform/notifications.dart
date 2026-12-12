@@ -23,8 +23,10 @@ import 'package:timezone/timezone.dart' as tz;
 const notificationTaskParam = 'task';
 
 /// 할 일 [id]의 할 일 시트를 여는 03 할 일 경로(마감 임박 알림의 payload).
-String notificationTaskRoute(int id) =>
-    '${Routes.tasks}?$notificationTaskParam=$id';
+String notificationTaskRoute(int id) {
+  assert(id > 0, '할 일 id는 1부터다');
+  return '${Routes.tasks}?$notificationTaskParam=$id';
+}
 
 const _taskRoutePrefix = '${Routes.tasks}?$notificationTaskParam=';
 final _taskId = RegExp(r'^[1-9][0-9]*$');

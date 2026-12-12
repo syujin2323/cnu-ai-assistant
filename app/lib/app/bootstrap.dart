@@ -151,13 +151,7 @@ Future<BootOutcome> bootstrap() async {
       data: {'error': errorKind(error)},
     );
     container?.dispose();
-    await _settle([
-      realDb?.close(),
-      orientation,
-      preferences,
-      dateFormatting,
-      notificationLaunch,
-    ]);
+    await _settle([realDb?.close(), orientation, preferences, dateFormatting]);
     return BootFailed(classifyStartupError(error));
   }
 }
