@@ -1651,6 +1651,14 @@
 - 받아들인 점: 태스크·캘린더 탭에서는 오늘 날짜가 상단 바에 없다. 11 주간은 주 범위, 08 월간은 달을 화면 머리에 보인다. 2026-12-02 항목의 '03 할 일 머리의 '할 일'은 상단 바로 옮겨 뺀다'는 그대로이고, 그 화면 이름은 상단 바의 '할 일 목록'이 맡는다.
 - 영향: screens.md '상단 바'·'03 할 일', architecture.md '화면 이동', `app/lib/app/tab_top_bar.dart`(`TabTopBar.title`·`TabScreenBody.title`), `app/lib/design/widgets/app_top_bar.dart`(`dateText`를 `title`로), `app/lib/design/strings.dart`(`tasksTitle`·`calendarTitle`), `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/calendar/week_screen.dart`, `app/lib/features/calendar/month_screen.dart`.
 
+## 2026-12-12 03 할 일의 LMS 상태 줄을 빼고 LMS 정보 시트는 10 나에서 연다 (2026-12-02 'Univ Planner GUI 프로토타입' 항목에서 '뺄지는 따로 정한다'고 한 LMS 상태 줄 가운데 03 할 일 부분)
+
+- 결정: 03 할 일 머리의 LMS 상태 줄('LMS 정보 12분 전'과 새로 고침 아이콘)을 뺀다. 다시 로그인이 필요할 때만 02 홈처럼 '다시 로그인' 칩을 둔다. 이 줄을 누르면 열던 LMS 정보 시트는 10 나 › LMS 계정의 가린 학번과 상태의 줄을 누르면 열고, 시트의 '충남대 비공식 앱 · LMS에서 읽기만 해요'(2026-11-06 ''충남대 비공식 앱' 표시를 줄인다')와 [새로 고침]·[다시 로그인]·[LMS 로그인]은 그대로 둔다. 시트가 LMS 계정 위에 열리므로 연결 실패·오프라인·연동 멈춤·점검 중의 [LMS 계정 보기]는 두지 않는다(버튼과 그 동작을 지움). 01 계획의 LMS 상태 줄은 그대로 둔다.
+- 이유: 클라이언트(기획) 요청이다. 03 할 일의 LMS 정보 줄은 꼭 필요하지 않고, 다시 로그인처럼 사용자가 해야 할 일만 칩으로 알리면 된다. 비공식·읽기만 안내와 마지막 확인 시각은 10 나에서 계속 볼 수 있게 한다.
+- 다른 후보: 시트를 여는 'LMS 정보' 줄을 10 나 › LMS 계정에 따로 더하기(같은 상태를 두 줄이 보임).
+- 받아들인 점: 03 할 일에서 마지막 확인 시각, 불러오는 중, 데모 표시('샘플 데이터 · 데모')가 보이지 않는다. 이것들은 01 계획의 상태 줄과 10 나 › LMS 계정에서 본다(03 할 일은 빈 화면일 때만 '샘플 데이터예요'). 2026-11-18 '데모 띠를 없앤다'가 데모 표시로 든 03 할 일의 상태 줄도 없어진다.
+- 영향: screens.md "LMS 상태 줄과 '다시 로그인'"·''충남대 비공식 앱' 표시'·'다시 로그인'·'03 할 일'·'10 나', architecture.md '화면 이동'·'화면과 기능 폴더'·'데모 모드', lms.md '세션 복원'·'동기화', `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/me/me_screen.dart`, `app/lib/features/lms_connect/lms_actions.dart`, `app/lib/design/widgets/lms_info_sheet.dart`.
+
 ## 2026-12-12 02 홈의 '오늘 할 일' 피드백 카드(6·7번)를 빼고 이번 주 카드를 키운다 (2026-12-01 '02 홈 카드와 이번 주 돌아보기'의 '피드백 카드는 그 아래에 그대로 둔다'와 2026-12-03 '06 밖의 화면은 …'의 피드백 카드 일곱 가지, '기획 답변에 없어 구현 전에 정한 것'의 카드 순서 '4–7번' 바꿈)
 
 - 결정:

@@ -231,7 +231,7 @@ String lmsInfoText({
   return 'LMS 정보 ${lastCheckedText(lastSuccessAt: lastSuccessAt, now: now, byUserRefresh: byUserRefresh)}';
 }
 
-/// 03 할 일 LMS 정보 시트의 '마지막 확인' 값(임시). [lmsInfoText]와 같은 규칙으로 '방금'·'N분 전'·'N시간 전'이고,
+/// LMS 정보 시트의 '마지막 확인' 값(임시). [lmsInfoText]와 같은 규칙으로 '방금'·'N분 전'·'N시간 전'이고,
 /// 확인에 성공한 적이 없으면 '없음'이다.
 String lastCheckedText({
   required DateTime? lastSuccessAt,
