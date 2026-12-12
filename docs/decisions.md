@@ -1614,3 +1614,10 @@
 - 결정: 같은 날 바꾼 이름 Univ Planner로 확정한다. 2026-12-02 항목의 '앱 이름은 그대로 CNU PLANNER이고, 프로토타입의 'Univ Planner'는 쓰지 않는다'는 더 따르지 않는다. 지금을 설명하는 문서에는 Univ Planner만 적는다. 지난 결정 항목에 적힌 CNU PLANNER는 그때의 기록이라 고치지 않고, 처리방침·이용약관의 이름을 바꿨다는 안내도 그대로 둔다.
 - 이유: 관리자가 정했다. 규칙 파일과 화면 문서에 옛 이름이 남아 있으면 다음 작업이 옛 이름을 따를 수 있다.
 - 영향: CLAUDE.md '이름과 식별자', screens.md 첫 문단의 디자인 캔버스 이름.
+
+## 2026-12-12 02 홈 머리 아래의 시각·남은 일정·할 일 줄을 뺀다 (2026-11-13 '날짜·시각 표기의 꼴(임시)'의 02 홈 머리 부분 바꿈)
+
+- 결정: 02 홈 상단 바 아래의 요약 줄('15:51 · 남은 일정 0개 · 할 일 0개')을 뺀다. 이 줄만 쓰던 표기 함수 `homeSummaryText`와 할 일 수 `TodayHome.tasksLeft`도 지운다. 남은 일정 수 `TodayHome.eventsLeft`는 '오늘의 브리핑' 시트가 쓰므로 그대로 둔다.
+- 이유: 클라이언트(기획) 요청이다. 다음 일정은 이번 주 카드의 '다음 일정'이, 지금 시각은 오늘 시간표의 지금 선이 이미 보여 주어 같은 내용이 겹친다.
+- 받아들인 점: 02 홈에서 남은 일정 수와 남은 할 일 수를 한눈에 볼 수 없다. 남은 일정 수는 상단 바 브리핑 버튼의 '오늘의 브리핑' 시트에서 본다.
+- 영향: screens.md '날짜·시각 표기'·'오늘의 브리핑'·'02 홈'·'이번 주 돌아보기', architecture.md '화면과 기능 폴더'·'계획 화면', `app/lib/features/today/today_screen.dart`, `app/lib/features/today/today_controller.dart`, `app/lib/domain/text/time_text.dart`, `app/lib/domain/today_briefing.dart`.

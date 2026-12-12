@@ -271,13 +271,6 @@ String opensText(
   return '$day ${hhmmText(openAt.hour * 60 + openAt.minute)}에 열려요';
 }
 
-/// 02 홈 머리의 둘째 줄 'HH:MM · 남은 일정 N개 · 할 일 N개'(임시). [now]의 실제 시각을 적는다.
-String homeSummaryText({
-  required DateTime now,
-  required int events,
-  required int tasks,
-}) => '${hhmmText(now.hour * 60 + now.minute)} · 남은 일정 $events개 · 할 일 $tasks개';
-
 /// 11 주간·09 일간 위 막대의 주 범위(임시). [monday]부터 그 주 일요일까지이고, 달이 같으면 '11월 9일 –
 /// 15일', 달이 바뀌면 '10월 26일 – 11월 1일'이다. 해가 [today]와 다른 시작일, 해가 바뀌는 끝 날은 연도를
 /// 붙인다('12월 28일 – 2027년 1월 3일').

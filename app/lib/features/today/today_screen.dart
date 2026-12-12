@@ -1,7 +1,7 @@
 // 02 홈(데일리 탭 `/today`). docs/screens.md '02 홈'.
 //
-// 위에서부터 요약 줄('{지금} · 남은 일정 N개 · 할 일 N개'), 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘
-// 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭 셸의 상단 바에 있다(docs/screens.md '상단 바').
+// 위에서부터 다시 로그인 칩, 피드백 카드, 오늘 시간표다. 오늘 날짜와 01 계획을 여는 브리핑 버튼은 하단 탭
+// 셸의 상단 바에 있다(docs/screens.md '상단 바').
 // 시간표에는 확정한 할 일만 있고(제안은 보이지 않음), 지난 일정은 '지난 일정 N개 보기'로 접으며 '일간 보기 ›'가
 // 09 일간을 연다. 블록의 체크는 블록 완료를 켜고 끈다. 블록을 누르면 근거 시트(그 [옮기기]는 옮기기 시트), 수업·
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드와 피드백 카드의 [빈 시간에 할 일 놓기]를 누르면 빈 시간에
@@ -24,7 +24,6 @@ import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/models/home_notice.dart';
 import 'package:cnu_ai_assistant/domain/recommend.dart';
 import 'package:cnu_ai_assistant/domain/task_took.dart';
-import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_system_band_slot.dart';
 import 'package:cnu_ai_assistant/features/today/block_actions.dart';
@@ -119,7 +118,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     HomeAnswer? answer,
     LmsStatus? status,
   ) {
-    final colors = AppColors.of(context);
     final answers = ref.read(homeAnswerProvider.notifier);
     final layout = layoutDayTimeline(
       day: home.date,
@@ -136,23 +134,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         AppSpace.screen,
-        AppSpace.s16,
+        AppSpace.s4,
         AppSpace.screen,
         MediaQuery.paddingOf(context).bottom + AppSpace.s24,
       ),
       children: [
-        Rise(
-          child: Text(
-            homeSummaryText(
-              now: home.now,
-              events: home.eventsLeft,
-              tasks: home.tasksLeft,
-            ),
-            style: AppText.small.copyWith(color: colors.muted),
-          ),
-        ),
         if (status != null && status.kind == LmsStatusKind.reloginNeeded) ...[
-          const SizedBox(height: AppSpace.s8),
+          const SizedBox(height: AppSpace.s12),
           Align(
             alignment: Alignment.centerLeft,
             child: LmsReloginChip(
