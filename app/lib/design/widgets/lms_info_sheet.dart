@@ -9,6 +9,7 @@
 import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
@@ -166,13 +167,13 @@ class LmsInfoSheet extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(
+            child: KeepAllText(
               copy.title,
               style: AppText.title.copyWith(color: colors.ink),
             ),
           ),
           const SizedBox(height: AppSpace.s4),
-          Text(
+          KeepAllText(
             copy.description,
             style: AppText.small.copyWith(color: colors.muted),
           ),

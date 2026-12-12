@@ -3,6 +3,7 @@
 
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// 화면 이름과 '이 화면은 아직 만들고 있어요'를 보여 준다. 글자가 커져도 넘치지 않게 스크롤한다.
@@ -25,10 +26,13 @@ class ScreenPlaceholder extends StatelessWidget {
       ),
       children: [
         if (title != null) ...[
-          Semantics(header: true, child: Text(title, style: AppText.heading)),
+          Semantics(
+            header: true,
+            child: KeepAllText(title, style: AppText.heading),
+          ),
           const SizedBox(height: AppSpace.s8),
         ],
-        Text(
+        KeepAllText(
           AppStrings.inProgress,
           style: AppText.body.copyWith(color: AppColors.of(context).muted),
         ),

@@ -8,6 +8,7 @@ import 'package:cnu_ai_assistant/domain/lms_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart' show phonePortrait, tabletLandscape;
 
 final _now = DateTime(2026, 11, 16, 12);
@@ -100,8 +101,12 @@ void main() {
           onAction: actions.add,
         ),
       );
-      expect(find.text(title), findsOneWidget, reason: '$kind');
-      expect(find.text(copy.description), findsOneWidget, reason: '$kind');
+      expect(findKeepAllText(title), findsOneWidget, reason: '$kind');
+      expect(
+        findKeepAllText(copy.description),
+        findsOneWidget,
+        reason: '$kind',
+      );
       expect(find.text(schedule), findsOneWidget, reason: '$kind');
       expect(find.text(copy.note), findsOneWidget, reason: '$kind');
       expect(find.text('받은 LMS 할 일'), findsOneWidget);

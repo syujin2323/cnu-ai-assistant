@@ -22,6 +22,7 @@ import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_toast.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/briefing.dart';
@@ -790,12 +791,12 @@ class _NothingToPick extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                KeepAllText(
                   '오늘 고를 할 일이 없어요',
                   style: AppText.body.copyWith(fontWeight: AppText.semibold),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                KeepAllText(
                   '빈 시간은 그대로 둘게요. 새 할 일이 생기면 여기에 보여 드려요',
                   style: AppText.small.copyWith(color: colors.muted),
                 ),

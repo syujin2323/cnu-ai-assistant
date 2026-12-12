@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/finders.dart';
 import '../../../helpers/pump_app.dart' show tabletLandscape;
 import '../../../helpers/sheet_harness.dart';
 
@@ -54,7 +55,7 @@ void main() {
       seed: _seed,
     );
 
-    expect(find.text('이번 학기 시간표를 불러왔어요'), findsOneWidget);
+    expect(findKeepAllText('이번 학기 시간표를 불러왔어요'), findsOneWidget);
     expect(find.text('수업 1개 · 주 2회'), findsOneWidget);
     expect(find.text('통합정보시스템에서 불러옴'), findsOneWidget);
     expect(find.textContaining('선형대수'), findsNWidgets(2));
@@ -104,7 +105,7 @@ void main() {
       TimetableStep(onConfirm: () {}),
     );
 
-    expect(find.text('불러온 수업이 없어요'), findsOneWidget);
+    expect(findKeepAllText('불러온 수업이 없어요'), findsOneWidget);
     expect(find.text('아직 수업이 없어요'), findsOneWidget);
     expect(find.textContaining('수업 0개'), findsNothing);
     await app.dispose();

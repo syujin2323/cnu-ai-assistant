@@ -12,6 +12,7 @@ import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/app_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/form_parts.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/move_sheet.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,10 +71,10 @@ class FreeSlotSheet extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(content.title, style: AppText.title),
+            child: KeepAllText(content.title, style: AppText.title),
           ),
           const SizedBox(height: 2),
-          Text(
+          KeepAllText(
             '무엇을 놓을까요? 직접 놓은 시간은 확정으로 저장해요',
             style: AppText.small.copyWith(color: colors.muted),
           ),

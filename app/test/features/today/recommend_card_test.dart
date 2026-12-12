@@ -15,6 +15,7 @@ import 'package:cnu_ai_assistant/features/today/widgets/recommend_card.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 final _now = DateTime(2026, 11, 16, 11, 2);
@@ -117,7 +118,7 @@ void main() {
     app.router.go(Routes.today);
     await tester.pumpAndSettle();
     expect(find.byType(RecommendCardView), findsOneWidget);
-    expect(find.textContaining('과제 B'), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('과제 B')), findsWidgets);
 
     await tapText(tester, '지금 하기');
     expect(find.byType(RecommendCardView), findsNothing);
@@ -142,8 +143,8 @@ void main() {
     );
     await _seed(app.db);
     await tester.pumpAndSettle();
-    expect(find.text('다음 일정까지 6시간 남았어요. 과제 B 1시간 할까요?'), findsOneWidget);
-    expect(find.text('마감 여유가 1시간 늘어요'), findsOneWidget);
+    expect(findKeepAllText('다음 일정까지 6시간 남았어요. 과제 B 1시간 할까요?'), findsOneWidget);
+    expect(findKeepAllText('마감 여유가 1시간 늘어요'), findsOneWidget);
     await tapText(tester, '괜찮아요');
     expect(find.byType(RecommendCardView), findsNothing);
     await app.dispose(tester);

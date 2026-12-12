@@ -14,6 +14,7 @@ import 'package:cnu_ai_assistant/features/today/widgets/shortage_card.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 final _now = DateTime(2026, 11, 16, 11, 2);
@@ -98,7 +99,7 @@ void main() {
   ) async {
     final app = await _open(tester);
     expect(find.text('시간이 부족해요'), findsOneWidget);
-    expect(find.text('운영체제 과제 · 마감 전 빈 시간이 1시간 모자라요'), findsOneWidget);
+    expect(findKeepAllText('운영체제 과제 · 마감 전 빈 시간이 1시간 모자라요'), findsOneWidget);
     await tapText(tester, '방법 보기');
     for (final text in [
       '밤 시간 쓰기',

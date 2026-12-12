@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/sheet_harness.dart';
 
 final gap = TimeSpan(DateTime(2026, 11, 16, 10), DateTime(2026, 11, 16, 11));
@@ -52,7 +53,7 @@ void main() {
   testWidgets('지켜보는 화면이 없어도 할 일을 읽어 시트를 열고, 고른 할 일을 놓는다', (tester) async {
     final harness = await pump(tester);
     await harness.open();
-    expect(find.text('10:00–11:00 · 1시간 비어 있어요'), findsOneWidget);
+    expect(findKeepAllText('10:00–11:00 · 1시간 비어 있어요'), findsOneWidget);
     expect(find.text('일정은 말로 추가하기'), findsOneWidget);
 
     await tester.tap(find.text('자료구조 과제'));
@@ -69,7 +70,7 @@ void main() {
   testWidgets('06 AI 비서 안에서 열면 일정은 말로 추가하기를 두지 않는다', (tester) async {
     final harness = await pump(tester, speech: false);
     await harness.open();
-    expect(find.text('10:00–11:00 · 1시간 비어 있어요'), findsOneWidget);
+    expect(findKeepAllText('10:00–11:00 · 1시간 비어 있어요'), findsOneWidget);
     expect(find.text('일정은 말로 추가하기'), findsNothing);
 
     await harness.dispose();
@@ -85,7 +86,7 @@ void main() {
       ],
     );
     await harness.open();
-    expect(find.text('10:00–11:00 · 1시간 비어 있어요'), findsNothing);
+    expect(findKeepAllText('10:00–11:00 · 1시간 비어 있어요'), findsNothing);
     expect(harness.toast, '할 일을 읽지 못했어요. 다시 해 주세요');
 
     await harness.dispose();

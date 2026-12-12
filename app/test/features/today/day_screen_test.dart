@@ -18,6 +18,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 DateTime at(int day, int hour, [int minute = 0]) =>
@@ -376,7 +377,7 @@ void main() {
     await scrollTo(tester, slot);
     await tester.tap(slot);
     await tester.pumpAndSettle();
-    expect(find.text('토요일 14:00–18:00 · 4시간 비어 있어요'), findsOneWidget);
+    expect(findKeepAllText('토요일 14:00–18:00 · 4시간 비어 있어요'), findsOneWidget);
 
     await tester.tap(find.text('일정은 말로 추가하기'));
     await tester.pumpAndSettle();
@@ -391,7 +392,7 @@ void main() {
   testWidgets('지난 날은 빈 시간 카드를 그리지 않고 지난 날이라고 알린다', (tester) async {
     final app = await openDay(tester, DateTime(2026, 11, 14));
 
-    expect(find.text('지난 날이에요. 할 일은 오늘부터 놓을 수 있어요'), findsOneWidget);
+    expect(findKeepAllText('지난 날이에요. 할 일은 오늘부터 놓을 수 있어요'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r'빈 시간')), findsNothing);
     expect(find.textContaining('빈 시간'), findsNothing);
 

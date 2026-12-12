@@ -15,6 +15,7 @@ import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/design/widgets/fixed_block_sheet.dart';
 import 'package:cnu_ai_assistant/design/widgets/form_parts.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/design/widgets/minute_wheel.dart';
 import 'package:cnu_ai_assistant/domain/class_groups.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
@@ -206,10 +207,10 @@ class _FixedBlocksStepState extends ConsumerState<FixedBlocksStep> {
         const SizedBox(height: AppSpace.s8),
         Semantics(
           header: true,
-          child: Text('매주 반복되는 일정이 있나요?', style: AppText.heading),
+          child: KeepAllText('매주 반복되는 일정이 있나요?', style: AppText.heading),
         ),
         const SizedBox(height: AppSpace.s8),
-        Text(
+        KeepAllText(
           '알바·운동처럼 매주 같은 시간에 하는 일에는 할 일을 놓지 않을게요.',
           style: AppText.body.copyWith(color: colors.ink2),
         ),

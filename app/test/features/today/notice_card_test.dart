@@ -14,6 +14,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 
 final _now = DateTime(2026, 11, 16, 11, 2);
@@ -90,7 +91,7 @@ void main() {
     final app = await _open(tester);
     final id = await _notice(app, HomeNoticeKind.lmsGone);
     await tester.pumpAndSettle();
-    expect(find.text('LMS에서 운영체제 과제가 사라져서 일정에서 뺐어요'), findsOneWidget);
+    expect(findKeepAllText('LMS에서 운영체제 과제가 사라져서 일정에서 뺐어요'), findsOneWidget);
     expect(find.text('오늘 놓은 할 일이 없어요'), findsNothing);
     await _tapInCard(tester, '확인');
     expect(await _resolved(app, id), isTrue);
@@ -111,8 +112,11 @@ void main() {
       title: '동아리 회의',
     );
     await tester.pumpAndSettle();
-    expect(find.text('동아리 회의 때문에 운영체제 과제 블록이 겹쳐요. 옮길까요?'), findsOneWidget);
-    expect(find.text('오늘 16:00–17:00 블록은 빼 두었어요'), findsOneWidget);
+    expect(
+      findKeepAllText('동아리 회의 때문에 운영체제 과제 블록이 겹쳐요. 옮길까요?'),
+      findsOneWidget,
+    );
+    expect(findKeepAllText('오늘 16:00–17:00 블록은 빼 두었어요'), findsOneWidget);
     expect(find.textContaining('제출했네요'), findsNothing);
     await app.dispose(tester);
   });
@@ -121,7 +125,7 @@ void main() {
     final app = await _open(tester);
     final id = await _notice(app, HomeNoticeKind.submitted);
     await tester.pumpAndSettle();
-    expect(find.text('운영체제 과제 제출했네요. 얼마나 걸렸어요?'), findsOneWidget);
+    expect(findKeepAllText('운영체제 과제 제출했네요. 얼마나 걸렸어요?'), findsOneWidget);
     expect(_inCard(find.text('3시간 이상')), findsOneWidget);
     await _tapInCard(tester, '1시간');
     expect((await _task(app)).actualMin, 60);
@@ -152,7 +156,7 @@ void main() {
     final app = await _open(tester);
     final id = await _notice(app, HomeNoticeKind.askDone);
     await tester.pumpAndSettle();
-    expect(find.text('운영체제 과제 다 끝났어요?'), findsOneWidget);
+    expect(findKeepAllText('운영체제 과제 다 끝났어요?'), findsOneWidget);
     expect(_inCard(find.text('얼마나 더 걸릴까요?')), findsNothing);
     await _tapInCard(tester, '아직이에요');
     expect(_inCard(find.text('얼마나 더 걸릴까요?')), findsOneWidget);
@@ -228,7 +232,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('마감이 앞당겨졌어요. 오늘 16:00–17:00 운영체제 과제 블록을 옮길까요?'),
+      findKeepAllText('마감이 앞당겨졌어요. 오늘 16:00–17:00 운영체제 과제 블록을 옮길까요?'),
       findsOneWidget,
     );
     await _tapInCard(tester, '옮기기');

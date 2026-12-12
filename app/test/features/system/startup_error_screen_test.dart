@@ -41,7 +41,7 @@ void main() {
     await pumpScreen(tester, StartupFailure.newerDatabase, onRetry: noRetry);
 
     expect(find.text('앱을 업데이트해 주세요'), findsOneWidget);
-    expect(find.textContaining('최신 버전을 설치하면'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('최신 버전을 설치하면')), findsOneWidget);
     expect(retryButton(), findsNothing);
   });
 
@@ -49,7 +49,7 @@ void main() {
     await pumpScreen(tester, StartupFailure.database, onRetry: noRetry);
 
     expect(find.text('폰 DB를 열 수 없어요'), findsOneWidget);
-    expect(find.textContaining('읽지 못했어요'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('읽지 못했어요')), findsOneWidget);
     expect(retryButton(), findsOneWidget);
     expect(
       find.byWidgetPredicate((widget) => widget is ButtonStyleButton),

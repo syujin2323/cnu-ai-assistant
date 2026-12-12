@@ -9,6 +9,7 @@
 
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/login_form.dart';
 import 'package:cnu_ai_assistant/features/onboarding/onboarding_controller.dart';
 import 'package:cnu_ai_assistant/features/onboarding/widgets/onboarding_step_layout.dart';
@@ -57,7 +58,10 @@ class _LoginStepState extends State<LoginStep> {
         const SizedBox(height: AppSpace.s24),
         Semantics(
           header: true,
-          child: Text(OnboardingStep.login.title, style: AppText.heading),
+          child: KeepAllText(
+            OnboardingStep.login.title,
+            style: AppText.heading,
+          ),
         ),
         const SizedBox(height: AppSpace.s24),
         LoginForm(

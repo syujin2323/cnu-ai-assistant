@@ -9,6 +9,7 @@ import 'package:cnu_ai_assistant/design/icons.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/motion/rise.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/home_notice_card.dart';
 import 'package:cnu_ai_assistant/domain/models/home_notice.dart';
 import 'package:cnu_ai_assistant/domain/task_took.dart';
@@ -146,10 +147,13 @@ class _NoticeCardViewState extends State<NoticeCardView> {
                 ],
               ),
               const SizedBox(height: AppSpace.s4),
-              Text(card.title, style: AppText.title),
+              KeepAllText(card.title, style: AppText.title),
               if (card.body case final body?) ...[
                 const SizedBox(height: 2),
-                Text(body, style: AppText.small.copyWith(color: colors.ink2)),
+                KeepAllText(
+                  body,
+                  style: AppText.small.copyWith(color: colors.ink2),
+                ),
               ],
               if (_open case final open?) ...[
                 const SizedBox(height: AppSpace.s12),
