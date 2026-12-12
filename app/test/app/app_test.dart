@@ -201,7 +201,13 @@ void main() {
         expect(find.byType(DayScreen), findsOneWidget);
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
-        expectTopBar('09 일간에서 돌아옴');
+        expectTopBar('09 일간에서 뒤로 화살표로 돌아옴');
+
+        await tapText(tester, '일간 보기');
+        expect(find.byType(DayScreen), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expectTopBar('09 일간에서 시스템 뒤로 가기로 돌아옴');
 
         await app.dispose(tester);
       });
