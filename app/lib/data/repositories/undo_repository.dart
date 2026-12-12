@@ -13,6 +13,7 @@ import 'package:cnu_ai_assistant/domain/defaults.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/plan_block.dart';
 import 'package:cnu_ai_assistant/domain/models/undo_log_entry.dart';
+import 'package:cnu_ai_assistant/domain/models/value_codec.dart';
 import 'package:drift/drift.dart';
 
 /// 되돌릴 수 있는 표. docs/architecture.md '폰 DB'의 되돌리기 대상과 같다. `courses`는 수업 시트의
@@ -250,11 +251,12 @@ class UndoRepository {
         await _db.delete(_db.undoLog).go();
       });
 
-  /// 마지막 동작이 블록을 확정했는지. 그 동작이 넣었거나 그 동작 전에 확정이 아니던 블록 가운데 지금 확정인 것이
-  /// 있으면 true다(근거 시트 [확정], 01 계획·09 일간의 확정, 빈 시간에 놓기, 제안 옮기기 등 어느 길이든). 기록이
-  /// 없거나 읽을 수 없으면 false다. 되돌리기 토스트를 띄울 때(그 동작의 기록이 마지막일 때) 알림 권한 안내가
+  /// 마지막 동작이 블록을 확정했는지. 그 동작이 넣었거나 그 동작 전에 제안이던 블록 가운데 지금 확정인 것이
+  /// 있으면 true다(근거 시트 [확정], 01 계획·09 일간의 확정, 빈 시간에 놓기, 제안 옮기기 등 어느 길이든). 끝낸
+  /// 블록의 체크를 푸는 것(끝냄 → 확정)과 이미 확정한 블록을 옮기는 것은 확정이 아니다. 기록이 없거나 읽을 수
+  /// 없으면 false다. 되돌리기 토스트를 띄울 때(그 동작의 기록이 마지막일 때) 알림 권한 안내가
   /// 부른다(docs/screens.md '18 알림'의 알림 권한).
-  Future<Result<bool>> lastConfirmedBlocks() =>
+  Future<Result<bool>> lastActionConfirmedBlock() =>
       guardStorage('undo.confirmed', () async {
         final json =
             (await _db.select(_db.undoLog).getSingleOrNull())?.beforeJson;
@@ -265,7 +267,7 @@ class UndoRepository {
         } on FormatException {
           return false;
         }
-        final changed = {for (final step in steps) ?_unconfirmedBlock(step)};
+        final changed = {for (final step in steps) ?_newOrSuggestedBlock(step)};
         if (changed.isEmpty) return false;
         final blocks = _db.planBlocks;
         final rows =
@@ -279,15 +281,15 @@ class UndoRepository {
         return rows.isNotEmpty;
       });
 
-  /// [step]이 그 동작이 넣었거나 그 동작 전에 확정이 아니던 블록의 단계면 그 블록 id, 아니면 null이다.
-  static int? _unconfirmedBlock(UndoStep step) {
+  /// [step]이 그 동작이 넣은 블록이나 그 동작 전에 제안이던 블록의 단계면 그 블록 id, 아니면 null이다. 되돌리기
+  /// 단계는 되돌릴 값(그 동작 전의 값)을 가지고, 상태는 폰 DB에 적힌 꼴(`snakeName`)이다.
+  static int? _newOrSuggestedBlock(UndoStep step) {
     if (step.table != 'plan_blocks') return null;
-    final confirmed = PlanBlockStatus.confirmed.name;
+    final suggested = snakeName(PlanBlockStatus.suggested);
     final id = switch (step) {
       UndoDelete(:final id) => id,
-      UndoRestore(:final row) when row['status'] != confirmed => row['id'],
-      UndoPatch(:final id, :final values)
-          when values.containsKey('status') && values['status'] != confirmed =>
+      UndoRestore(:final row) when row['status'] == suggested => row['id'],
+      UndoPatch(:final id, :final values) when values['status'] == suggested =>
         id,
       _ => null,
     };

@@ -117,7 +117,25 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('토스트가 닫힐 때 02 홈 위에 시트가 있으면 다음에 02 홈이 보일 때 띄운다', (tester) async {
+  testWidgets('다음 동작의 토스트가 보이는 동안에는 띄우지 않고, 그 토스트가 닫힌 뒤 띄운다', (tester) async {
+    final app = await confirmOnHome(
+      tester,
+      FakeNotificationClient(allowed: false),
+      beforeClose: (app) async {
+        app.container
+            .read(toastControllerProvider.notifier)
+            .show('옮겼어요', undoable: true);
+        await tester.pumpAndSettle();
+        expect(find.text('되돌리기'), findsOneWidget);
+        expect(findKeepAllText(_title), findsNothing);
+      },
+    );
+    expect(findKeepAllText(_title), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
+  testWidgets('토스트가 닫힐 때 02 홈 위에 시트가 있으면 그 시트가 닫힌 뒤 띄운다', (tester) async {
     NavigatorState root(TestApp app) =>
         app.router.routerDelegate.navigatorKey.currentState!;
     final app = await confirmOnHome(
@@ -139,10 +157,22 @@ void main() {
 
     root(app).pop();
     await tester.pumpAndSettle();
+    expect(findKeepAllText(_title), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
+  testWidgets('토스트가 닫힐 때 다른 탭에 있으면 다음에 02 홈이 보일 때 띄운다', (tester) async {
+    final app = await confirmOnHome(
+      tester,
+      FakeNotificationClient(allowed: false),
+      beforeClose: (app) async {
+        app.router.go(Routes.calendar);
+        await tester.pumpAndSettle();
+      },
+    );
     expect(findKeepAllText(_title), findsNothing);
 
-    app.router.go(Routes.calendar);
-    await tester.pumpAndSettle();
     app.router.go(Routes.today);
     await tester.pumpAndSettle();
     expect(findKeepAllText(_title), findsOneWidget);

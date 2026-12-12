@@ -29,6 +29,7 @@ final class ToastState {
     required this.text,
     required this.undoable,
     required this.visible,
+    this.undoing = false,
     this.undone = false,
   });
 
@@ -39,8 +40,13 @@ final class ToastState {
 
   final bool visible;
 
-  /// '되돌리기'를 눌러 거뒀는지. 그 밖의 까닭(시간이 지남, 다른 토스트·시트, 모드 바꿈)으로 거두면 false다. 되돌리기
-  /// 토스트가 되돌리지 않고 닫혔는지를 보는 쪽(알림 권한 안내, `app/notification_permission.dart`)이 읽는다.
+  /// '되돌리기'를 눌러 거두고 되돌리는 중인지. 되돌리면 [undone]인 토스트로, 되돌리지 못하면
+  /// [ToastController.undoFailedText] 토스트로 바뀐다.
+  final bool undoing;
+
+  /// '되돌리기'로 되돌렸는지. 그 밖의 까닭(시간이 지남, 다른 토스트·시트, 모드 바꿈, 되돌리지 못함)으로 거두면
+  /// false다. 되돌리기 토스트가 되돌리지 않고 닫혔는지를 보는 쪽(알림 권한 안내, `app/notification_permission.dart`)이
+  /// [undoing]과 함께 읽는다.
   final bool undone;
 }
 
@@ -82,9 +88,9 @@ class ToastController extends Notifier<ToastState?> {
   }
 
   /// 토스트를 거둔다. 보이는 토스트가 없으면 아무것도 하지 않는다.
-  void hide() => _hide(undone: false);
+  void hide() => _hide();
 
-  void _hide({required bool undone}) {
+  void _hide({bool undoing = false}) {
     _timer?.cancel();
     _timer = null;
     final current = state;
@@ -93,7 +99,7 @@ class ToastController extends Notifier<ToastState?> {
       text: current.text,
       undoable: current.undoable,
       visible: false,
-      undone: undone,
+      undoing: undoing,
     );
   }
 
@@ -104,13 +110,23 @@ class ToastController extends Notifier<ToastState?> {
     final current = state;
     if (current == null || !current.visible || !current.undoable) return;
     final onUndone = _onUndone;
-    _hide(undone: true);
+    _hide(undoing: true);
+    final undoing = state!;
     final result = await ref
         .read(undoRepositoryProvider)
         .undoLast(now: ref.read(clockProvider).now());
     if (!ref.mounted) return;
     switch (result) {
       case Ok(value: true):
+        // 그사이 다른 토스트가 뜨지 않았을 때만 바꾼다.
+        if (identical(state, undoing)) {
+          state = ToastState(
+            text: undoing.text,
+            undoable: undoing.undoable,
+            visible: false,
+            undone: true,
+          );
+        }
         onUndone?.call();
         return;
       case Ok():

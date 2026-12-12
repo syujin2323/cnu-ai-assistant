@@ -93,15 +93,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     if (mounted) ref.read(homeAnswerProvider.notifier).leave();
   });
 
-  /// 알림 권한을 물을 차례면 안내 시트를 띄운다. 이 화면이 보이고 위에 시트·전체 화면이 없을 때만 묻고, 아니면 다음에
-  /// 이 화면이 보일 때 묻는다. 위젯 생명 주기 안에서는 provider를 바꿀 수 없으므로 그 뒤에 한다.
+  /// 알림 권한을 물을 차례면 안내 시트를 띄운다. 이 화면이 보이고 위에 시트·전체 화면이 없고 토스트가 보이지 않을
+  /// 때만 묻고(`homeReadyToAsk`), 아니면 토스트가 닫히거나 위의 시트가 닫히거나 다음에 이 화면이 보일 때 다시 본다.
+  /// 위젯 생명 주기 안에서는 provider를 바꿀 수 없으므로 그 뒤에 한다.
   void _askLater() => Future.microtask(() {
     if (!mounted || !_visible || !ref.read(notificationPermissionAskProvider)) {
       return;
     }
-    // 시트와 전체 화면은 루트 Navigator에 열린다. 하단 탭 화면 위에 아무것도 없을 때만 묻는다(덮는 전체 화면은
-    // 티커를 끄므로 위에서 걸러지고, 시트는 티커를 끄지 않으므로 여기서 본다).
-    if (Navigator.of(context, rootNavigator: true).canPop()) return;
+    if (!homeReadyToAsk(context, ref)) return;
     unawaited(askNotificationPermission(context, ref));
   });
 
@@ -109,6 +108,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Widget build(BuildContext context) {
     ref.listen(notificationPermissionAskProvider, (_, due) {
       if (due) _askLater();
+    });
+    ref.listen(toastControllerProvider, (previous, next) {
+      if (previous?.visible == true && next?.visible != true) _askLater();
     });
     final colors = AppColors.of(context);
     final home = ref.watch(todayHomeProvider);

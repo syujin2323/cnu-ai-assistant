@@ -4,6 +4,7 @@
 
 import 'package:cnu_ai_assistant/app/notification_permission.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
+import 'package:cnu_ai_assistant/app/toast_controller.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/plan_block_repository.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
@@ -20,13 +21,15 @@ final _now = DateTime(2026, 12, 14, 10);
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
-  /// 제안 블록 하나(15:00–16:00)가 있는 폰 DB와 컨테이너. 블록 id를 함께 돌려준다.
+  /// LMS에 로그인했고 제안 블록 하나(15:00–16:00)가 있는 폰 DB와 컨테이너. 블록 id를 함께 돌려준다.
   Future<(ProviderContainer, AppDatabase, int)> start({
     bool demo = false,
   }) async {
     SharedPreferences.setMockInitialValues({if (demo) 'app_mode': 'demo'});
     final preferences = await SharedPreferences.getInstance();
     final db = AppDatabase.memory();
+    await SettingsRepository(db)
+        .write(SettingKeys.lmsSessionState, LmsSessionState.active);
     final task = await db
         .into(db.tasks)
         .insert(
@@ -73,12 +76,15 @@ void main() {
   }
 
   /// 블록을 확정하고 확정 토스트를 띄운다(확정하는 곳이 하는 일).
-  Future<void> confirm(ProviderContainer container, AppDatabase db, int id) {
-    return PlanBlockRepository(db).confirm([id], now: _now).then((_) {
-      container
-          .read(toastControllerProvider.notifier)
-          .show('확정했어요', undoable: true);
-    });
+  Future<void> confirm(
+    ProviderContainer container,
+    AppDatabase db,
+    int id,
+  ) async {
+    await PlanBlockRepository(db).confirm([id], now: _now);
+    container
+        .read(toastControllerProvider.notifier)
+        .show('확정했어요', undoable: true);
   }
 
   testWidgets('확정한 토스트가 되돌리지 않고 닫히면 물을 차례이고, 한 번 꺼내면 지운다', (tester) async {
@@ -108,6 +114,51 @@ void main() {
     await PlanBlockRepository(db).dismiss(block, now: _now);
     toasts.show('지웠어요', undoable: true);
     await tester.pump(const Duration(seconds: 11));
+    expect(container.read(notificationPermissionAskProvider), isFalse);
+
+    await finish(tester, container, db);
+  });
+
+  testWidgets('끝낸 블록의 체크를 풀어 확정으로 돌아가는 것은 확정이 아니다', (tester) async {
+    final (container, db, block) = await start();
+    final blocks = PlanBlockRepository(db);
+    await blocks.confirm([block], now: _now);
+    await blocks.complete(block, now: _now);
+    await blocks.uncomplete(block, now: _now);
+    container
+        .read(toastControllerProvider.notifier)
+        .show('체크를 풀었어요', undoable: true);
+    await tester.pump(const Duration(seconds: 11));
+    expect(container.read(notificationPermissionAskProvider), isFalse);
+
+    await finish(tester, container, db);
+  });
+
+  testWidgets('[되돌리기]를 눌렀어도 되돌리지 못했으면 되돌리지 않은 것으로 본다', (tester) async {
+    final (container, db, block) = await start();
+    await confirm(container, db, block);
+    await tester.pump();
+    await db.delete(db.undoLog).go();
+    await container.read(toastControllerProvider.notifier).undo();
+    await tester.pump();
+    expect(
+      container.read(toastControllerProvider)?.text,
+      ToastController.undoFailedText,
+    );
+    expect(container.read(notificationPermissionAskProvider), isTrue);
+
+    await finish(tester, container, db);
+  });
+
+  testWidgets('로그인 전이 되면 물을 차례를 잊는다', (tester) async {
+    final (container, db, block) = await start();
+    await confirm(container, db, block);
+    await tester.pump(const Duration(seconds: 11));
+    expect(container.read(notificationPermissionAskProvider), isTrue);
+
+    await SettingsRepository(db)
+        .write(SettingKeys.lmsSessionState, LmsSessionState.disconnected);
+    await tester.pump();
     expect(container.read(notificationPermissionAskProvider), isFalse);
 
     await finish(tester, container, db);

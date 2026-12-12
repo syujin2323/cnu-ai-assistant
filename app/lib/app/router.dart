@@ -26,6 +26,7 @@
 import 'dart:async';
 
 import 'package:cnu_ai_assistant/app/logging.dart';
+import 'package:cnu_ai_assistant/app/notification_permission.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/toast_controller.dart';
 import 'package:cnu_ai_assistant/app/update_required.dart';
@@ -190,6 +191,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     observers: [
       ToastPopupObserver(
         () => ref.read(toastControllerProvider.notifier).hide(),
+      ),
+      // 02 홈 위의 시트가 닫히면 알림 권한을 물을 차례인지 다시 본다.
+      PopupClosedObserver(
+        () => ref.read(notificationPermissionAskProvider.notifier).recheck(),
       ),
     ],
     // 플랫폼이 넘기는 첫 경로(Android intent의 `route` 값 등)를 보지 않고 늘 `/`에서 시작한다.
