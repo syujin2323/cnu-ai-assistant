@@ -1,4 +1,4 @@
-// LMS 상태 줄·칩·정보 시트에서 하는 동작 테스트. docs/screens.md 'LMS 상태 줄과 다시 로그인', '03 할 일',
+// LMS 상태 줄·칩·정보 시트에서 하는 동작 테스트. docs/screens.md 'LMS 상태 줄과 다시 로그인', '10 나',
 // docs/architecture.md '화면 이동'·'데모 모드'.
 
 import 'dart:async';
@@ -11,7 +11,6 @@ import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/lms_actions.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
-import 'package:cnu_ai_assistant/features/me/me_screen.dart';
 import 'package:cnu_ai_assistant/features/today/today_screen.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,9 +174,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('새로 고칠 수 없으면 새로 고침이 없고, LMS 계정 보기는 시트를 닫고 10 나로 간다', (
-    tester,
-  ) async {
+  testWidgets('새로 고칠 수 없으면 새로 고침이 없고, LMS 계정 보기는 두지 않는다', (tester) async {
     final app = await pumpTestApp(tester);
 
     final opened = openLmsInfoSheet(_home(tester), _ref(tester));
@@ -199,7 +196,7 @@ void main() {
     await opened;
     await tester.pumpAndSettle();
 
-    // 연결 실패는 [LMS 계정 보기]다.
+    // 연결 실패의 [LMS 계정 보기]는 10 나 › LMS 계정 위에 열리므로 두지 않는다.
     expect(
       await SettingsRepository(app.db)
           .write(SettingKeys.lmsSessionState, LmsSessionState.active),
@@ -228,10 +225,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tapText(tester, 'LMS 계정 보기');
+    expect(find.text('LMS 계정 보기'), findsNothing);
+    expect(find.text('받아 둔 할 일은 그대로 있어요. 연결되면 다시 확인할게요.'), findsOneWidget);
+    Navigator.of(_home(tester), rootNavigator: true).pop();
     await again;
-    expect(find.byType(MeScreen), findsOneWidget);
-    expect(find.text('LMS에 연결할 수 없어요'), findsNothing);
     await app.dispose(tester);
   });
 }

@@ -8,6 +8,7 @@ import 'package:cnu_ai_assistant/app/update_required.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
 import 'package:cnu_ai_assistant/design/legal_texts.dart';
+import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/widgets/legal_document.dart';
 import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
@@ -508,6 +509,21 @@ void main() {
     });
   }
 
+  testWidgets('LMS 계정의 학번 줄을 누르면 LMS 정보 시트를 연다', (tester) async {
+    final app = await pumpMe(tester);
+
+    expect(
+      find.bySemanticsLabel('2024•••45, LMS 정보 받기 전, LMS 정보 보기'),
+      findsOneWidget,
+    );
+    await tapFinder(tester, find.text('2024•••45'));
+    expect(find.text('LMS와 연동돼 있어요'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '새로 고침'), findsOneWidget);
+    expect(find.text(AppStrings.unofficialReadOnly), findsOneWidget);
+
+    await app.dispose(tester);
+  });
+
   testWidgets('데모 모드에서는 LMS 계정 동작과 데이터 삭제가 없고, 태블릿 가로 폭에서도 넘치지 않는다', (
     tester,
   ) async {
@@ -521,6 +537,9 @@ void main() {
     expect(find.text('데모 계정'), findsOneWidget);
     expect(find.text('로그아웃'), findsNothing);
     expect(find.text('지금 새로 고침'), findsNothing);
+    // 데모 계정 줄은 눌리지 않는다(LMS 정보 시트를 열지 않음).
+    await tapFinder(tester, find.text('데모 계정'));
+    expect(find.text(AppStrings.demoNoLms), findsNothing);
 
     // 하루 경계 같은 설정은 그 모드의 폰 DB(데모 DB)에 쓴다.
     await tapFinder(tester, find.text('하루 경계'));
