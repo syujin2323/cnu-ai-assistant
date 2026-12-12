@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show SystemChrome;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/finders.dart';
 import '../../helpers/pump_app.dart';
 import 'today_screen_test.dart' show pumpHome;
 
@@ -35,10 +36,10 @@ void main() {
         SystemChrome.latestStyle?.statusBarIconBrightness,
         Brightness.light,
       );
-      expect(find.text('이번 주 0% 해냈어요'), findsOneWidget);
+      expect(findKeepAllText('이번 주 0% 해냈어요'), findsOneWidget);
       expect(find.text('4주 전'), findsOneWidget);
       expect(find.text('–'), findsNWidgets(4));
-      await scrollTo(tester, find.text('이번 주 몫을 다 해 뒀어요'));
+      await scrollTo(tester, findKeepAllText('이번 주 몫을 다 해 뒀어요'));
       expect(find.text('20시간'), findsNWidgets(2));
       expect(find.text('토 휴일'), findsNWidgets(2));
 
@@ -65,30 +66,31 @@ void main() {
     tester.semantics.tap(find.semantics.byLabel('이번 주 돌아보기 열기'));
     await tester.pumpAndSettle();
     await scrollTo(tester, find.byType(WeekStreakCircles));
-    expect(find.text('오늘 할 일을 다 끝내면 기록이 시작돼요'), findsOneWidget);
-    expect(find.text('남은 할 일은 1개예요'), findsOneWidget);
+    expect(findKeepAllText('오늘 할 일을 다 끝내면 기록이 시작돼요'), findsOneWidget);
+    expect(findKeepAllText('남은 할 일은 1개예요'), findsOneWidget);
     const past = '화 할 일 없음, 수 할 일 없음, 목 할 일 없음, 금 할 일 없음, 토 할 일 없음, 일 할 일 없음, ';
     expect(find.semantics.byLabel('$past오늘 남음'), findsOneWidget);
-    await scrollTo(tester, find.text('이번 주 남은 할 일 1개'));
+    await scrollTo(tester, findKeepAllText('이번 주 남은 할 일 1개'));
     final row = find.semantics.byLabel('과제 1, D-4');
 
     tester.semantics.tap(row);
     await tester.pumpAndSettle();
     await tester.tap(find.text('건너뛰기'));
     await tester.pumpAndSettle();
-    expect(find.text('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
+    expect(findKeepAllText('이번 주 할 일을 모두 끝냈어요'), findsOneWidget);
     await tester.dragUntilVisible(
       find.byType(WeekStreakCircles),
       find.byType(ListView).last,
       const Offset(0, 300),
     );
-    expect(find.text('1일 연속 오늘 할 일을 다 끝냈어요'), findsOneWidget);
+    expect(findKeepAllText('1일 연속 오늘 할 일을 다 끝냈어요'), findsOneWidget);
     expect(find.semantics.byLabel('$past오늘 끝냄'), findsOneWidget);
-    await scrollTo(tester, find.text('이번 주 할 일을 모두 끝냈어요'));
+    await scrollTo(tester, findKeepAllText('이번 주 할 일을 모두 끝냈어요'));
 
     tester.semantics.tap(row);
     await tester.pumpAndSettle();
-    expect(find.text('이번 주 남은 할 일 1개'), findsOneWidget);
+    await scrollTo(tester, findKeepAllText('이번 주 남은 할 일 1개'));
+    expect(findKeepAllText('이번 주 남은 할 일 1개'), findsOneWidget);
     expect(find.text('과제 1 · 남은 일로 돌렸어요'), findsOneWidget);
     await app.dispose(tester);
   });

@@ -2,8 +2,8 @@ import 'package:cnu_ai_assistant/design/motion.dart';
 import 'package:cnu_ai_assistant/design/motion/expand_route.dart';
 import 'package:cnu_ai_assistant/design/motion/press.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
+import 'package:cnu_ai_assistant/design/widgets/keep_all_text.dart';
 import 'package:cnu_ai_assistant/domain/text/time_text.dart';
-import 'package:cnu_ai_assistant/domain/text/word_break.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_controller.dart';
 import 'package:cnu_ai_assistant/features/today/week_review_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,14 +68,10 @@ class _WeekReviewCardState extends ConsumerState<WeekReviewCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Semantics(
-                          label: content.changeText,
-                          excludeSemantics: true,
-                          child: Text(
-                            keepWordsWhole(content.changeText),
-                            style: AppText.bodyLarge.copyWith(
-                              fontWeight: AppText.semibold,
-                            ),
+                        KeepAllText(
+                          content.changeText,
+                          style: AppText.bodyLarge.copyWith(
+                            fontWeight: AppText.semibold,
                           ),
                         ),
                         // 기획안 시안: '다음 일정'과 '오늘 할 일' 이름을 앞에 둔 두 줄.
