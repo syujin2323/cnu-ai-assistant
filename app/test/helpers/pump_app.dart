@@ -185,6 +185,7 @@ class TestApp {
 /// 열었는지 확인하는 함수가 예외를 던진다. [realBriefingCheck]가 true면 그 함수를 덮어쓰지 않고 폰
 /// DB의 브리핑 기록을 그대로 본다([briefingOpenedToday]·[briefingCheckFails]는 쓰지 않음). 시계는
 /// [now](없으면 띄우는 때)에 멈춰 있고 [TestApp.clock]으로 옮긴다. [overrides]는 위 덮어쓰기 뒤에 더한다(저장 실패 흉내 등).
+/// [seed]는 띄우기 전에 실제 모드 DB에 행을 넣는다(앱을 켤 때 이미 있는 할 일 등).
 Future<TestApp> pumpTestApp(
   WidgetTester tester, {
   TestStart start = TestStart.loggedIn,
@@ -198,6 +199,7 @@ Future<TestApp> pumpTestApp(
   double textScale = 1.0,
   Size size = phonePortrait,
   List<Override> overrides = const [],
+  Future<void> Function(AppDatabase db)? seed,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -238,6 +240,8 @@ Future<TestApp> pumpTestApp(
       reason: 'settings $key',
     );
   }
+
+  await seed?.call(db);
 
   final clock = TestClock(now ?? const Clock().now());
   assert(
