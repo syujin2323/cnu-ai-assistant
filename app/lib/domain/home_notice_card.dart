@@ -3,7 +3,8 @@
 //
 // 02 홈은 카드를 하나만 보인다. 여러 카드가 함께 맞으면 일정 겹침 → 마감 앞당김 → 지금 피드백 카드의 1–3번(방금 한
 // 답, 끝났는데 답 없음) → 다 끝났어요? → (조기 완료 추천, 추천 PR) → 제출 확인 → LMS에서 사라짐 → 세 번 못 함 → 지금
-// 피드백 카드의 4–7번 순서다. 02 홈(`features/today/today_screen.dart`)이 부른다. 문구는 디자인 전 임시 문구다.
+// 피드백 카드의 4–5번 순서이고, 어느 것도 맞지 않으면 카드를 보이지 않는다. 02 홈(`features/today/today_screen.dart`)이
+// 부른다. 문구는 디자인 전 임시 문구다.
 
 import 'package:cnu_ai_assistant/domain/home_feedback.dart';
 import 'package:cnu_ai_assistant/domain/models/home_notice.dart';
@@ -79,10 +80,10 @@ const List<int> extraMinChoices = [30, 60, 120];
 /// 제출 확인의 걸린 시간 칩(분, 03 할 일의 '얼마나 걸렸어요?'와 같음).
 const List<int> submittedTookChoices = [30, 60, 120, tookLongMin];
 
-/// 02 홈 맨 위에 보일 카드. [feedback]은 지금의 피드백 카드, [notices]는 닫지 않은 알림, [tasks]는 할 일 목록이다.
-/// 할 일을 찾지 못한 알림은 보이지 않는다.
-HomeTopCard homeTopCard({
-  required HomeFeedback feedback,
+/// 02 홈 맨 위에 보일 카드. [feedback]은 지금의 피드백 카드(없으면 null), [notices]는 닫지 않은 알림, [tasks]는
+/// 할 일 목록이다. 할 일을 찾지 못한 알림은 보이지 않는다. 보일 카드가 없으면 null이다.
+HomeTopCard? homeTopCard({
+  required HomeFeedback? feedback,
   required List<HomeNotice> notices,
   required List<TaskEntry> tasks,
   required DateTime now,
@@ -99,18 +100,19 @@ HomeTopCard homeTopCard({
     return null;
   }
 
+  final feedbackCard = feedback == null ? null : FeedbackTopCard(feedback);
   final urgentFeedback =
       feedback is FeedbackRecorded ||
       feedback is FeedbackRetry ||
       feedback is FeedbackAsk;
   return first(HomeNoticeKind.eventOverlap) ??
       first(HomeNoticeKind.dueEarlier) ??
-      (urgentFeedback ? FeedbackTopCard(feedback) : null) ??
+      (urgentFeedback ? feedbackCard : null) ??
       first(HomeNoticeKind.askDone) ??
       first(HomeNoticeKind.submitted) ??
       first(HomeNoticeKind.lmsGone) ??
       first(HomeNoticeKind.missedThrice) ??
-      FeedbackTopCard(feedback);
+      feedbackCard;
 }
 
 NoticeCard _card(
