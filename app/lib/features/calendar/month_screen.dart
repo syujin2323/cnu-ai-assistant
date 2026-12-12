@@ -10,6 +10,7 @@ import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
 import 'package:cnu_ai_assistant/design/icons.dart';
+import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/design/tokens.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -76,6 +77,7 @@ class _MonthScreenState extends ConsumerState<MonthScreen> {
 
     return Scaffold(
       body: TabScreenBody(
+        title: AppStrings.calendarTitle,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             AppSpace.screen,

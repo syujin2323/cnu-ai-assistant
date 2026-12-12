@@ -248,6 +248,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     if (value != null) _forgetSaved(value);
     return Scaffold(
       body: TabScreenBody(
+        title: AppStrings.tasksTitle,
         child: ListView(
           padding: EdgeInsets.only(
             top: AppSpace.s16,

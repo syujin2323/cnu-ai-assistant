@@ -1644,6 +1644,13 @@
 - 받아들인 점: 너비를 알아야 해서 `LayoutBuilder`로 그리므로 `IntrinsicWidth`·`IntrinsicHeight` 안에서는 쓰지 못한다. 한 줄보다 긴 어절은 글자 단위로 끊긴다. 줄 수 제한(`maxLines`)을 넘거나 양쪽 맞춤이면 줄바꿈을 넣지 않고 `Text`처럼 그린다(줄바꿈을 넣은 줄 끝에는 말줄임표가 붙지 않으므로). 화면에는 PR마다 차례로 적용하므로 그 사이에는 화면마다 줄바꿈이 다르다.
 - 영향: architecture.md '앱 코드 규약'·'디자인 토큰'(글자), `app/lib/domain/text/word_break.dart`, `app/lib/design/widgets/keep_all_text.dart`.
 
+## 2026-12-12 상단 바 제목은 데일리만 날짜, 태스크는 '할 일 목록', 캘린더는 '일정'으로 한다 (2026-12-02 'Univ Planner GUI 프로토타입과 … 화면 기준으로 삼는다'의 상단 바 날짜 부분 바꿈)
+
+- 결정: 상단 바 왼쪽의 제목을 탭마다 다르게 둔다. 데일리 탭(02 홈)은 지금처럼 오늘 날짜와 요일('12월 2일 수요일', 논리적 하루), 태스크 탭(03 할 일)은 '할 일 목록', 캘린더 탭(11 주간, 08 월간)은 '일정'이다. 오른쪽 버튼(브리핑, 검색, 설정)은 그대로다.
+- 이유: 클라이언트(기획) 요청이다. 탭마다 무엇을 보는 화면인지 제목으로 알린다.
+- 받아들인 점: 태스크·캘린더 탭에서는 오늘 날짜가 상단 바에 없다. 11 주간은 주 범위, 08 월간은 달을 화면 머리에 보인다. 2026-12-02 항목의 '03 할 일 머리의 '할 일'은 상단 바로 옮겨 뺀다'는 그대로이고, 그 화면 이름은 상단 바의 '할 일 목록'이 맡는다.
+- 영향: screens.md '상단 바'·'03 할 일', architecture.md '화면 이동', `app/lib/app/tab_top_bar.dart`(`TabTopBar.title`·`TabScreenBody.title`), `app/lib/design/widgets/app_top_bar.dart`(`dateText`를 `title`로), `app/lib/design/strings.dart`(`tasksTitle`·`calendarTitle`), `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/calendar/week_screen.dart`, `app/lib/features/calendar/month_screen.dart`.
+
 ## 2026-12-12 03 할 일의 LMS 상태 줄을 빼고 LMS 정보 시트는 10 나에서 연다 (2026-12-02 'Univ Planner GUI 프로토타입' 항목에서 '뺄지는 따로 정한다'고 한 LMS 상태 줄 가운데 03 할 일 부분)
 
 - 결정: 03 할 일 머리의 LMS 상태 줄('LMS 정보 12분 전'과 새로 고침 아이콘)을 뺀다. 다시 로그인이 필요할 때만 02 홈처럼 '다시 로그인' 칩을 둔다. 이 줄을 누르면 열던 LMS 정보 시트는 10 나 › LMS 계정의 가린 학번과 상태의 줄을 누르면 열고, 시트의 '충남대 비공식 앱 · LMS에서 읽기만 해요'(2026-11-06 ''충남대 비공식 앱' 표시를 줄인다')와 [새로 고침]·[다시 로그인]·[LMS 로그인]은 그대로 둔다. 시트가 LMS 계정 위에 열리므로 연결 실패·오프라인·연동 멈춤·점검 중의 [LMS 계정 보기]는 두지 않는다(버튼과 그 동작을 지움). 01 계획의 LMS 상태 줄은 그대로 둔다.

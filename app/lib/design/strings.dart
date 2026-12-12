@@ -25,6 +25,10 @@ abstract final class AppStrings {
   static const String tabTasks = '태스크';
   static const String tabCalendar = '캘린더';
 
+  // 상단 바 제목. 데일리 탭은 오늘 날짜를 쓴다. docs/screens.md '상단 바'.
+  static const String tasksTitle = '할 일 목록';
+  static const String calendarTitle = '일정';
+
   /// 하단 탭 옆 둥근 버튼의 이름(접근성 이름과 툴팁). 누르면 06 AI 비서를 연다.
   static const String askAssistant = 'AI 비서에게 말하기';
 
