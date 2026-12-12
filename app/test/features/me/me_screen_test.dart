@@ -540,8 +540,19 @@ void main() {
       expect((await readSettings(app.db)).notifyDailyCap, 8);
       expect(rowValue('하루 최대 알림 수', '8회'), findsOneWidget);
 
+      final semantics = tester.ensureSemantics();
       await tapFinder(tester, switchRow('알림 전체'));
       expect((await readSettings(app.db)).notifyEnabled, isFalse);
+      // 흐린 줄은 따로 읽히고 바꿀 수 없다고 알린다.
+      expect(
+        tester.getSemantics(find.widgetWithText(MeRow, '하루 최대 알림 수')),
+        isSemantics(
+          label: '하루 최대 알림 수, 아침 브리핑은 세지 않아요, 8회',
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+      semantics.dispose();
       expect(tester.widget<MeSwitchRow>(switchRow('아침 브리핑')).onChanged, isNull);
       await tapFinder(tester, find.text('하루 최대 알림 수'));
       expect(find.text('하루에 알림을 몇 번까지 받을까요?'), findsNothing);
@@ -560,26 +571,36 @@ void main() {
       expect(client.requests, 1);
       expect(client.settingsOpened, 0);
       expect(find.text('알림 권한이 꺼져 있어요'), findsNothing);
+      // 앱이 물은 시각을 적어 첫 확정 뒤의 안내 시트를 띄우지 않는다.
+      expect((await readSettings(app.db)).notifyPermissionAskedAt, now);
 
       await app.dispose(tester);
     });
 
-    testWidgets('OS가 더 묻지 않으면 OS 알림 설정을 열고, 열지 못하면 켜는 곳을 알린다', (tester) async {
-      final client = FakeNotificationClient(allowed: false);
-      final app = await pumpMe(tester, notifications: client);
+    testWidgets(
+      '권한 창에서 허용하지 않으면 그대로 두고, 이미 물었으면 OS 알림 설정을 열며 열지 못하면 켜는 곳을 알린다',
+      (tester) async {
+        final client = FakeNotificationClient(allowed: false);
+        final app = await pumpMe(tester, notifications: client);
 
-      await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
-      expect(client.settingsOpened, 1);
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(client.requests, 1);
+        expect(client.settingsOpened, 0);
 
-      client.settingsOpen = false;
-      await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
-      expect(
-        find.text('폰 설정 › 알림에서 ${AppStrings.appName}를 켜 주세요'),
-        findsOneWidget,
-      );
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(client.requests, 1);
+        expect(client.settingsOpened, 1);
 
-      await app.dispose(tester);
-    });
+        client.settingsOpen = false;
+        await tapFinder(tester, find.text('알림 권한이 꺼져 있어요'));
+        expect(
+          find.text('폰 설정 › 알림에서 ${AppStrings.appName}를 켜 주세요'),
+          findsOneWidget,
+        );
+
+        await app.dispose(tester);
+      },
+    );
   });
 
   testWidgets('데모 모드에서는 LMS 계정 동작과 데이터 삭제가 없고, 태블릿 가로 폭에서도 넘치지 않는다', (

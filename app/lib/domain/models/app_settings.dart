@@ -344,7 +344,8 @@ class AppSettings {
   /// 범위 밖의 값은 읽을 때 기본값이다.
   final int notifyDailyCap;
 
-  /// (R1) 알림 권한 안내 시트를 띄운 시각. 띄운 뒤로는 저절로 다시 묻지 않는다(docs/screens.md '18 알림'의 알림 권한).
+  /// (R1) 앱이 알림 권한을 물은 시각(첫 확정 뒤의 안내 시트, 10 나 › 알림의 [켜기]가 OS 권한 창을 띄울 때 적음). 적힌
+  /// 뒤로는 안내 시트를 저절로 띄우지 않고, [켜기]는 이 앱의 OS 알림 설정을 연다(docs/screens.md '10 나'·'18 알림').
   final DateTime? notifyPermissionAskedAt;
 
   /// [key]에 쓸 Dart 값을 `settings` 표의 JSON 값으로 바꾼다.

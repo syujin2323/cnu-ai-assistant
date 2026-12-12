@@ -32,7 +32,11 @@ class _RootAppState extends ConsumerState<RootApp> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _lifecycle = AppLifecycleListener(
+      // 돌아올 때의 확인이 그사이 누른 알림을 알 수 있게 사라질 때 표시를 지운다.
+      onHide: () => ref.read(startRulesProvider).onHide(),
+      onResume: _onResume,
+    );
   }
 
   @override
