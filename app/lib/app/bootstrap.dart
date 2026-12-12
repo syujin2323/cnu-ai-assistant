@@ -119,7 +119,14 @@ Future<BootOutcome> bootstrap() async {
       secureStorage: appSecureStorage,
     );
 
-    final launchPayload = await notificationLaunch;
+    // 플러그인이 답하지 않아도 시작을 막지 않는다(알림으로 켠 경로만 잃고 앱을 열 때와 같음).
+    final launchPayload = await notificationLaunch.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        appLog('notifications_init_timeout', area: 'notifications');
+        return null;
+      },
+    );
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),

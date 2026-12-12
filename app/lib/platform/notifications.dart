@@ -22,28 +22,24 @@ import 'package:timezone/timezone.dart' as tz;
 /// 마감 임박 알림 경로에서 할 일 id를 담는 쿼리 이름(`/tasks?task=<id>`).
 const notificationTaskParam = 'task';
 
-/// 알림 payload가 정해 둔 경로면 그 경로를, 아니면 null을 돌려준다. 받는 꼴은 02 홈(`/today`)과 03 할 일(`/tasks`,
-/// 할 일 시트를 열 때는 `/tasks?task=<양의 정수>`)뿐이다. scheme·host·fragment가 있거나 다른 쿼리가 붙으면 버린다.
+/// 할 일 [id]의 할 일 시트를 여는 03 할 일 경로(마감 임박 알림의 payload).
+String notificationTaskRoute(int id) =>
+    '${Routes.tasks}?$notificationTaskParam=$id';
+
+const _taskRoutePrefix = '${Routes.tasks}?$notificationTaskParam=';
+final _taskId = RegExp(r'^[1-9][0-9]*$');
+
+/// 알림 payload가 정해 둔 경로면 다시 만든 경로를, 아니면 null을 돌려준다. 받는 꼴은 02 홈(`/today`)과 03 할 일
+/// (`/tasks`, 할 일 시트를 열 때는 `/tasks?task=<양의 정수>`)을 글자 그대로 쓴 것뿐이고, 인코딩·점 경로·다른 쿼리가
+/// 섞인 꼴은 버린다.
+/// Android의 MainActivity는 다른 앱도 열 수 있어 알림 intent의 payload를 아무나 보낼 수 있으므로 여기서 거른다.
 String? notificationRoute(String? payload) {
-  if (payload == null) return null;
-  final uri = Uri.tryParse(payload);
-  if (uri == null ||
-      uri.hasScheme ||
-      uri.hasAuthority ||
-      uri.hasFragment ||
-      uri.queryParametersAll.values.any((values) => values.length != 1)) {
-    return null;
-  }
-  final query = uri.queryParameters;
-  final valid = switch (uri.path) {
-    Routes.today => query.isEmpty,
-    Routes.tasks =>
-      query.isEmpty ||
-          (query.length == 1 &&
-              (int.tryParse(query[notificationTaskParam] ?? '') ?? 0) > 0),
-    _ => false,
-  };
-  return valid ? payload : null;
+  if (payload == Routes.today || payload == Routes.tasks) return payload;
+  if (payload == null || !payload.startsWith(_taskRoutePrefix)) return null;
+  final raw = payload.substring(_taskRoutePrefix.length);
+  if (!_taskId.hasMatch(raw)) return null;
+  final id = int.tryParse(raw);
+  return id == null ? null : notificationTaskRoute(id);
 }
 
 /// 알림 플러그인 호출. 테스트는 가짜로 바꾼다.
@@ -227,14 +223,20 @@ class AppNotifications {
 
   final NotificationClient client;
 
-  final _taps = StreamController<String>.broadcast();
+  late final _taps = StreamController<String>.broadcast(onListen: _flush);
 
-  /// 앱이 켜져 있는 동안 누른 알림의 경로([notificationRoute]를 지난 것만).
+  /// 듣는 쪽이 없을 때 누른 알림의 경로. 처음 듣는 쪽이 생기면 낸다(마지막 하나만 둠).
+  String? _pendingTap;
+
+  /// 앱이 켜져 있는 동안 누른 알림의 경로([notificationRoute]를 지난 것). 경로가 없는 알림(아침 브리핑)은 02 홈
+  /// 경로로 낸다. 듣는 쪽이 생기기 전에 누른 알림은 마지막 하나를 두었다가 처음 듣는 쪽에 낸다.
   Stream<String> get taps => _taps.stream;
 
   /// 플러그인을 준비하고 앱을 켠 알림의 경로를 돌려준다. 알림으로 켜지지 않았거나 경로가 정해 둔 꼴이 아니면
   /// null이다. 실패하면 기록만 남기고 null이다(던지지 않음).
   Future<String?> initialize() async {
+    // 시간대 준비가 부른 곳(bootstrap)의 다음 준비보다 먼저 동기로 돌지 않게 한 번 넘긴다.
+    await Future<void>.value();
     try {
       await client.initialize(onTap: _onTap);
       return notificationRoute(await client.launchPayload());
@@ -249,7 +251,21 @@ class AppNotifications {
   }
 
   void _onTap(String? payload) {
-    final route = notificationRoute(payload);
+    // 경로를 싣지 않는 알림은 아침 브리핑뿐이다. 플러그인은 Android에서 빈 문자열, iOS에서 null을 넘긴다.
+    final route = payload == null || payload.isEmpty
+        ? Routes.today
+        : notificationRoute(payload);
+    if (route == null) return;
+    if (_taps.hasListener) {
+      _taps.add(route);
+    } else {
+      _pendingTap = route;
+    }
+  }
+
+  void _flush() {
+    final route = _pendingTap;
+    _pendingTap = null;
     if (route != null) _taps.add(route);
   }
 }

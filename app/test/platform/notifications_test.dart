@@ -54,6 +54,7 @@ void main() {
       expect(notificationRoute('/today'), '/today');
       expect(notificationRoute('/tasks'), '/tasks');
       expect(notificationRoute('/tasks?task=12'), '/tasks?task=12');
+      expect(notificationTaskRoute(12), '/tasks?task=12');
     });
 
     test('다른 경로·쿼리, 바깥 주소, 잘못된 id는 버린다', () {
@@ -76,6 +77,15 @@ void main() {
         'https://example.invalid/today',
         '//example.invalid/today',
         'today',
+        '/tasks/../today',
+        '/to%64ay',
+        '/tasks%3Ftask=1',
+        '/today?',
+        '/tasks?task=0x1F',
+        '/tasks?task=+5',
+        '/tasks?task=%205',
+        '/tasks?task=05',
+        '/tasks?task=99999999999999999999',
       ]) {
         expect(notificationRoute(payload), isNull, reason: '$payload');
       }
@@ -107,13 +117,44 @@ void main() {
       notifications.taps.listen(taps.add);
       await notifications.initialize();
 
-      client.onTap!('/today');
-      client.onTap!(null);
-      client.onTap!('/me');
       client.onTap!('/tasks?task=5');
+      client.onTap!('/me');
+      client.onTap!('https://example.invalid/today');
       await pumpEventQueue();
 
-      expect(taps, ['/today', '/tasks?task=5']);
+      expect(taps, ['/tasks?task=5']);
+    });
+
+    test('경로가 없는 알림(아침 브리핑)은 02 홈으로 내고, 앱을 켠 때는 null이다', () async {
+      final client = _FakeNotificationClient(launch: '');
+      final notifications = AppNotifications(client);
+      final taps = <String>[];
+      notifications.taps.listen(taps.add);
+
+      expect(await notifications.initialize(), isNull);
+      client.onTap!(null);
+      client.onTap!('');
+      await pumpEventQueue();
+
+      expect(taps, ['/today', '/today']);
+    });
+
+    test('듣는 쪽이 생기기 전에 누른 알림은 마지막 하나를 처음 듣는 쪽에 낸다', () async {
+      final client = _FakeNotificationClient();
+      final notifications = AppNotifications(client);
+      await notifications.initialize();
+
+      client.onTap!('/today');
+      client.onTap!('/tasks?task=7');
+      final first = <String>[];
+      notifications.taps.listen(first.add);
+      await pumpEventQueue();
+      final second = <String>[];
+      notifications.taps.listen(second.add);
+      await pumpEventQueue();
+
+      expect(first, ['/tasks?task=7']);
+      expect(second, isEmpty);
     });
 
     test('초기화가 실패하면 던지지 않고 null이다', () async {
