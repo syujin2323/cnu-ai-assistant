@@ -183,7 +183,7 @@ String _dayWordOf(int days, DateTime date) => switch (days) {
 
 /// 날짜 '10월 21일 (수)'. 해가 [today]와 다르면 연도를 붙인다('2027년 1월 5일 (화)', 임시). 두 값 모두
 /// 날짜만 본다. 마감·블록처럼 시각이 있는 값은 [logicalDate]로 바꾼 논리적 날짜를 넘기고(24:00 마감인 다음 날
-/// 00:00은 그 전날), [today]에는 오늘의 논리적 날짜를 넘긴다. 02 홈 머리의 날짜도 이 꼴이다(임시).
+/// 00:00은 그 전날), [today]에는 오늘의 논리적 날짜를 넘긴다.
 String monthDayText(DateTime date, {required DateTime today}) =>
     '${_yearPrefix(date, today)}${date.month}월 ${date.day}일 '
     '(${weekdayText(date.weekday)})';
@@ -270,13 +270,6 @@ String opensText(
       : _dayWordOf(days, openDay);
   return '$day ${hhmmText(openAt.hour * 60 + openAt.minute)}에 열려요';
 }
-
-/// 02 홈 머리의 둘째 줄 'HH:MM · 남은 일정 N개 · 할 일 N개'(임시). [now]의 실제 시각을 적는다.
-String homeSummaryText({
-  required DateTime now,
-  required int events,
-  required int tasks,
-}) => '${hhmmText(now.hour * 60 + now.minute)} · 남은 일정 $events개 · 할 일 $tasks개';
 
 /// 11 주간·09 일간 위 막대의 주 범위(임시). [monday]부터 그 주 일요일까지이고, 달이 같으면 '11월 9일 –
 /// 15일', 달이 바뀌면 '10월 26일 – 11월 1일'이다. 해가 [today]와 다른 시작일, 해가 바뀌는 끝 날은 연도를

@@ -511,15 +511,6 @@ void main() {
     });
   });
 
-  group('homeSummaryText', () {
-    test("02 홈 머리의 'HH:MM · 남은 일정 N개 · 할 일 N개'", () {
-      expect(
-        homeSummaryText(now: DateTime(2026, 11, 13, 9, 5), events: 3, tasks: 0),
-        '09:05 · 남은 일정 3개 · 할 일 0개',
-      );
-    });
-  });
-
   group('weekRangeText', () {
     final today = DateTime(2026, 11, 13);
 

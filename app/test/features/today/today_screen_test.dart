@@ -159,14 +159,12 @@ Future<void> toTop(WidgetTester tester) async {
 void main() {
   for (final textScale in [1.0, 2.0]) {
     group('글자 배율 $textScale', () {
-      testWidgets('상단 바에 날짜, 요약 줄에 지금·남은 일정·할 일 수를 보이고, 끝난 블록을 묻는다', (
-        tester,
-      ) async {
+      testWidgets('상단 바에 날짜를 보이고, 요약 줄 없이 끝난 블록을 묻는다', (tester) async {
         final (app, _) = await pumpHome(tester, textScale: textScale);
 
         expect(find.byType(TodayScreen), findsOneWidget);
         expect(find.text('11월 16일 월요일'), findsOneWidget);
-        expect(find.text('11:02 · 남은 일정 2개 · 할 일 1개'), findsOneWidget);
+        expect(find.textContaining('남은 일정'), findsNothing);
         expect(find.text('과제 1, 하셨나요?'), findsOneWidget);
         expect(find.text('09:00–10:00 · 끝난 지 1시간 2분'), findsOneWidget);
         // 시간표에는 수업·일정·뒤 블록이 있고, 끝난 블록은 접혀 있다.

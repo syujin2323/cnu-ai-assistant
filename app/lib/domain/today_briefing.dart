@@ -1,8 +1,9 @@
 // '오늘의 브리핑' 시트의 네 줄. docs/screens.md '오늘의 브리핑', docs/decisions.md 2026-12-03 '상단 바 브리핑
 // 버튼은 '오늘의 브리핑' 시트를 열고 01 계획은 유지한다'.
 //
-// AI 없이 오늘(논리적 하루)의 시간표 항목·빈 시간·할 일로 계산한다. 남은 일정 수는 02 홈 머리와, 다음 일정은 02 홈
-// 이번 주 카드([pickNextItem])와, 빈 시간은 02 홈의 빈 시간과 같은 값을 써서 화면끼리 숫자가 어긋나지 않게 한다.
+// AI 없이 오늘(논리적 하루)의 시간표 항목·빈 시간·할 일로 계산한다. 남은 일정 수는 02 홈의 `eventsLeft`와, 다음
+// 일정은 02 홈 이번 주 카드([pickNextItem])와, 빈 시간은 02 홈의 빈 시간과 같은 값을 써서 화면끼리 숫자가 어긋나지
+// 않게 한다.
 
 import 'package:cnu_ai_assistant/domain/models/task_entry.dart';
 import 'package:cnu_ai_assistant/domain/planner/day_items.dart';
@@ -22,7 +23,7 @@ final class TodayBriefing {
     required this.freeLeftMin,
   });
 
-  /// 남은 일정 수(02 홈 머리의 '남은 일정 N개'와 같음).
+  /// 남은 일정 수: 지금 하거나 지금 뒤에 있는 수업(휴강 제외)·일정·고정 일정.
   final int eventsLeft;
 
   /// 가장 급한 할 일. 없으면 null이다.
@@ -35,8 +36,8 @@ final class TodayBriefing {
   final int freeLeftMin;
 }
 
-/// 오늘의 브리핑을 계산한다. [items]·[free]·[courseNames]는 02 홈과 같은 오늘의 값이고, [eventsLeft]는 02 홈
-/// 머리의 수를 그대로 받는다.
+/// 오늘의 브리핑을 계산한다. [items]·[free]·[courseNames]는 02 홈과 같은 오늘의 값이고, [eventsLeft]는 02 홈이
+/// 센 남은 일정 수를 그대로 받는다.
 TodayBriefing todayBriefing({
   required DateTime now,
   required int dayBoundaryMin,
