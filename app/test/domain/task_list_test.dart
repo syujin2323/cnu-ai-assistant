@@ -231,7 +231,7 @@ void main() {
       expect(list.groups.map((g) => g.kind), [TaskGroupKind.due]);
     });
 
-    test('과목별은 급한 과목부터 묶고 개인은 늘 마지막이다', () {
+    test('분류별은 급한 과목부터 묶고 개인은 늘 마지막이다', () {
       final os = Course(id: 9, name: '운영체제');
       final list = content([
         personal(1, due: at(11, 15)),
@@ -253,7 +253,7 @@ void main() {
       );
     });
 
-    test('과목별에서도 마감 없는 일은 묶음 안 맨 뒤이고 묶음 차례를 앞당기지 않는다', () {
+    test('분류별에서도 마감 없는 일은 묶음 안 맨 뒤이고 묶음 차례를 앞당기지 않는다', () {
       final list = content([
         lms(1),
         lms(2, due: at(11, 20), courseName: '선형대수'),
@@ -347,7 +347,7 @@ void main() {
   });
 
   group('줄', () {
-    test('머리: 개인, AI 비서로 추가, 과목과 종류, 과목별 정렬에서는 과목을 뺀다', () {
+    test('머리: 개인, AI 비서로 추가, 과목과 종류, 분류별 정렬에서는 과목을 뺀다', () {
       final ds = Course(id: 3, name: '데이터베이스');
       final entries = [
         personal(1, due: at(11, 17)),
@@ -677,7 +677,7 @@ void main() {
       );
     });
 
-    test('과목별에서는 줄 대신 그 과목 묶음 머리에 표시한다', () {
+    test('분류별에서는 줄 대신 그 과목 묶음 머리에 표시한다', () {
       final list = content(entries, unchecked: {os}, sort: TaskListSort.course);
 
       expect(
@@ -779,7 +779,7 @@ void main() {
       pinned: false,
     );
 
-    test('주간 탭은 주간 리스트의 할 일이고 줄에 분량·필수를 실으며, 요약은 이번 주 합계와 빈 시간이다', () {
+    test('주간 탭은 주간 리스트의 할 일이고 줄에 분량·필수를 실으며, 막대와 같은 요약 줄은 없다', () {
       final week = WeekPlan(
         monday: DateTime(2026, 11, 16),
         entries: [entryOf(2, required: true), entryOf(4)],
@@ -799,8 +799,17 @@ void main() {
       expect(list.weeklyCount, 2);
       expect(rowOf(list, 2).week!.required, isTrue);
       expect(rowOf(list, 4).week!.quotaMin, 120);
-      expect(list.summary, '이번 주 약 4시간 · 빈 시간 약 25시간');
+      // 이번 주 합계와 빈 시간은 막대([TaskListContent.week])가 보이므로 요약 줄에 다시 쓰지 않는다.
+      expect(list.summary, isNull);
       expect(list.week, same(week));
+      // 'LMS만'이면 LMS 할 일 수만 남는다.
+      final lmsOnly = content(
+        [lms(2, due: at(11, 30)), personal(4, due: at(11, 18))],
+        weekly: true,
+        lmsOnly: true,
+        week: week,
+      );
+      expect(lmsOnly.summary, 'LMS 할 일 1개');
       // 전체 탭의 줄에도 주간 칸이 실린다(리스트에 든 할 일만).
       final all = content([
         lms(1, due: at(11, 17)),
