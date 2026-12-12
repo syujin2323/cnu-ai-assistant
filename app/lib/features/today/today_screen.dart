@@ -8,7 +8,11 @@
 // 일정·고정 일정을 누르면 일정 정보 시트, 빈 시간 카드를 누르면 빈 시간에 놓기 시트를 연다. 안 끝난 확정 블록은
 // 길게 눌러 끌어 옮긴다(`dropDraggedBlock`). 빈 시간 없음 카드는 그 카드 PR(S3)에서 붙인다.
 // 화면을 떠나면(다른 탭이나 전체 화면이 덮음) 피드백 카드의 방금 한 답과 그 되돌리기 기록을 버린다.
+// 확정을 되돌리지 않아 알림 권한을 물을 차례면(`app/notification_permission.dart`) 이 화면이 보일 때 안내 시트를 띄운다.
 
+import 'dart:async';
+
+import 'package:cnu_ai_assistant/app/notification_permission.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/app/tab_top_bar.dart';
@@ -32,6 +36,7 @@ import 'package:cnu_ai_assistant/features/today/event_info_actions.dart';
 import 'package:cnu_ai_assistant/features/today/free_slot_actions.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_actions.dart';
 import 'package:cnu_ai_assistant/features/today/home_notice_controller.dart';
+import 'package:cnu_ai_assistant/features/today/notification_permission_sheet.dart';
 import 'package:cnu_ai_assistant/features/today/recommend_actions.dart';
 import 'package:cnu_ai_assistant/features/today/recommend_controller.dart';
 import 'package:cnu_ai_assistant/features/today/shortage_actions.dart';
@@ -69,6 +74,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     super.initState();
     // 전에 있던 02 홈에서 한 답은 이 화면의 것이 아니다(그 화면을 떠난 것).
     _leaveLater();
+    _askLater();
   }
 
   @override
@@ -78,6 +84,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     // 떠난 것으로 본다(시트는 덮어도 티커가 남으므로 떠난 것이 아님).
     final visible = TickerMode.valuesOf(context).enabled;
     if (_visible && !visible) _leaveLater();
+    if (!_visible && visible) _askLater();
     _visible = visible;
   }
 
@@ -86,8 +93,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     if (mounted) ref.read(homeAnswerProvider.notifier).leave();
   });
 
+  /// 알림 권한을 물을 차례면 안내 시트를 띄운다. 이 화면이 보이고 위에 시트·전체 화면이 없을 때만 묻고, 아니면 다음에
+  /// 이 화면이 보일 때 묻는다. 위젯 생명 주기 안에서는 provider를 바꿀 수 없으므로 그 뒤에 한다.
+  void _askLater() => Future.microtask(() {
+    if (!mounted || !_visible || !ref.read(notificationPermissionAskProvider)) {
+      return;
+    }
+    // 시트와 전체 화면은 루트 Navigator에 열린다. 하단 탭 화면 위에 아무것도 없을 때만 묻는다(덮는 전체 화면은
+    // 티커를 끄므로 위에서 걸러지고, 시트는 티커를 끄지 않으므로 여기서 본다).
+    if (Navigator.of(context, rootNavigator: true).canPop()) return;
+    unawaited(askNotificationPermission(context, ref));
+  });
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(notificationPermissionAskProvider, (_, due) {
+      if (due) _askLater();
+    });
     final colors = AppColors.of(context);
     final home = ref.watch(todayHomeProvider);
     final answer = ref.watch(homeAnswerProvider)?.answer;

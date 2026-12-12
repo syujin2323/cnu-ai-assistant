@@ -29,6 +29,7 @@ final class ToastState {
     required this.text,
     required this.undoable,
     required this.visible,
+    this.undone = false,
   });
 
   final String text;
@@ -37,6 +38,10 @@ final class ToastState {
   final bool undoable;
 
   final bool visible;
+
+  /// '되돌리기'를 눌러 거뒀는지. 그 밖의 까닭(시간이 지남, 다른 토스트·시트, 모드 바꿈)으로 거두면 false다. 되돌리기
+  /// 토스트가 되돌리지 않고 닫혔는지를 보는 쪽(알림 권한 안내, `app/notification_permission.dart`)이 읽는다.
+  final bool undone;
 }
 
 /// 토스트를 띄우고 거둔다. 처음에는 토스트가 없다(null).
@@ -77,7 +82,9 @@ class ToastController extends Notifier<ToastState?> {
   }
 
   /// 토스트를 거둔다. 보이는 토스트가 없으면 아무것도 하지 않는다.
-  void hide() {
+  void hide() => _hide(undone: false);
+
+  void _hide({required bool undone}) {
     _timer?.cancel();
     _timer = null;
     final current = state;
@@ -86,6 +93,7 @@ class ToastController extends Notifier<ToastState?> {
       text: current.text,
       undoable: current.undoable,
       visible: false,
+      undone: undone,
     );
   }
 
@@ -96,7 +104,7 @@ class ToastController extends Notifier<ToastState?> {
     final current = state;
     if (current == null || !current.visible || !current.undoable) return;
     final onUndone = _onUndone;
-    hide();
+    _hide(undone: true);
     final result = await ref
         .read(undoRepositoryProvider)
         .undoLast(now: ref.read(clockProvider).now());

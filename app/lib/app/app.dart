@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:cnu_ai_assistant/app/notification_permission.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/app/theme.dart';
@@ -54,6 +55,8 @@ class _RootAppState extends ConsumerState<RootApp> {
   Widget build(BuildContext context) {
     // 앱을 켠 동안 재계산 계기를 늘 듣는다(결과가 바뀌어도 이 위젯은 다시 그리지 않음).
     ref.listen(planControllerProvider, (_, _) {});
+    // 확정을 되돌리지 않았는지 늘 본다(02 홈이 알림 권한을 물을 때 읽음).
+    ref.listen(notificationPermissionAskProvider, (_, _) {});
     return MaterialApp.router(
       title: AppStrings.appName,
       routerConfig: ref.watch(routerProvider),

@@ -250,6 +250,50 @@ class UndoRepository {
         await _db.delete(_db.undoLog).go();
       });
 
+  /// 마지막 동작이 블록을 확정했는지. 그 동작이 넣었거나 그 동작 전에 확정이 아니던 블록 가운데 지금 확정인 것이
+  /// 있으면 true다(근거 시트 [확정], 01 계획·09 일간의 확정, 빈 시간에 놓기, 제안 옮기기 등 어느 길이든). 기록이
+  /// 없거나 읽을 수 없으면 false다. 되돌리기 토스트를 띄울 때(그 동작의 기록이 마지막일 때) 알림 권한 안내가
+  /// 부른다(docs/screens.md '18 알림'의 알림 권한).
+  Future<Result<bool>> lastConfirmedBlocks() =>
+      guardStorage('undo.confirmed', () async {
+        final json =
+            (await _db.select(_db.undoLog).getSingleOrNull())?.beforeJson;
+        if (json == null) return false;
+        final List<UndoStep> steps;
+        try {
+          steps = decodeUndoSteps(json);
+        } on FormatException {
+          return false;
+        }
+        final changed = {for (final step in steps) ?_unconfirmedBlock(step)};
+        if (changed.isEmpty) return false;
+        final blocks = _db.planBlocks;
+        final rows =
+            await (_db.selectOnly(blocks)
+                  ..addColumns([blocks.id])
+                  ..where(
+                    blocks.id.isIn(changed) &
+                        blocks.status.equalsValue(PlanBlockStatus.confirmed),
+                  ))
+                .get();
+        return rows.isNotEmpty;
+      });
+
+  /// [step]이 그 동작이 넣었거나 그 동작 전에 확정이 아니던 블록의 단계면 그 블록 id, 아니면 null이다.
+  static int? _unconfirmedBlock(UndoStep step) {
+    if (step.table != 'plan_blocks') return null;
+    final confirmed = PlanBlockStatus.confirmed.name;
+    final id = switch (step) {
+      UndoDelete(:final id) => id,
+      UndoRestore(:final row) when row['status'] != confirmed => row['id'],
+      UndoPatch(:final id, :final values)
+          when values.containsKey('status') && values['status'] != confirmed =>
+        id,
+      _ => null,
+    };
+    return id is int ? id : null;
+  }
+
   /// [entry]에서 적용할 단계. [timed]면 시간이 지난 기록도 null이고, 읽을 수 없으면 null이다.
   List<UndoStep>? _stepsToApply(
     UndoLogEntry entry,
