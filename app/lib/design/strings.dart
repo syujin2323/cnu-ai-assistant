@@ -14,7 +14,7 @@ abstract final class AppStrings {
   /// 로그인·다시 로그인 화면 아래와 10 나 맨 위 앱 이름 옆.
   static const String unofficialShort = '충남대 비공식 앱';
 
-  /// 03 할 일 LMS 정보 시트 아래.
+  /// LMS 정보 시트(10 나 › LMS 계정에서 엶) 아래.
   static const String unofficialReadOnly = '충남대 비공식 앱 · LMS에서 읽기만 해요';
 
   /// 데모 모드에서 LMS 버튼(다시 로그인, LMS 정보 시트 등)을 눌렀을 때의 안내(docs/architecture.md '데모 모드').

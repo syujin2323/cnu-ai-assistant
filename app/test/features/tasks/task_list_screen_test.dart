@@ -13,6 +13,7 @@ import 'package:cnu_ai_assistant/domain/task_took.dart';
 import 'package:cnu_ai_assistant/lms/lms_config.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
 import 'package:cnu_ai_assistant/design/widgets/block_sheet.dart';
+import 'package:cnu_ai_assistant/design/widgets/lms_status_line.dart';
 import 'package:cnu_ai_assistant/features/lms_connect/relogin_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/task_list_screen.dart';
 import 'package:cnu_ai_assistant/features/tasks/widgets/task_sheet.dart';
@@ -267,7 +268,7 @@ void main() {
     await _seed(app.db);
     app.router.go(Routes.tasks);
     await tester.pumpAndSettle();
-    expect(find.text('LMS 로그인 전'), findsOneWidget);
+    expect(find.text('LMS에 로그인하면 마감을 모아 와요'), findsOneWidget);
     expect(find.bySemanticsLabel('LMS 할 일만 보기'), findsNothing);
     await app.dispose(tester);
   });
@@ -578,12 +579,17 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('LMS 상태 줄을 누르면 LMS 정보 시트를 연다', (tester) async {
+  testWidgets('LMS 상태 줄은 없고, 다시 로그인이 필요하면 칩이 다시 로그인 화면을 연다', (tester) async {
     final app = await _open(tester);
-    await tester.tap(find.text('LMS 정보 받기 전'));
+    expect(find.text('LMS 정보 받기 전'), findsNothing);
+    expect(find.byType(LmsReloginChip), findsNothing);
+
+    await writeLmsSessionState(app, LmsSessionState.reconnectRequired);
     await tester.pumpAndSettle();
-    expect(find.text('LMS와 연동돼 있어요'), findsOneWidget);
-    expect(find.text('새로 고침'), findsOneWidget);
+    await tester.tap(find.byType(LmsReloginChip));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReloginScreen), findsOneWidget);
+    expect(app.router.state.uri.path, Routes.login);
     await app.dispose(tester);
   });
 
@@ -603,8 +609,7 @@ void main() {
       await _seed(app.db);
       await tapTab(tester, AppStrings.tabTasks);
 
-      // 상태 줄과 안내 칸의 제목이 같다(최종 프로토타입).
-      expect(find.text('LMS 연동을 잠시 멈췄어요'), findsNWidgets(2));
+      expect(find.text('LMS 연동을 잠시 멈췄어요'), findsOneWidget);
       expect(find.text('받아 둔 할 일은 그대로 있어요. 직접 추가는 계속 쓸 수 있어요'), findsOneWidget);
       expect(find.widgetWithText(TextButton, '로그인'), findsNothing);
       expect(find.text('연결 리스트 과제'), findsOneWidget);
@@ -689,8 +694,8 @@ void main() {
 
   testWidgets('데모 모드는 샘플 할 일을 보이고 넘치지 않는다', (tester) async {
     final app = await _open(tester, seed: false, start: TestStart.demo);
-    expect(find.text('샘플 데이터 · 데모'), findsOneWidget);
     expect(find.byType(TaskListScreen), findsOneWidget);
+    expect(find.text('샘플 데이터예요'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일 ')));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('과목별'));
