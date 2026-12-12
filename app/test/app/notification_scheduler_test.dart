@@ -1,7 +1,8 @@
 // 알림 예약 맞추기 테스트. docs/architecture.md '알림'.
 //
 // 플러그인 대신 예약을 메모리에 두는 가짜로, 계획과 예약을 견줘 맞추는지(지우기·새로 예약·떠 있는 알림 거두기),
-// 예약하지 않는 때(권한 없음, 데모 모드, 로그아웃)에 모두 지우는지 본다.
+// 예약하지 않는 때(알림 꺼짐, 권한 없음, 데모 모드, 로그아웃)에 모두 지우는지 본다. 알림 설정은 기본으로 꺼져 있어
+// 켠 설정으로 덮어쓴다.
 
 import 'package:cnu_ai_assistant/app/notification_scheduler.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
@@ -31,6 +32,7 @@ void main() {
   Future<(ProviderContainer, AppDatabase, FakeNotificationClient)> start({
     bool demo = false,
     bool allowed = true,
+    bool enabled = true,
   }) async {
     SharedPreferences.setMockInitialValues({if (demo) 'app_mode': 'demo'});
     final preferences = await SharedPreferences.getInstance();
@@ -67,6 +69,10 @@ void main() {
         databaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(FixedClock(now)),
         appNotificationsProvider.overrideWithValue(AppNotifications(client)),
+        if (enabled)
+          notificationSettingsOfProvider.overrideWithValue(
+            (_) => const NotificationSettings(),
+          ),
       ],
     );
     addTearDown(container.dispose);
@@ -103,6 +109,40 @@ void main() {
     expect(client.pending.keys, [due3Id]);
     expect(client.cancelled, containsAll([taskStartId, briefingId]));
     expect(client.active, isEmpty);
+  });
+
+  test('떠 있는 알림의 id가 다음 날 알림으로 바뀌면 거둔 뒤 새로 예약한다', () async {
+    final (container, db, client) = await start();
+    final scheduler = container.read(notificationSchedulerProvider);
+    await scheduler.sync();
+    // 블록을 내일로 옮기면 할 일 시작 알림의 id는 그대로이고 오늘 계획에서 빠진다.
+    client.active.add(taskStartId);
+    await db
+        .update(db.planBlocks)
+        .write(
+          PlanBlocksCompanion(
+            startAt: Value(DateTime(2026, 12, 15, 15)),
+            endAt: Value(DateTime(2026, 12, 15, 16)),
+          ),
+        );
+
+    await scheduler.sync();
+    expect(client.active, isNot(contains(taskStartId)));
+    expect(client.pending[taskStartId]!.at, DateTime(2026, 12, 15, 14, 55));
+  });
+
+  test('알림 설정이 꺼져 있으면(기본) 예약하지 않고 남은 예약을 지운다', () async {
+    final (container, _, client) = await start(enabled: false);
+    client.pending[999] = PlannedNotification(
+      id: 999,
+      kind: NotificationKind.due3h,
+      at: DateTime(2026, 12, 15, 9),
+      body: '전에 예약한 알림',
+    );
+
+    expect(await container.read(notificationSchedulerProvider).sync(), isNull);
+    expect(client.scheduled, isEmpty);
+    expect(client.pending, isEmpty);
   });
 
   test('OS 알림 권한이 없으면 예약하지 않고 남은 예약을 지운다', () async {

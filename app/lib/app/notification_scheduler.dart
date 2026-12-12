@@ -1,9 +1,9 @@
 // 알림 예약 맞추기와 그 계기. docs/architecture.md '알림'.
 //
-// [NotificationScheduler]는 지금 모드의 폰 DB에서 설정·할 일·일정(남은 할 일의 지난 블록 포함)·과목명을 읽어
+// [NotificationScheduler]는 지금 모드의 폰 DB(맞출 때마다 한 번 골라 그 DB만 읽음)에서 설정·할 일·일정(남은 할 일의 지난 블록 포함)·과목명을 읽어
 // 알림 계획(`domain/notification_plan.dart`)을 세우고, OS에 예약된 목록과 견줘 맞춘다. 계획에 없는 예약은 지우고
 // 새로 생기거나 바뀐 것만 예약하며, 알림 센터에 떠 있는 알림 가운데 오늘 계획에 없는 것은 거둔다. 데모 모드, 로그인
-// 전, 알림 설정을 껐을 때, OS 알림 권한이 없을 때는 계획을 비우므로 예약과 떠 있는 알림이 모두 지워진다. 한 번에
+// 전, 알림 설정을 껐을 때([notificationSettingsOfProvider]), OS 알림 권한이 없을 때는 계획을 비우므로 예약과 떠 있는 알림이 모두 지워진다. 한 번에
 // 하나씩 차례로 돌고 던지지 않는다(실패하면 기록만 남김). 백그라운드 동기화(`platform/background.dart`)도 같은
 // 서비스를 부른다.
 //
@@ -16,6 +16,10 @@ import 'dart:async';
 import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/app/router.dart';
+import 'package:cnu_ai_assistant/data/repositories/class_slot_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/schedule_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/settings_repository.dart';
+import 'package:cnu_ai_assistant/data/repositories/task_repository.dart';
 import 'package:cnu_ai_assistant/domain/app_mode.dart';
 import 'package:cnu_ai_assistant/domain/clock.dart';
 import 'package:cnu_ai_assistant/domain/defaults.dart';
@@ -29,6 +33,14 @@ import 'package:cnu_ai_assistant/platform/notifications.dart';
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// 앱 설정에서 알림 설정을 고르는 함수. 테스트는 덮어쓴다.
+final notificationSettingsOfProvider =
+    Provider<NotificationSettings Function(AppSettings settings)>(
+      // 알림 설정 키(`notify*`)를 읽게 되면 그 값으로 바꾼다. 그전까지는 꺼 두어 아무것도 예약하지 않는다.
+      (ref) =>
+          (settings) => const NotificationSettings(enabled: false),
+    );
 
 /// 알림 예약을 지금 계획에 맞추는 서비스.
 final notificationSchedulerProvider = Provider<NotificationScheduler>(
@@ -48,7 +60,7 @@ class NotificationScheduler {
   final Map<int, PlannedNotification> _scheduled = {};
 
   /// 지금 상태로 계획해 예약을 맞추고, 다음에 다시 맞출 때(다음 논리적 하루의 시작)를 돌려준다. 계획을 세우지
-  /// 않았거나(데모 모드, 로그인 전, 권한 없음) 실패하면 null이다. 던지지 않는다.
+  /// 않았거나(데모 모드, 로그인 전, 알림 꺼짐, 권한 없음) 실패하면 null이다. 던지지 않는다.
   Future<DateTime?> sync() {
     final run = _queue.then((_) => _sync());
     _queue = run;
@@ -79,8 +91,11 @@ class NotificationScheduler {
   ) async {
     const none = (plan: NotificationPlan.empty, next: null);
     if (_ref.read(appModeProvider) == AppMode.demo) return none;
+    // 맞추는 동안 모드가 바뀌어도 한 DB만 읽게 여기서 한 번 고른다.
+    final db = _ref.read(databaseProvider);
+    final clock = _ref.read(clockProvider);
     final AppSettings settings;
-    switch (await _ref.read(settingsRepositoryProvider).read()) {
+    switch (await SettingsRepository(db).read()) {
       case Ok(:final value):
         settings = value;
       case Err(:final error):
@@ -88,16 +103,16 @@ class NotificationScheduler {
         return null;
     }
     if (settings.lmsSessionState.beforeLogin) return none;
-    final notify = _notificationSettings(settings);
+    final notify = _ref.read(notificationSettingsOfProvider)(settings);
     if (!notify.enabled || !await client.permitted()) return none;
 
-    final now = _ref.read(clockProvider).now();
+    final now = clock.now();
     final boundary = settings.dayBoundaryMin;
     final today = logicalDate(now, dayBoundaryMin: boundary);
     DateTime dayAt(int offset) =>
         DateTime(today.year, today.month, today.day + offset);
     final List<TaskEntry> tasks;
-    switch (await _ref.read(taskRepositoryProvider).read()) {
+    switch (await TaskRepository(db, clock: clock).read()) {
       case Ok(:final value):
         tasks = value;
       case Err(:final error):
@@ -107,19 +122,17 @@ class NotificationScheduler {
     // 계획은 어제(논리적 하루)부터 [Defaults.notifyHorizonDays]일 뒤까지 하루마다 일정을 본다. 마감 24시간 전은
     // 남은 할 일의 지난 블록까지 보므로 그 블록은 범위 밖 것도 읽는다.
     final Schedule schedule;
-    switch (await _ref
-        .read(scheduleRepositoryProvider)
-        .read(
-          start: logicalDayStart(dayAt(-1), dayBoundaryMin: boundary),
-          end: logicalDayEnd(
-            dayAt(Defaults.notifyHorizonDays),
-            dayBoundaryMin: boundary,
-          ),
-          blocksOf: {
-            for (final entry in tasks)
-              if (entry.isRemaining) entry.task.id,
-          },
-        )) {
+    switch (await ScheduleRepository(db).read(
+      start: logicalDayStart(dayAt(-1), dayBoundaryMin: boundary),
+      end: logicalDayEnd(
+        dayAt(Defaults.notifyHorizonDays),
+        dayBoundaryMin: boundary,
+      ),
+      blocksOf: {
+        for (final entry in tasks)
+          if (entry.isRemaining) entry.task.id,
+      },
+    )) {
       case Ok(:final value):
         schedule = value;
       case Err(:final error):
@@ -127,7 +140,7 @@ class NotificationScheduler {
         return null;
     }
     final List<ClassSlotEntry> slots;
-    switch (await _ref.read(classSlotRepositoryProvider).read()) {
+    switch (await ClassSlotRepository(db).read()) {
       case Ok(:final value):
         slots = value;
       case Err(:final error):
@@ -151,16 +164,21 @@ class NotificationScheduler {
     );
   }
 
-  /// 알림 설정. 지금은 [settings]와 관계없이 기본값이다.
-  static NotificationSettings _notificationSettings(AppSettings settings) =>
-      const NotificationSettings();
-
   /// OS의 예약과 떠 있는 알림을 [plan]에 맞춘다.
   Future<void> _apply(NotificationClient client, NotificationPlan plan) async {
     final pending = await client.pendingIds();
     final active = await client.activeIds();
     final upcoming = {for (final n in plan.upcoming) n.id: n};
     var cancelled = 0;
+    // 떠 있는 알림 가운데 오늘 계획에 없는 것을 먼저 거둔다. 그 id가 앞으로의 알림으로 바뀌었으면(마감이 늦춰짐,
+    // 블록을 옮김) 지운 예약을 아래에서 새로 예약한다. 예약한 뒤에 거두면 방금 한 예약까지 지운다.
+    for (final id in active) {
+      if (plan.todayIds.contains(id)) continue;
+      await client.cancel(id);
+      pending.remove(id);
+      _scheduled.remove(id);
+      cancelled++;
+    }
     // 오늘 계획에 든 지난 알림은 남긴다. Android는 OS가 알림을 몇 분 늦출 수 있어, 시각이 지났는데 아직 뜨지 않은
     // 예약을 지우면 그 알림이 오지 않는다.
     for (final id in pending) {
@@ -185,11 +203,6 @@ class NotificationScheduler {
         // 계획한 뒤 그 시각이 지났다. 다음에 맞출 때 계획에서 빠진다.
         appLog('notification_schedule_late', area: 'notifications');
       }
-    }
-    for (final id in active) {
-      if (plan.todayIds.contains(id)) continue;
-      await client.cancel(id);
-      cancelled++;
     }
     appLog(
       'notifications_synced',
