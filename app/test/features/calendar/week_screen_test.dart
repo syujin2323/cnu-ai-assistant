@@ -46,10 +46,11 @@ void main() {
       expect(find.text('11월 16일 – 22일'), findsOneWidget);
       // 이번 주라 '오늘' 버튼은 없다.
       expect(find.widgetWithText(TextButton, '오늘'), findsNothing);
-      expect(find.text('마감'), findsOneWidget);
+      expect(find.text('해야 할 일'), findsOneWidget);
       expect(find.text('2개'), findsOneWidget);
-      expect(find.text('할 일 예상 시간'), findsOneWidget);
-      expect(find.text('빈 시간'), findsOneWidget);
+      expect(find.bySemanticsLabel('해야 할 일 2개'), findsOneWidget);
+      expect(find.text('총 예상 시간'), findsOneWidget);
+      expect(find.text('남는 시간'), findsOneWidget);
 
       expect(find.textContaining('오늘 · 16일 (월)'), findsOneWidget);
       expect(find.text('자료구조'), findsOneWidget);
