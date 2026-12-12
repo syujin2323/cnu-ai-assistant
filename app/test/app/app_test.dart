@@ -120,9 +120,17 @@ void main() {
       });
 
       testWidgets('하단 탭은 데일리 · 할 일 · 캘린더 순서이고, 상단 바는 탭의 첫 화면에만 있으며 '
-          '설정 버튼은 고른 탭 없이 10 나를 연다', (tester) async {
+          '제목은 탭마다 다르고 설정 버튼은 고른 탭 없이 10 나를 연다', (tester) async {
         // docs/screens.md '하단 탭과 AI 비서 버튼'·'상단 바'.
         final app = await pumpTestApp(tester, textScale: textScale);
+
+        // '일정'은 08 월간의 칩 등 화면 안에도 있어 상단 바 안에서만 찾는다.
+        Finder topBarText(Pattern text) => find.descendant(
+          of: find.byType(AppTopBar),
+          matching: text is String
+              ? find.text(text)
+              : find.textContaining(text),
+        );
 
         final xs = [
           for (final label in _tabLabels) tester.getCenter(tabButton(label)).dx,
@@ -130,14 +138,16 @@ void main() {
         expect(xs, orderedEquals([...xs]..sort()));
         expect(tabButton('나'), findsNothing);
 
-        for (final (label, screen) in [
-          ('데일리', TodayScreen),
-          ('태스크', TaskListScreen),
-          ('캘린더', WeekScreen),
+        for (final (label, screen, Pattern title) in [
+          // 데일리는 오늘 날짜와 요일('12월 2일 수요일').
+          ('데일리', TodayScreen, RegExp(r'^\d+월 \d+일 .요일$')),
+          ('태스크', TaskListScreen, AppStrings.tasksTitle),
+          ('캘린더', WeekScreen, AppStrings.calendarTitle),
         ]) {
           await tapTab(tester, label);
           expect(find.byType(screen), findsOneWidget, reason: label);
           expect(find.byType(AppTopBar), findsOneWidget, reason: label);
+          expect(topBarText(title), findsOneWidget, reason: label);
           // 화면은 아래 탭 바 높이를 아래 여백으로 받는다(목록 맨 아래 줄이 탭 바에 가리지 않게).
           expect(
             MediaQuery.paddingOf(tester.element(find.byType(screen))).bottom,
@@ -148,6 +158,7 @@ void main() {
         await tapText(tester, '월간');
         expect(find.byType(MonthScreen), findsOneWidget);
         expect(find.byType(AppTopBar), findsOneWidget);
+        expect(topBarText(AppStrings.calendarTitle), findsOneWidget);
 
         app.router.go(Routes.day(DateTime(2026, 10, 29)));
         await tester.pumpAndSettle();

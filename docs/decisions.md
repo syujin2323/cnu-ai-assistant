@@ -1635,3 +1635,10 @@
 - 이유: 클라이언트(기획) 요청이다. 막대가 이미 '이번 주 {합계} / 빈 시간 {가용}'을 분까지 보여, 바로 아래에 같은 두 값을 '약 N시간'으로 한 번 더 쓰면 숫자가 달라 보여 헷갈린다. 탭은 화면이 태스크 탭이라 '할 일'을 빼도 뜻이 통하고 칸이 좁아도 한 줄에 든다. 읽어 줄 때는 '주간 5개'만으로는 무엇의 수인지 알기 어려워 '할 일'을 남긴다.
 - 받아들인 점: 정렬 이름은 '분류별'이지만 묶음은 지금처럼 과목이다. 빈 화면의 '나머지 할 일 N개는 전체 할 일에 있어요'·[전체 할 일 보기]와 문서의 '주간 할 일'·'전체 할 일'(탭을 가리키는 이름)은 그대로 둔다. 코드의 정렬 값 이름(`TaskListSort.course`)도 그대로다.
 - 영향: screens.md '03 할 일', `app/lib/features/tasks/task_list_screen.dart`, `app/lib/domain/task_list.dart`(`TaskListContent.summary`가 null일 수 있음).
+
+## 2026-12-12 상단 바 제목은 데일리만 날짜, 태스크는 '할 일 목록', 캘린더는 '일정'으로 한다 (2026-12-02 'Univ Planner GUI 프로토타입'과 노션 '2. UI 컴포넌트 구성 및 기능 명세'를 화면 기준으로 삼는다'의 상단 바 날짜 부분 바꿈)
+
+- 결정: 상단 바 왼쪽의 제목을 탭마다 다르게 둔다. 데일리 탭(02 홈)은 지금처럼 오늘 날짜와 요일('12월 2일 수요일', 논리적 하루), 태스크 탭(03 할 일)은 '할 일 목록', 캘린더 탭(11 주간, 08 월간)은 '일정'이다. 오른쪽 버튼(브리핑, 검색, 설정)은 그대로다.
+- 이유: 클라이언트(기획) 요청이다. 탭마다 무엇을 보는 화면인지 제목으로 알린다.
+- 받아들인 점: 태스크·캘린더 탭에서는 오늘 날짜가 상단 바에 없다. 11 주간은 주 범위, 08 월간은 달을 화면 머리에 보인다. 2026-12-02 항목의 '03 할 일 머리의 '할 일'은 상단 바로 옮겨 뺀다'는 그대로이고, 그 화면 이름은 상단 바의 '할 일 목록'이 맡는다.
+- 영향: screens.md '상단 바'·'03 할 일', architecture.md '화면 이동', `app/lib/app/tab_top_bar.dart`(`TabTopBar.title`·`TabScreenBody.title`), `app/lib/design/widgets/app_top_bar.dart`(`dateText`를 `title`로), `app/lib/design/strings.dart`(`tasksTitle`·`calendarTitle`), `app/lib/features/tasks/task_list_screen.dart`, `app/lib/features/calendar/week_screen.dart`, `app/lib/features/calendar/month_screen.dart`.
