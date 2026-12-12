@@ -12,6 +12,7 @@
 
 import 'dart:async';
 
+import 'package:cnu_ai_assistant/app/logging.dart';
 import 'package:cnu_ai_assistant/app/notification_scheduler.dart';
 import 'package:cnu_ai_assistant/app/providers.dart';
 import 'package:cnu_ai_assistant/domain/ai_consent.dart';
@@ -317,16 +318,30 @@ class _ScheduleGroup extends ConsumerWidget {
 /// 아침 브리핑, 할 일 시작 알림, 하루 최대 알림 수. '알림 전체'를 끄면 아래 줄을 흐리게 두고 바꿀 수 없다. 바꾸면
 /// 실제 DB `settings`에 바로 쓰고, 알림 예약은 그 표를 보는 [NotificationScheduleController]가 다시 맞춘다. 데모
 /// 모드에서는 두지 않는다(실제 DB만 씀).
-class _NotifyGroup extends ConsumerWidget {
+class _NotifyGroup extends ConsumerStatefulWidget {
   const _NotifyGroup();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_NotifyGroup> createState() => _NotifyGroupState();
+}
+
+class _NotifyGroupState extends ConsumerState<_NotifyGroup> {
+  /// [켜기]가 OS 권한 창을 띄우거나 설정을 여는 중인지. 그동안 다시 눌러도 받지 않는다(Android는 권한 요청이 겹치면
+  /// 예외를 던짐).
+  bool _enabling = false;
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value;
     final permitted = ref.watch(notificationPermittedProvider).value;
     final on = settings?.notifyEnabled ?? AppSettings.defaults.notifyEnabled;
     final editable = settings != null && on;
-    Widget dim(Widget row) => Opacity(opacity: on ? 1 : .4, child: row);
+    // 흐린 줄은 줄마다 읽기 도구의 노드를 두고 바꿀 수 없다고 알린다.
+    Widget dim(Widget row) => Semantics(
+      container: true,
+      enabled: on ? null : false,
+      child: Opacity(opacity: on ? 1 : .4, child: row),
+    );
     return MeGroup(
       title: '알림',
       children: [
@@ -337,7 +352,9 @@ class _NotifyGroup extends ConsumerWidget {
             value: '켜기',
             accent: true,
             chevron: false,
-            onTap: () => unawaited(_enablePermission(ref)),
+            onTap: settings == null || _enabling
+                ? null
+                : () => unawaited(_enablePermission(settings)),
           ),
         MeSwitchRow(
           icon: AppIconName.bell,
@@ -418,20 +435,39 @@ class _NotifyGroup extends ConsumerWidget {
     );
   }
 
-  /// OS 권한 창을 띄운다. OS가 더 묻지 않아 허용되지 않으면 이 앱의 OS 알림 설정을 열고, 그것도 열지 못하면 어디서
-  /// 켜는지 토스트로 알린다. 허용하면 바로 예약을 맞춘다.
-  Future<void> _enablePermission(WidgetRef ref) async {
+  /// 앱이 아직 알림 권한을 물은 적이 없으면(`notifyPermissionAskedAt`) 그 시각을 적고 OS 권한 창을 띄운다. 허용하지
+  /// 않아도 설정을 열지 않는다. 이미 물었는데 권한이 없으면 이 앱의 OS 알림 설정을 열고, 열지 못하면 어디서 켜는지
+  /// 토스트로 알린다. 허용하면 바로 예약을 맞춘다.
+  Future<void> _enablePermission(AppSettings settings) async {
     final client = ref.read(appNotificationsProvider).client;
     final toast = ref.read(toastControllerProvider.notifier);
     final scheduler = ref.read(notificationSchedulerProvider);
-    final granted = await client.requestPermission();
-    if (!granted && !await client.openSettings()) {
-      toast.show(
-        '폰 설정 › 알림에서 ${withJosa(AppStrings.appName, Josa.eulReul)} 켜 주세요',
+    setState(() => _enabling = true);
+    try {
+      if (settings.notifyPermissionAskedAt == null) {
+        await _writeReal(
+          ref,
+          SettingKeys.notifyPermissionAskedAt,
+          ref.read(clockProvider).now(),
+        );
+        if (await client.requestPermission()) unawaited(scheduler.sync());
+      } else if (!await client.openSettings()) {
+        toast.show(
+          '폰 설정 › 알림에서 ${withJosa(AppStrings.appName, Josa.eulReul)} 켜 주세요',
+        );
+      }
+    } catch (error) {
+      appLog(
+        'notification_permission_failed',
+        area: 'notifications',
+        data: {'error': errorKind(error)},
       );
+    } finally {
+      if (mounted) {
+        setState(() => _enabling = false);
+        ref.invalidate(notificationPermittedProvider);
+      }
     }
-    ref.invalidate(notificationPermittedProvider);
-    if (granted) unawaited(scheduler.sync());
   }
 
   /// 평소 기상·취침 시각을 시트에서 30분 단위로 고른다. 취침은 자정을 넘는 시각(01:00 등)도 고르므로 휠에서는
