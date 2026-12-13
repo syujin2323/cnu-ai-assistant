@@ -107,7 +107,6 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   static const Duration _saveAfter = Duration(milliseconds: 1000);
 
   late TaskListTab _tab = widget.initialTab;
-  bool _lmsOnly = false;
   TaskListSort _sort = TaskListSort.due;
 
   /// 체크해 저장을 기다리는 할 일.
@@ -188,8 +187,6 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     _flushPending();
     setState(() => _sort = sort);
   }
-
-  void _setLmsOnly(bool on) => setState(() => _lmsOnly = on);
 
   /// 동그라미를 눌렀을 때. 체크하고 잠시 뒤 줄을 접은 다음 완료로 저장한다.
   void _check(TaskRow row) {
@@ -274,13 +271,10 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final status = ref.watch(lmsStatusProvider);
-    // 'LMS만'은 로그인 전에는 두지 않는다.
-    final lmsChip = status != null && status.kind != LmsStatusKind.beforeLogin;
-    final lmsOnly = _lmsOnly && lmsChip;
     final content = ref.watch(
       taskListProvider((
         weekly: _tab == TaskListTab.weekly,
-        lmsOnly: lmsOnly,
+        lmsOnly: false,
         sort: _sort,
       )),
     );
@@ -370,17 +364,9 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   delay: const Duration(milliseconds: 140),
                   child: Padding(
                     padding: const EdgeInsets.only(top: AppSpace.s8),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: AppSpace.s8,
-                      children: [
-                        if (lmsChip)
-                          _LmsOnlyChip(on: lmsOnly, onChanged: _setLmsOnly)
-                        else
-                          const SizedBox.shrink(),
-                        _SortSwitch(sort: _sort, onSelect: _setSort),
-                      ],
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _SortSwitch(sort: _sort, onSelect: _setSort),
                     ),
                   ),
                 ),
@@ -411,7 +397,6 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                     status: status,
                     onAdd: () => _openAdd(context),
                     onAll: () => _setTab(TaskListTab.all),
-                    onPersonal: () => _setLmsOnly(false),
                   ),
                 ),
               if (value.done.isNotEmpty) ...[
@@ -638,70 +623,6 @@ class _TabButton extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                   style: style,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 'LMS만' 칩. 켜면 개인 할 일 줄을 접는다.
-class _LmsOnlyChip extends StatelessWidget {
-  const _LmsOnlyChip({required this.on, required this.onChanged});
-
-  final bool on;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final duration = MotionScope.of(context).duration(AppMotion.fade);
-    final foreground = on ? colors.onStrong : colors.accent;
-    return Semantics(
-      container: true,
-      button: true,
-      toggled: on,
-      label: 'LMS 할 일만 보기',
-      excludeSemantics: true,
-      child: Press(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onChanged(!on),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppSize.minTouch),
-            child: Center(
-              widthFactor: 1,
-              child: AnimatedContainer(
-                duration: duration,
-                curve: AppEase.fade,
-                constraints: const BoxConstraints(minHeight: 32),
-                padding: const EdgeInsets.fromLTRB(10, 4, 13, 4),
-                decoration: ShapeDecoration(
-                  color: on ? colors.strong : colors.surface,
-                  shape: StadiumBorder(
-                    side: BorderSide(color: on ? colors.strong : colors.edge),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIcon(
-                      AppIconName.school,
-                      size: 15,
-                      color: on ? colors.onStrong : colors.icon,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'LMS만',
-                      style: AppText.small.copyWith(
-                        fontWeight: AppText.semibold,
-                        color: foreground,
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -1484,7 +1405,6 @@ class _EmptyState extends ConsumerWidget {
     required this.status,
     required this.onAdd,
     required this.onAll,
-    required this.onPersonal,
   });
 
   final TaskListEmpty empty;
@@ -1495,7 +1415,6 @@ class _EmptyState extends ConsumerWidget {
   final LmsStatus? status;
   final VoidCallback onAdd;
   final VoidCallback onAll;
-  final VoidCallback onPersonal;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1520,12 +1439,8 @@ class _EmptyState extends ConsumerWidget {
         ],
         _EmptyButton(label: '전체 할 일 보기', onTap: onAll),
       ),
-      TaskListEmpty.noLmsTasks => (
-        '남은 LMS 할 일이 없어요',
-        [?_lmsLine(status, now), '개인 할 일 $otherCount개는 LMS만을 끄면 보여요'],
-        _EmptyButton(label: '개인 할 일도 보기', onTap: onPersonal),
-      ),
-      TaskListEmpty.nothing => (
+      // 'LMS만' 칩을 뺐으므로 화면은 늘 LMS만이 아닌 목록을 받는다(noLmsTasks가 오지 않음).
+      TaskListEmpty.noLmsTasks || TaskListEmpty.nothing => (
         '남은 할 일이 없어요',
         [?_lmsLine(status, now), ?_nextLine(status)],
         _EmptyButton(label: '할 일 추가', icon: AppIconName.plus, onTap: onAdd),

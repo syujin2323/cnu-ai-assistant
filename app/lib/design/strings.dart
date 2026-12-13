@@ -22,7 +22,7 @@ abstract final class AppStrings {
 
   // 하단 탭(데일리 · 태스크 · 캘린더 순서). docs/screens.md '하단 탭과 AI 비서 버튼'.
   static const String tabToday = '데일리';
-  static const String tabTasks = '태스크';
+  static const String tabTasks = '할 일';
   static const String tabCalendar = '캘린더';
 
   // 상단 바 제목. 데일리 탭은 오늘 날짜를 쓴다. docs/screens.md '상단 바'.

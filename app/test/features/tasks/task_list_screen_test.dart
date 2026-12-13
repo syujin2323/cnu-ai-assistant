@@ -246,33 +246,14 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets("'LMS만'은 개인 할 일을 접고 숫자를 LMS로 센다", (tester) async {
+  testWidgets("'LMS만' 칩은 주간·전체 할 일 어디에도 없다", (tester) async {
     final app = await _open(tester);
-    expect(_shown('장학금 서류'), isTrue);
-    await tester.tap(find.bySemanticsLabel('LMS 할 일만 보기'));
-    await tester.pumpAndSettle();
-    expect(_shown('장학금 서류'), isFalse);
-    expect(find.bySemanticsLabel('주간 할 일 2개'), findsOneWidget);
-    expect(find.bySemanticsLabel('전체 할 일 3개'), findsOneWidget);
-    expect(
-      find.text('LMS 할 일 2개 · 11월 23일 (월)까지 · 남은 일 약 2시간'),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.bySemanticsLabel('LMS 할 일만 보기'));
-    await tester.pumpAndSettle();
-    expect(_shown('장학금 서류'), isTrue);
-    await app.dispose(tester);
-  });
-
-  testWidgets("로그인 전에는 'LMS만' 칩이 없다", (tester) async {
-    final app = await pumpTestApp(tester, now: _now);
-    await writeLmsSessionState(app, LmsSessionState.disconnected);
-    await _seed(app.db);
-    app.router.go(Routes.tasks);
-    await tester.pumpAndSettle();
-    expect(find.text('LMS에 로그인하면 마감을 모아 와요'), findsOneWidget);
     expect(find.bySemanticsLabel('LMS 할 일만 보기'), findsNothing);
+    expect(find.text('LMS만'), findsNothing);
+    app.router.go(Routes.tasksTab(TaskListTab.all));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('LMS 할 일만 보기'), findsNothing);
+    expect(find.text('LMS만'), findsNothing);
     await app.dispose(tester);
   });
 
@@ -565,20 +546,6 @@ void main() {
     await tapText(tester, '전체 할 일 보기');
     expect(find.text('책 반납'), findsOneWidget);
     expect(find.text('7일 안에 마감인 할 일이 없어요'), findsNothing);
-    await app.dispose(tester);
-  });
-
-  testWidgets("'LMS만'인데 개인 할 일만 있으면 개인 할 일도 보기로 끈다", (tester) async {
-    final app = await _open(tester, seed: false);
-    await _personalTask(app.db, '장학금 서류', due: _at(19));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('LMS 할 일만 보기'));
-    await tester.pumpAndSettle();
-    expect(find.text('남은 LMS 할 일이 없어요'), findsOneWidget);
-    expect(find.text('개인 할 일 1개는 LMS만을 끄면 보여요'), findsOneWidget);
-    await tapText(tester, '개인 할 일도 보기');
-    expect(_shown('장학금 서류'), isTrue);
-    expect(find.text('남은 LMS 할 일이 없어요'), findsNothing);
     await app.dispose(tester);
   });
 
@@ -953,8 +920,6 @@ void main() {
   ]) {
     testWidgets('$name에서도 넘치지 않는다', (tester) async {
       final app = await _open(tester, textScale: scale, size: size);
-      await tester.tap(find.bySemanticsLabel('LMS 할 일만 보기'));
-      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel(RegExp('^전체 할 일 ')));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('분류별'));

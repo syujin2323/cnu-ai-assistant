@@ -74,7 +74,7 @@ Future<void> exitDemo(WidgetTester tester, TestApp app) async {
 }
 
 /// 하단 탭 라벨(docs/screens.md '하단 탭과 AI 비서 버튼'의 순서).
-const _tabLabels = ['데일리', '태스크', '캘린더'];
+const _tabLabels = ['데일리', '할 일', '캘린더'];
 
 void main() {
   for (final textScale in [1.0, 2.0]) {
@@ -102,9 +102,9 @@ void main() {
         expect(find.byType(TodayScreen), findsNothing);
         _expectTabs(tester, selected: '캘린더');
 
-        await tapTab(tester, '태스크');
+        await tapTab(tester, '할 일');
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '태스크');
+        _expectTabs(tester, selected: '할 일');
 
         await openMe(tester);
         expect(find.byType(MeScreen), findsOneWidget);
@@ -141,7 +141,7 @@ void main() {
         for (final (label, screen, Pattern title) in [
           // 데일리는 오늘 날짜와 요일('12월 2일 수요일').
           ('데일리', TodayScreen, RegExp(r'^\d+월 \d+일 .요일$')),
-          ('태스크', TaskListScreen, AppStrings.tasksTitle),
+          ('할 일', TaskListScreen, AppStrings.tasksTitle),
           ('캘린더', WeekScreen, AppStrings.calendarTitle),
         ]) {
           await tapTab(tester, label);
@@ -198,7 +198,7 @@ void main() {
 
         expectTopBar('처음');
 
-        await tapTab(tester, '태스크');
+        await tapTab(tester, '할 일');
         await tapTab(tester, '데일리');
         expectTopBar('태스크에서 돌아옴');
 
@@ -250,7 +250,7 @@ void main() {
           textScale: textScale,
           overrides: [_aiOpen],
         );
-        await tapTab(tester, '태스크');
+        await tapTab(tester, '할 일');
 
         final button = assistantButton();
         expect(button, findsOneWidget);
@@ -277,7 +277,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AssistantScreen), findsNothing);
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '태스크');
+        _expectTabs(tester, selected: '할 일');
 
         await app.dispose(tester);
       });
@@ -343,32 +343,19 @@ void main() {
           await app.dispose(tester);
         });
 
-        testWidgets('로그인했고 오늘 브리핑을 아직 열지 않았으면 /briefing으로 간다', (tester) async {
+        testWidgets('로그인했으면 오늘 브리핑을 아직 열지 않았어도 01 계획 없이 /today로 간다', (
+          tester,
+        ) async {
+          // docs/decisions.md 2026-12-13 '앱을 열면 01 계획 없이 데일리 탭에서 시작한다'.
           final app = await pumpTestApp(
             tester,
             briefingOpenedToday: false,
             textScale: textScale,
           );
 
-          expect(find.byType(BriefingScreen), findsOneWidget);
-          expect(find.byType(AppTabBar), findsNothing);
-
-          await tapText(tester, '오늘 시작하기');
-          expect(find.byType(TodayScreen), findsOneWidget);
-
-          await app.dispose(tester);
-        });
-
-        testWidgets('오늘 브리핑을 열었는지 확인하지 못하면 /today로 간다', (tester) async {
-          final app = await pumpTestApp(
-            tester,
-            briefingCheckFails: true,
-            textScale: textScale,
-          );
-
-          // 시작 위치로 다시 보내 같은 실패를 되풀이하지 않고 오늘로 간다.
-          expect(find.byType(TodayScreen), findsOneWidget);
           expect(find.byType(BriefingScreen), findsNothing);
+          expect(find.byType(TodayScreen), findsOneWidget);
+          _expectTabs(tester, selected: '데일리');
           expect(app.router.state.uri.path, Routes.today);
 
           await app.dispose(tester);
@@ -518,30 +505,27 @@ void main() {
           await app.dispose(tester);
         });
 
-        testWidgets(
-          '데모 모드면 payload·onboarding_done·LMS 상태를 보지 않고 브리핑 규칙만 따른다',
-          (tester) async {
-            final app = await pumpTestApp(
-              tester,
-              start: TestStart.demo,
-              briefingOpenedToday: false,
-              launchPayload: Routes.task(3),
-              textScale: textScale,
-            );
+        testWidgets('데모 모드면 payload·onboarding_done·LMS 상태를 보지 않고 /today로 간다', (
+          tester,
+        ) async {
+          final app = await pumpTestApp(
+            tester,
+            start: TestStart.demo,
+            briefingOpenedToday: false,
+            launchPayload: Routes.task(3),
+            textScale: textScale,
+          );
 
-            // 실제 DB의 LMS 상태는 로그인 전(disconnected)이지만 데모 모드는 보지 않는다.
-            expect(
-              await readLmsSessionState(app),
-              LmsSessionState.disconnected,
-            );
-            expect(inDemo(app), isTrue);
-            expect(find.byType(BriefingScreen), findsOneWidget);
-            expect(find.byType(TaskDetailScreen), findsNothing);
-            expect(find.byType(OnboardingScreen), findsNothing);
+          // 실제 DB의 LMS 상태는 로그인 전(disconnected)이지만 데모 모드는 보지 않는다.
+          expect(await readLmsSessionState(app), LmsSessionState.disconnected);
+          expect(inDemo(app), isTrue);
+          expect(find.byType(BriefingScreen), findsNothing);
+          expect(find.byType(TodayScreen), findsOneWidget);
+          expect(find.byType(TaskDetailScreen), findsNothing);
+          expect(find.byType(OnboardingScreen), findsNothing);
 
-            await app.dispose(tester);
-          },
-        );
+          await app.dispose(tester);
+        });
 
         testWidgets('플랫폼이 넘긴 첫 경로(/today)를 보지 않고 /에서 시작한다', (tester) async {
           // Android intent의 route 값(`adb shell am start --es route /today`)이 이 값으로 들어온다.
@@ -571,9 +555,7 @@ void main() {
         final nextMorning = DateTime(2026, 11, 14, 8);
         const boundary = {SettingKeys.dayBoundaryMin: 240};
 
-        testWidgets('하루가 바뀌었고 그날 브리핑을 아직 보지 않았으면 /briefing으로 간다', (
-          tester,
-        ) async {
+        testWidgets('하루가 바뀌었으면 01 계획 없이 데일리 탭(/today)으로 간다', (tester) async {
           final app = await pumpTestApp(
             tester,
             now: evening,
@@ -587,19 +569,15 @@ void main() {
           app.briefingOpenedToday = false;
           await sendAppToBackgroundAndBack(tester);
 
-          expect(find.byType(BriefingScreen), findsOneWidget);
-          expect(find.byType(AppTabBar), findsNothing);
-          expect(app.router.state.uri.path, Routes.briefing);
-
-          // 브리핑으로 가며 탭 셸이 내려가므로, 닫으면 보던 캘린더 탭이 아니라 오늘부터 다시 연다.
-          await tapText(tester, '오늘 시작하기');
+          expect(find.byType(BriefingScreen), findsNothing);
           expect(find.byType(TodayScreen), findsOneWidget);
+          expect(app.router.state.uri.path, Routes.today);
           _expectTabs(tester, selected: '데일리');
 
           await app.dispose(tester);
         });
 
-        testWidgets('같은 논리적 하루 안이면 브리핑을 보지 않았어도 보던 화면을 그대로 둔다', (tester) async {
+        testWidgets('같은 논리적 하루 안이면 보던 화면을 그대로 둔다', (tester) async {
           final app = await pumpTestApp(
             tester,
             now: evening,
@@ -620,25 +598,7 @@ void main() {
           await app.dispose(tester);
         });
 
-        testWidgets('하루가 바뀌었어도 그날 브리핑을 이미 봤으면 보던 화면을 그대로 둔다', (tester) async {
-          final app = await pumpTestApp(
-            tester,
-            now: evening,
-            settings: boundary,
-            textScale: textScale,
-          );
-          await tapTab(tester, '캘린더');
-
-          app.clock.current = nextMorning;
-          await sendAppToBackgroundAndBack(tester);
-
-          expect(find.byType(WeekScreen), findsOneWidget);
-          expect(find.byType(BriefingScreen), findsNothing);
-
-          await app.dispose(tester);
-        });
-
-        testWidgets('06 AI 비서·다시 로그인에 있으면 미루고, 닫은 뒤 다시 돌아오면 /briefing으로 간다', (
+        testWidgets('06 AI 비서·다시 로그인에 있으면 미루고, 닫은 뒤 다시 돌아오면 데일리 탭으로 간다', (
           tester,
         ) async {
           // (미루는 화면의 경로, 화면)
@@ -667,8 +627,10 @@ void main() {
             expect(find.byType(TodayScreen), findsOneWidget, reason: path);
 
             // 미룬 확인은 다음에 돌아올 때 다시 본다.
+            await tapTab(tester, '캘린더');
             await sendAppToBackgroundAndBack(tester);
-            expect(find.byType(BriefingScreen), findsOneWidget, reason: path);
+            expect(find.byType(TodayScreen), findsOneWidget, reason: path);
+            expect(find.byType(BriefingScreen), findsNothing, reason: path);
 
             await app.dispose(tester);
           }
@@ -684,7 +646,7 @@ void main() {
           );
           expect(find.text(OnboardingStep.login.title), findsOneWidget);
           // 로그아웃 뒤 1단계에서 로그인해 진행 줄이 도는 중이라 LMS 상태가 이미 active다. 미루지 않으면
-          // 시작 위치 규칙이 온보딩을 끝낸 사람으로 보고 /briefing으로 보낸다.
+          // 시작 위치 규칙이 온보딩을 끝낸 사람으로 보고 /today로 보낸다.
           await writeLmsSessionState(app, LmsSessionState.active);
 
           app.clock.current = nextMorning;
@@ -699,7 +661,7 @@ void main() {
         });
 
         testWidgets(
-          '01을 띄운 채 하루가 바뀌어 돌아오면 01이 그날을 본 것으로 적고, 같은 날 다시 돌아와도 브리핑을 다시 띄우지 않는다',
+          '사용자가 연 01을 띄운 채 하루가 바뀌어 돌아오면 01을 그대로 두고 01이 그날을 본 것으로 적는다',
           (tester) async {
             final app = await pumpTestApp(
               tester,
@@ -708,15 +670,13 @@ void main() {
               textScale: textScale,
               realBriefingCheck: true,
             );
+            expect(find.byType(TodayScreen), findsOneWidget);
+            unawaited(app.router.push(Routes.briefing));
+            await tester.pumpAndSettle();
             expect(find.byType(BriefingScreen), findsOneWidget);
             final briefings = BriefingRepository(app.db);
-            expect(
-              await briefings.isSeen(DateTime(2026, 11, 13)),
-              const Ok(true),
-            );
 
-            // 01에서 아무것도 누르지 않고 떠났다가 다음 날 아침 돌아온다. 01은 미루는 화면이라 그대로 두되,
-            // 01이 새 날을 본 것으로 적는다.
+            // 01은 미루는 화면이라 그대로 두되, 01이 새 날을 본 것으로 적는다.
             app.clock.current = nextMorning;
             await sendAppToBackgroundAndBack(tester);
             expect(find.byType(BriefingScreen), findsOneWidget);
@@ -726,92 +686,33 @@ void main() {
               const Ok(true),
             );
 
-            await tapText(tester, '오늘 시작하기');
-            await tapTab(tester, '캘린더');
-            app.clock.current = DateTime(2026, 11, 14, 12);
-            await sendAppToBackgroundAndBack(tester);
-
-            expect(find.byType(BriefingScreen), findsNothing);
-            expect(find.byType(WeekScreen), findsOneWidget);
-            _expectTabs(tester, selected: '캘린더');
-
             await app.dispose(tester);
           },
         );
 
-        testWidgets(
-          '10 나에서 들어간 데모가 새 날의 데모 브리핑을 띄운 뒤 끝내면, 다음에 돌아올 때 그날 실제 브리핑을 띄운다',
-          (tester) async {
-            final app = await pumpTestApp(
-              tester,
-              now: evening,
-              settings: boundary,
-              textScale: textScale,
-              realBriefingCheck: true,
-            );
-            await tapText(tester, '오늘 시작하기');
-            await openMe(tester);
-            await tapText(tester, '데모 모드 들어가기');
-            expect(find.byType(BriefingScreen), findsOneWidget);
-            await tapText(tester, '오늘 시작하기');
+        testWidgets('10 나에서 데모에 들어갔다 끝내면, 같은 날이어도 다음에 돌아올 때 데일리 탭으로 간다', (
+          tester,
+        ) async {
+          final app = await pumpTestApp(
+            tester,
+            now: evening,
+            settings: boundary,
+            textScale: textScale,
+          );
+          await openMe(tester);
+          await tapText(tester, '데모 모드 들어가기');
+          expect(find.byType(TodayScreen), findsOneWidget);
+          expect(find.byType(BriefingScreen), findsNothing);
+          await exitDemo(tester, app);
+          expect(find.byType(MeScreen), findsOneWidget);
 
-            // 데모 모드 그대로 다음 날 돌아오면 데모의 그날 브리핑이 뜬다(데모 DB에 적힘).
-            app.clock.current = nextMorning;
-            await sendAppToBackgroundAndBack(tester);
-            expect(find.byType(BriefingScreen), findsOneWidget);
-            await tapText(tester, '오늘 시작하기');
-            await exitDemo(tester, app);
-            expect(find.byType(MeScreen), findsOneWidget);
-            final real = BriefingRepository(app.db);
-            expect(await real.isSeen(DateTime(2026, 11, 14)), const Ok(false));
+          // 데모에서 돌린 날은 실제 모드의 날로 치지 않는다.
+          await sendAppToBackgroundAndBack(tester);
+          expect(find.byType(TodayScreen), findsOneWidget);
+          expect(find.byType(BriefingScreen), findsNothing);
 
-            // 데모에서 돌린 날은 실제 모드의 날로 치지 않는다.
-            app.clock.current = DateTime(2026, 11, 14, 9);
-            await sendAppToBackgroundAndBack(tester);
-            expect(find.byType(BriefingScreen), findsOneWidget);
-            expect(await real.isSeen(DateTime(2026, 11, 14)), const Ok(true));
-
-            await app.dispose(tester);
-          },
-        );
-
-        testWidgets(
-          '돌아와 시작 위치를 다시 정하는 사이 다른 탭으로 가 브리핑으로 가지 못했으면, 그날 다음에 돌아올 때 다시 본다',
-          (tester) async {
-            final app = await pumpTestApp(
-              tester,
-              now: evening,
-              settings: boundary,
-              textScale: textScale,
-            );
-
-            app.clock.current = nextMorning;
-            app.briefingOpenedToday = false;
-            // 돌아와서 한 번 확인한 뒤(1번째), `/`의 시작 위치 규칙이 하는 확인(2번째)을 붙잡아 둔다.
-            app.holdBriefingCheck(nth: 2);
-            await sendAppToBackgroundAndBack(tester);
-            for (var i = 0; i < 20 && !app.briefingCheckHeld; i++) {
-              await tester.pump();
-            }
-            expect(app.briefingCheckHeld, isTrue);
-
-            // 그사이 탭을 누르면 브리핑으로 가는 결과는 버려지고 누른 탭이 남는다.
-            await tapTab(tester, '캘린더');
-            app.releaseBriefingCheck();
-            await tester.pumpAndSettle();
-            expect(find.byType(WeekScreen), findsOneWidget);
-            expect(find.byType(BriefingScreen), findsNothing);
-            // 버려진 결과는 그 뒤 다른 곳에 도착해도 그날 돌린 것으로 적지 않는다.
-            await tapTab(tester, '데일리');
-
-            // 그날은 브리핑으로 가지 못했으므로 같은 날 다음에 돌아올 때 다시 본다.
-            await sendAppToBackgroundAndBack(tester);
-            expect(find.byType(BriefingScreen), findsOneWidget);
-            expect(app.router.state.uri.path, Routes.briefing);
-
-            await app.dispose(tester);
-          },
-        );
+          await app.dispose(tester);
+        });
       });
 
       testWidgets('라우트 표의 경로마다 그 화면이 탭 안이나 셸 밖에 뜬다', (tester) async {
@@ -876,7 +777,7 @@ void main() {
         tester,
       ) async {
         final app = await pumpTestApp(tester, textScale: textScale);
-        await tapTab(tester, '태스크');
+        await tapTab(tester, '할 일');
 
         // '다시 로그인' 칩·LMS 정보 시트·10 나 › LMS 계정이 여는 방식(push). 시작 위치 규칙이 막지 않는다.
         app.router.push(Routes.login);
@@ -889,7 +790,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ReloginScreen), findsNothing);
         expect(find.byType(TaskListScreen), findsOneWidget);
-        _expectTabs(tester, selected: '태스크');
+        _expectTabs(tester, selected: '할 일');
 
         await app.dispose(tester);
       });
@@ -905,6 +806,8 @@ void main() {
           );
           AssistantArgs args() =>
               tester.widget<AssistantScreen>(find.byType(AssistantScreen)).args;
+          unawaited(app.router.push(Routes.briefing));
+          await tester.pumpAndSettle();
           expect(find.byType(BriefingScreen), findsOneWidget);
 
           // 01 계획의 말로 추가처럼, 쓴 문장을 바로 보내게 연다.
@@ -930,7 +833,7 @@ void main() {
 
           // 03 할 일의 '할 일 추가'처럼, 직접 추가 폼을 할 일로 연다.
           await tapText(tester, '오늘 시작하기');
-          await tapTab(tester, '태스크');
+          await tapTab(tester, '할 일');
           const fromTasks = AssistantArgs(form: DirectAddKind.task);
           app.router.push(Routes.assistant, extra: fromTasks);
           await tester.pumpAndSettle();
@@ -938,7 +841,7 @@ void main() {
           await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           expect(find.byType(TaskListScreen), findsOneWidget);
-          _expectTabs(tester, selected: '태스크');
+          _expectTabs(tester, selected: '할 일');
 
           await app.dispose(tester);
         });
@@ -978,7 +881,7 @@ void main() {
           app.router.go(Routes.tasksTab(TaskListTab.all));
           await tester.pumpAndSettle();
           expect(tab(), TaskListTab.all);
-          _expectTabs(tester, selected: '태스크');
+          _expectTabs(tester, selected: '할 일');
 
           // 할 일 탭의 첫 화면은 남아 있으므로, 다른 탭에 갔다가 다른 인자로 다시 열면 그 화면이 새 값을 받는다.
           await tapTab(tester, '데일리');
@@ -1136,7 +1039,7 @@ void main() {
           expect(app.router.state.uri.path, Routes.today);
 
           // 06 AI 비서 답의 '일간에서 보기'. 다른 탭에서 06을 열었어도 09로 가면 06은 닫히고, 뒤로 가면 02 홈이다.
-          await tapTab(tester, '태스크');
+          await tapTab(tester, '할 일');
           await tester.tap(assistantButton());
           await tester.pumpAndSettle();
           app.router.go(Routes.day(day));
@@ -1231,7 +1134,7 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('01 계획은 뜨기만 해도 그날을 본 것으로 기록해, 시작 위치를 다시 정하면 02 홈이다', (
+      testWidgets('01 계획은 뜨기만 해도 그날을 본 것으로 기록하고, 시작 위치를 다시 정하면 02 홈이다', (
         tester,
       ) async {
         // docs/decisions.md 2026-11-13 '아침 브리핑은 뜨는 순간 본 것으로 기록한다'.
@@ -1241,11 +1144,16 @@ void main() {
           realBriefingCheck: true,
           now: DateTime(2026, 11, 13, 9),
         );
-        expect(find.byType(BriefingScreen), findsOneWidget);
         final today = app.clock.today(dayBoundaryMin: Defaults.dayBoundaryMin);
+        // 앱을 열 때는 01을 띄우지 않으므로 아직 기록이 없다.
+        expect(find.byType(BriefingScreen), findsNothing);
+        expect(await BriefingRepository(app.db).isSeen(today), const Ok(false));
+
+        unawaited(app.router.push(Routes.briefing));
+        await tester.pumpAndSettle();
+        expect(find.byType(BriefingScreen), findsOneWidget);
         expect(await BriefingRepository(app.db).isSeen(today), const Ok(true));
 
-        // 아무것도 누르지 않고 떠났다가 다시 열어도 그날은 브리핑을 띄우지 않는다.
         app.router.go(Routes.root);
         await tester.pumpAndSettle();
         expect(find.byType(BriefingScreen), findsNothing);
@@ -1262,6 +1170,9 @@ void main() {
           realBriefingCheck: true,
           now: DateTime(2026, 11, 13, 9),
         );
+        expect(find.byType(TodayScreen), findsOneWidget);
+        unawaited(app.router.push(Routes.briefing));
+        await tester.pumpAndSettle();
         expect(find.byType(BriefingScreen), findsOneWidget);
         final today = app.clock.today(dayBoundaryMin: Defaults.dayBoundaryMin);
 
@@ -1274,7 +1185,7 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('실제 01 계획을 본 뒤 데모에 들어가면 데모 브리핑이 따로 뜨고, 끝내도 실제 기록은 그대로다', (
+      testWidgets('실제 01 계획을 본 뒤 데모에서 01을 열면 데모 DB에만 적고, 끝내도 실제 기록은 그대로다', (
         tester,
       ) async {
         final now = DateTime(2026, 11, 13, 9);
@@ -1284,6 +1195,8 @@ void main() {
           realBriefingCheck: true,
           now: now,
         );
+        unawaited(app.router.push(Routes.briefing));
+        await tester.pumpAndSettle();
         expect(find.byType(BriefingScreen), findsOneWidget);
         final [real] = await app.db.select(app.db.briefings).get();
         expect(real.openedAt, now);
@@ -1291,8 +1204,11 @@ void main() {
         await tapText(tester, '오늘 시작하기');
         await openMe(tester);
         await tapText(tester, '데모 모드 들어가기');
+        expect(find.byType(TodayScreen), findsOneWidget);
 
-        // 데모 DB에는 기록이 없으므로 데모의 01이 뜨고, 그 기록은 데모 DB에만 적는다.
+        // 데모에서 연 01의 기록은 데모 DB에만 적는다.
+        unawaited(app.router.push(Routes.briefing));
+        await tester.pumpAndSettle();
         expect(find.byType(BriefingScreen), findsOneWidget);
         expect(
           await BriefingRepository(app.demoDb).isSeen(DateTime(2026, 11, 13)),
@@ -1348,7 +1264,7 @@ void main() {
         await app.dispose(tester);
       });
 
-      testWidgets('온보딩 1단계의 둘러보기로 데모 01 계획에 들어가면 데모 모드 끝내기로 1단계에 돌아온다', (
+      testWidgets('온보딩 1단계의 둘러보기로 데모 02 홈에 들어가면 데모 모드 끝내기로 1단계에 돌아온다', (
         tester,
       ) async {
         final app = await pumpTestApp(
@@ -1360,9 +1276,10 @@ void main() {
 
         await tapText(tester, _browseDemo);
 
-        // 데모 모드는 onboarding_done을 보지 않고, 그날 브리핑을 아직 보지 않았으면 01부터 연다.
+        // 데모 모드는 onboarding_done을 보지 않고, 01 계획 없이 02 홈부터 연다.
         expect(inDemo(app), isTrue);
-        expect(find.byType(BriefingScreen), findsOneWidget);
+        expect(find.byType(BriefingScreen), findsNothing);
+        expect(find.byType(TodayScreen), findsOneWidget);
         expect(app.preferences.getString('demo_entry'), 'onboarding');
 
         await exitDemo(tester, app);
@@ -1571,7 +1488,7 @@ void main() {
           );
 
           expect(find.byType(TodayScreen), findsOneWidget);
-          for (final label in ['캘린더', '태스크', '데일리']) {
+          for (final label in ['캘린더', '할 일', '데일리']) {
             await tapTab(tester, label);
           }
           await openMe(tester);
@@ -1626,7 +1543,7 @@ void main() {
             AppToastLayer.gap,
           );
 
-          await tapTab(tester, '태스크');
+          await tapTab(tester, '할 일');
           expect(find.text('일정을 넣었어요'), findsOneWidget);
 
           await tester.tap(find.text('되돌리기'));

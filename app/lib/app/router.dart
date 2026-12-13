@@ -39,7 +39,6 @@ import 'package:cnu_ai_assistant/domain/errors.dart';
 import 'package:cnu_ai_assistant/domain/models/app_settings.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_args.dart';
 import 'package:cnu_ai_assistant/features/assistant/assistant_screen.dart';
-import 'package:cnu_ai_assistant/features/briefing/briefing_controller.dart';
 import 'package:cnu_ai_assistant/features/briefing/briefing_screen.dart';
 import 'package:cnu_ai_assistant/features/calendar/month_screen.dart';
 import 'package:cnu_ai_assistant/features/calendar/week_screen.dart';
@@ -382,13 +381,13 @@ final routerProvider = Provider<GoRouter>((ref) {
 ///
 /// 시작 위치(`/`)에서 순서대로 정한다.
 /// 실제 모드에서 온보딩을 끝내지 않았거나 LMS 상태가 로그인 전(`disconnected`·`connecting`. 로그아웃 뒤처럼
-/// 로그인 정보가 없거나 로그인하는 중)이면 `/onboarding` → 앱을 켠 알림의 payload 경로 →
-/// 오늘(논리적 하루)의 브리핑을 아직 보지 않았으면 `/briefing` → 그 밖에는 `/today`다. 데모 모드면
-/// `onboarding_done`·LMS 상태·payload를 보지 않고 브리핑 규칙만 따른다. settings는 한 번만 읽고,
-/// 읽지 못하면 `/today`로 간다.
+/// 로그인 정보가 없거나 로그인하는 중)이면 `/onboarding` → 앱을 켠 알림의 payload 경로 → 그 밖에는
+/// `/today`(데일리 탭)다. 01 계획(`/briefing`)은 시작 위치로 띄우지 않는다(docs/decisions.md 2026-12-13
+/// '앱을 열면 01 계획 없이 데일리 탭에서 시작한다'). 데모 모드면 `onboarding_done`·LMS 상태·payload를 보지
+/// 않고 `/today`로 간다. settings는 한 번만 읽고, 읽지 못해도 `/today`로 간다.
 ///
 /// `/login`처럼 시작 위치 밖의 경로는 막지 않는다. `/onboarding`으로 가는 이동은 데모 모드이거나
-/// 온보딩을 끝냈고 LMS 상태가 로그인 전이 아닐 때만 브리핑이나 오늘로 돌린다. 다만 이미
+/// 온보딩을 끝냈고 LMS 상태가 로그인 전이 아닐 때만 오늘로 돌린다. 다만 이미
 /// `/onboarding`에 있으면 돌리지 않는다. 로그아웃 뒤 1단계에서 로그인하는 동안 LMS 상태가
 /// `connecting`·`active`로 바뀌어도 튕기지 않게 하기 위해서이고, 로그인이 끝나면 화면이 `/`로 간다.
 /// 같은 까닭으로 settings에 `refreshListenable`을 달지 않는다. 로그아웃은 LMS 상태를
@@ -430,7 +429,7 @@ Future<String?> _redirect(
     case Ok(:final value):
       settings = value;
     case Err(:final error):
-      // LMS 상태도 브리핑도 알 수 없으므로 오늘로 간다(브리핑 확인 실패와 같음).
+      // LMS 상태를 알 수 없으므로 오늘로 간다.
       appLog(
         'start_settings_read_failed',
         area: 'router',
@@ -458,26 +457,13 @@ Future<String?> _redirect(
     if (settings.lmsSessionState.beforeLogin) return decide(onboarding);
     if (payload != null) return decide(payload);
   }
-  try {
-    final openedToday = await ref.read(briefingOpenedTodayProvider)();
-    return decide(openedToday ? Routes.today : Routes.briefing);
-  } catch (error) {
-    // 폰 DB를 읽지 못하면 브리핑도 보여 줄 수 없으므로 오늘로 간다. 여기서 던지면
-    // onException이 다시 시작 위치로 보내 같은 실패를 되풀이한다.
-    appLog(
-      'start_briefing_check_failed',
-      area: 'router',
-      data: {'error': errorKind(error)},
-    );
-    return decide(Routes.today);
-  }
+  return decide(Routes.today);
 }
 
 /// 앱이 켜져 있는 동안 누른 알림 [tap]의 경로로 옮긴다(docs/screens.md '18 알림'의 '알림을 눌렀을 때'). 데모
-/// 모드이거나, 맨 위 화면이 앱으로 돌아올 때 미루는 화면([StartRules])이거나 업데이트 필요면 옮기지 않는다. 다만
-/// 경로를 실은 알림(할 일 시작·마감 임박)은 시작 위치 규칙이 띄운 01 계획을 이긴다(앱을 켤 때처럼 01 없이 연다).
-/// 그 알림으로 옮기면 [StartRules]에 알려, 앱이 뒤에 간 뒤 돌아올 때의 확인이 01로 보내지 않게 한다. 아침 브리핑은
-/// 앱을 열 때와 같으므로 알리지 않는다. 옮길 때는 루트 Navigator에서 경로가 아닌 화면(시트, 대화 상자, 덮은 전체
+/// 모드이거나, 맨 위 화면이 앱으로 돌아올 때 미루는 화면([StartRules])이거나 업데이트 필요면 옮기지 않는다.
+/// 경로를 실은 알림(할 일 시작·마감 임박)으로 옮기면 [StartRules]에 알려, 앱이 뒤에 간 뒤 돌아올 때의 확인이
+/// 시작 위치로 되돌리지 않게 한다. 옮길 때는 루트 Navigator에서 경로가 아닌 화면(시트, 대화 상자, 덮은 전체
 /// 화면)을 먼저 닫는다.
 void _openNotification(
   Ref ref,
@@ -487,15 +473,11 @@ void _openNotification(
 ) {
   if (ref.read(appModeProvider) == AppMode.demo) return;
   final startRules = ref.read(startRulesProvider);
-  final routed = tap.routed;
-  final path = router.state.uri.path;
-  final overStartBriefing =
-      routed && path == Routes.briefing && startRules._briefingByStartRules;
-  if (!overStartBriefing &&
-      (StartRules._isDeferred(router) || path == Routes.update)) {
+  if (StartRules._isDeferred(router) ||
+      router.state.uri.path == Routes.update) {
     return;
   }
-  if (routed) startRules._routedTapSinceHidden = true;
+  if (tap.routed) startRules._routedTapSinceHidden = true;
   rootNavigatorKey.currentState?.popUntil(
     (open) => open.settings is Page<Object?>,
   );
@@ -511,16 +493,15 @@ final startRulesProvider = Provider<StartRules>(StartRules.new);
 /// 때만 시작 위치를 다시 정한다').
 ///
 /// 논리적 하루가 [_redirect]가 마지막으로 시작 규칙을 돌려 도착한 날과 다르거나(앱 모드가 다르면 다른 날로
-/// 봄), 그날 브리핑을 아직 보지 않았으며, 맨 위 화면이 미루는 화면이 아닐 때만 `/`로 가서 [_redirect]가 다시
-/// 정하게 한다. 같은 날 안에서 돌아오면 보던 화면을 그대로 둔다. 시작 위치를 정하는 곳은 여전히 [_redirect]
-/// 하나다.
+/// 봄) 맨 위 화면이 미루는 화면이 아닐 때만 `/`로 가서 [_redirect]가 다시 정하게 한다(데일리 탭). 같은 날
+/// 안에서 돌아오면 보던 화면을 그대로 둔다. 시작 위치를 정하는 곳은 여전히 [_redirect] 하나다.
 class StartRules {
   StartRules(this._ref);
 
   final Ref _ref;
 
-  /// 돌아왔을 때 미루는 화면. 이미 시작 흐름에 있거나(14 온보딩, 다시 로그인, 01 계획) 입력
-  /// 중일 수 있는 화면(06 AI 비서와 그 위에 덮는 직접 추가 폼)이라 덮지 않는다. 미룬 확인은 다음에
+  /// 돌아왔을 때 미루는 화면. 이미 시작 흐름에 있거나(14 온보딩, 다시 로그인) 계획·입력 중일 수 있는
+  /// 화면(01 계획, 06 AI 비서와 그 위에 덮는 직접 추가 폼)이라 덮지 않는다. 미룬 확인은 다음에
   /// 돌아올 때 다시 본다. 01을 띄운 채 하루가 바뀌었으면 01이 스스로 새 날을 적고 다시 그린다.
   static const Set<String> _deferredPaths = {
     Routes.onboarding,
@@ -531,7 +512,7 @@ class StartRules {
 
   /// [_redirect]가 마지막으로 시작 규칙을 돌려 그 결과의 위치에 도착한 앱 모드와 논리적 하루. 앱을 다시
   /// 켜면 처음부터 다시 돌므로 메모리에만 둔다. 아직 한 번도 도착하지 않았으면 null이다. 모드를 함께 두는
-  /// 것은 브리핑 기록이 모드의 DB마다 따로 있어서다(데모에서 돌린 날은 실제 모드의 날로 치지 않음).
+  /// 것은 모드를 오가면 시작 위치를 다시 정하기 위해서다(데모에서 돌린 날은 실제 모드의 날로 치지 않음).
   ({AppMode mode, DateTime day})? _lastRun;
 
   /// [_redirect]가 정했지만 아직 도착하지 않은 결과. 그 위치에 도착하면 [_lastRun]이 되고, 다른 위치에
@@ -542,13 +523,9 @@ class StartRules {
   Future<void>? _resumeCheck;
 
   /// 앱이 마지막으로 화면에서 사라진 뒤([onHide]) 경로를 실은 알림으로 옮겼는지([_openNotification]). 그러면
-  /// 돌아올 때의 확인이 01로 보내지 않는다. Android는 누른 알림을 돌아오기(resumed) 전에 넘기고 iOS는 뒤에 넘길 수
-  /// 있어, 확인을 시작할 때가 아니라 사라질 때 지운다.
+  /// 돌아올 때의 확인이 시작 위치로 되돌리지 않는다. Android는 누른 알림을 돌아오기(resumed) 전에 넘기고 iOS는
+  /// 뒤에 넘길 수 있어, 확인을 시작할 때가 아니라 사라질 때 지운다.
   bool _routedTapSinceHidden = false;
-
-  /// 맨 위의 01 계획을 이 규칙이 띄웠는지(앱을 켤 때나 하루가 바뀌어 돌아왔을 때). 경로를 실은 알림은 이 01을
-  /// 이긴다([_openNotification]). 사용자가 연 01은 아니다.
-  bool _briefingByStartRules = false;
 
   void _willLand({
     required AppMode mode,
@@ -559,9 +536,6 @@ class StartRules {
   /// 라우터가 [path](맨 위 화면의 경로)에 도착했을 때 부른다(routerDelegate의 리스너).
   void _landed(String path) {
     final pending = _pending;
-    _briefingByStartRules =
-        path == Routes.briefing &&
-        (pending?.path == path || _briefingByStartRules);
     if (pending == null) return;
     _pending = null;
     if (pending.path == path) _lastRun = (mode: pending.mode, day: pending.day);
@@ -597,22 +571,9 @@ class StartRules {
     if (lastRun.mode == _ref.read(appModeProvider) && lastRun.day == today) {
       return;
     }
-    final bool openedToday;
-    try {
-      openedToday = await _ref.read(briefingOpenedTodayProvider)();
-    } catch (error) {
-      // 확인하지 못하면 보던 화면을 그대로 둔다. 다음에 돌아올 때 다시 본다.
-      appLog(
-        'resume_briefing_check_failed',
-        area: 'router',
-        data: {'error': errorKind(error)},
-      );
-      return;
-    }
     // 확인하는 동안 미루는 화면으로 옮겨 갔거나 알림으로 다른 화면을 열었으면 그대로 둔다.
-    if (openedToday || _isDeferred(router) || _routedTapSinceHidden) return;
-    // `/`에서 [_redirect]가 시작 위치를 다시 정한다. 브리핑(셸 밖)으로 가면 하단 탭 셸이 내려가므로
-    // 각 탭에서 보던 화면(탭 가지 상태)은 사라지고, 브리핑을 닫으면 탭은 첫 화면부터 다시 열린다.
+    if (_isDeferred(router) || _routedTapSinceHidden) return;
+    // `/`에서 [_redirect]가 시작 위치(데일리 탭)를 다시 정한다.
     router.go(Routes.root);
   }
 

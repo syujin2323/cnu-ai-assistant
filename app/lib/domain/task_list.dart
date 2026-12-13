@@ -872,10 +872,11 @@ String weekRowText(WeekEntry entry) => [
   if (entry.pinned) '직접 넣음',
 ].join(' · ');
 
-/// 주간 할 일 맨 위 막대의 글('이번 주 6시간 / 빈 시간 9시간'). 디자인 전 임시 문구다.
+/// 주간 할 일 맨 위 막대의 글('예상 수행 시간 6시간 / 남는 시간 9시간'). 문구는 클라이언트 요청을 따른다
+/// (docs/decisions.md 2026-12-13 '태스크 탭을 '할 일'로 부르고 막대 문구를 바꾸며 'LMS만' 칩을 뺀다').
 String weekBarText(WeekPlan week) =>
-    '이번 주 ${durationText(week.quotaMin)} / '
-    '빈 시간 ${durationText(week.availableMin)}';
+    '예상 수행 시간 ${durationText(week.quotaMin)} / '
+    '남는 시간 ${durationText(week.availableMin)}';
 
 /// 주간 할 일 맨 위 막대 아래의 완료한 시간('1시간 30분 했어요'). 한 것이 없으면 null이다.
 String? weekDoneText(WeekPlan week) =>
