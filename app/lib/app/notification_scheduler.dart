@@ -178,8 +178,8 @@ class NotificationScheduler {
       _scheduled.remove(id);
       cancelled++;
     }
-    // 오늘 계획에 든 지난 알림은 남긴다. Android는 OS가 알림을 몇 분 늦출 수 있어, 시각이 지났는데 아직 뜨지 않은
-    // 예약을 지우면 그 알림이 오지 않는다.
+    // 오늘 계획에 든 지난 알림은 남긴다. Android는 정확한 알람을 쓸 수 없으면 OS가 알림을 늦출 수 있어, 시각이 지났는데
+    // 아직 뜨지 않은 예약을 지우면 그 알림이 오지 않는다.
     for (final id in pending) {
       if (upcoming.containsKey(id) || plan.todayIds.contains(id)) continue;
       await client.cancel(id);
