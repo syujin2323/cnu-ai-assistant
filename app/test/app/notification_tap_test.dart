@@ -123,7 +123,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('경로를 실은 알림은 저절로 뜬 01 계획을 이기고, 아침 브리핑 알림과 사용자가 연 01 계획은 그대로 둔다', (
+  testWidgets('앱을 켜면 01 계획 없이 02 홈이고, 사용자가 연 01 계획은 알림이 덮지 않는다', (
     tester,
   ) async {
     final (client, notifications) = await tapSource();
@@ -133,15 +133,6 @@ void main() {
       briefingOpenedToday: false,
       overrides: [appNotificationsProvider.overrideWithValue(notifications)],
     );
-    expect(find.byType(BriefingScreen), findsOneWidget);
-
-    client.onTap!('');
-    await tester.pumpAndSettle();
-    expect(find.byType(BriefingScreen), findsOneWidget);
-
-    // 할 일 시작 알림은 02 홈 경로를 싣지만 아침 브리핑과 달리 01 계획을 이긴다.
-    client.onTap!(Routes.today);
-    await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsNothing);
     expect(find.byType(TodayScreen), findsOneWidget);
 
@@ -155,7 +146,7 @@ void main() {
     await app.dispose(tester);
   });
 
-  testWidgets('하루가 바뀌어 돌아오기 전에 누른 알림은 01 계획으로 덮이지 않는다', (tester) async {
+  testWidgets('하루가 바뀌어 돌아오기 전에 누른 알림은 시작 위치로 덮이지 않는다', (tester) async {
     final (client, notifications) = await tapSource();
     final app = await pumpTestApp(
       tester,
@@ -178,34 +169,6 @@ void main() {
     client.onTap!(Routes.tasksTaskSheet(1));
     await tester.pumpAndSettle();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.byType(BriefingScreen), findsNothing);
-    expect(find.byType(TaskSheet), findsOneWidget);
-
-    await app.dispose(tester);
-  });
-
-  testWidgets('하루가 바뀌어 돌아오는 사이 누른 알림은 01 계획으로 덮이지 않는다', (tester) async {
-    final (client, notifications) = await tapSource();
-    final app = await pumpTestApp(
-      tester,
-      now: now,
-      seed: seedTasks,
-      overrides: [appNotificationsProvider.overrideWithValue(notifications)],
-    );
-    app.clock.current = DateTime(2026, 12, 15, 9);
-    app.briefingOpenedToday = false;
-    // 돌아와서 하는 확인을 붙잡아 둔 사이 알림을 누른다.
-    app.holdBriefingCheck(nth: 1);
-    await sendAppToBackgroundAndBack(tester);
-    for (var i = 0; i < 20 && !app.briefingCheckHeld; i++) {
-      await tester.pump();
-    }
-    expect(app.briefingCheckHeld, isTrue);
-
-    client.onTap!(Routes.tasksTaskSheet(1));
-    await tester.pumpAndSettle();
-    app.releaseBriefingCheck();
     await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsNothing);
     expect(find.byType(TaskSheet), findsOneWidget);

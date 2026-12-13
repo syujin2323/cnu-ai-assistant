@@ -2,6 +2,7 @@
 //
 // 마지막 동기화 시도를 `sync_runs`에 넣어 상태를 만든다(로그인한 실제 모드, 원격 스위치 켜짐).
 
+import 'package:cnu_ai_assistant/app/router.dart';
 import 'package:cnu_ai_assistant/data/db/database.dart';
 import 'package:cnu_ai_assistant/design/strings.dart';
 import 'package:cnu_ai_assistant/domain/models/models.dart';
@@ -102,11 +103,9 @@ void main() {
   });
 
   testWidgets('01 계획 위에도 점검 띠를 둔다', (tester) async {
-    final app = await pumpTestApp(
-      tester,
-      now: _now,
-      briefingOpenedToday: false,
-    );
+    final app = await pumpTestApp(tester, now: _now);
+    app.router.go(Routes.briefing);
+    await tester.pumpAndSettle();
     expect(find.byType(BriefingScreen), findsOneWidget);
     await lastAttempt(app, tester, SyncResultKind.serverError);
     expect(find.text('LMS가 점검 중이에요'), findsOneWidget);

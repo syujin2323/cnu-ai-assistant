@@ -38,7 +38,7 @@ void main() {
   for (final textScale in [1.0, 2.0]) {
     group('글자 배율 $textScale', () {
       testWidgets('네 단계를 지나며 뒤로·건너뛰기가 문서대로 있고, 4단계를 마치면 '
-          'onboarding_done을 켜고 /briefing으로 간다', (tester) async {
+          'onboarding_done을 켜고 01 계획 없이 /today로 간다', (tester) async {
         final app = await pumpTestApp(
           tester,
           start: TestStart.fresh,
@@ -106,8 +106,9 @@ void main() {
         expect((await _settings(app)).aiConsentAt, isNull);
         expect(await _rules(app), isEmpty);
         expect(find.byType(OnboardingScreen), findsNothing);
-        expect(find.byType(BriefingScreen), findsOneWidget);
-        expect(app.router.state.uri.path, Routes.briefing);
+        expect(find.byType(BriefingScreen), findsNothing);
+        expect(find.byType(TodayScreen), findsOneWidget);
+        expect(app.router.state.uri.path, Routes.today);
 
         await app.dispose(tester);
       });
@@ -207,7 +208,7 @@ void main() {
         expect(settings.aiEnabled, isTrue);
         expect(settings.aiConsentAt, _now);
         expect(app.preferences.getBool(PrefKeys.onboardingDone), isTrue);
-        expect(find.byType(BriefingScreen), findsOneWidget);
+        expect(find.byType(TodayScreen), findsOneWidget);
 
         await app.dispose(tester);
       });
@@ -362,7 +363,7 @@ void main() {
         expect(await _skipped(app), isEmpty);
 
         await _declineAi(tester);
-        expect(find.byType(BriefingScreen), findsOneWidget);
+        expect(find.byType(TodayScreen), findsOneWidget);
 
         await app.dispose(tester);
       });
