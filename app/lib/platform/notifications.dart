@@ -81,9 +81,9 @@ class PluginNotificationClient implements NotificationClient {
 
   final FlutterLocalNotificationsPlugin _plugin;
 
-  // 앱 아이콘의 모양(투명 바탕의 벡터)이다. 상태 표시줄은 알파만 보므로 한 색으로 그려진다. 적응형 아이콘이 쓰는
-  // drawable이라 리소스 줄이기에 지워지지 않는다.
-  static const _androidIcon = 'ic_launcher_foreground';
+  // 알림의 작은 아이콘(res/drawable/ic_notification.xml). 이름으로만 부르므로 res/raw/keep.xml이 release 빌드의
+  // 리소스 줄이기에서 지킨다.
+  static const _androidIcon = 'ic_notification';
 
   static const _seoul = 'Asia/Seoul';
 

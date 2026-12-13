@@ -1,7 +1,9 @@
 // 예약 알림 테스트. docs/architecture.md '알림'.
 //
-// payload 검사, 앱을 켠 알림과 실행 중에 누른 알림의 경로 넘기기, 초기화 실패를 본다. 플러그인 대신 정한 값을
-// 돌려주는 가짜를 쓴다.
+// payload 검사, 앱을 켠 알림과 실행 중에 누른 알림의 경로 넘기기, 초기화 실패, Android 알림 아이콘 리소스를 본다.
+// 플러그인 대신 정한 값을 돌려주는 가짜를 쓴다.
+
+import 'dart:io';
 
 import 'package:cnu_ai_assistant/domain/notification_plan.dart';
 import 'package:cnu_ai_assistant/platform/notifications.dart';
@@ -52,6 +54,18 @@ class _FakeNotificationClient implements NotificationClient {
 }
 
 void main() {
+  test('Android 알림 아이콘이 리소스에 있고 keep.xml이 release 빌드에서 지킨다', () {
+    final source = File('lib/platform/notifications.dart').readAsStringSync();
+    final icon = RegExp(r"_androidIcon = '(\w+)'").firstMatch(source)![1]!;
+    const res = 'android/app/src/main/res';
+
+    expect(File('$res/drawable/$icon.xml').existsSync(), isTrue);
+    expect(
+      File('$res/raw/keep.xml').readAsStringSync(),
+      contains('@drawable/$icon'),
+    );
+  });
+
   group('경로 검사', () {
     test('02 홈과 03 할 일, 할 일 id를 붙인 03 할 일만 받는다', () {
       expect(notificationRoute('/today'), '/today');

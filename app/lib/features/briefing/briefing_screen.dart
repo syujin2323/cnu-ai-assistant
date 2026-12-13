@@ -956,7 +956,7 @@ class _SentenceFieldState extends State<_SentenceField> {
           const SizedBox(width: AppSpace.s8),
           Press(
             child: IconButton(
-              tooltip: ready ? '06 AI 비서로 보내기' : '말로 추가할 문장을 먼저 써 주세요',
+              tooltip: ready ? 'AI 비서로 보내기' : '말로 추가할 문장을 먼저 써 주세요',
               onPressed: ready ? widget.onSend : null,
               style: IconButton.styleFrom(
                 minimumSize: const Size.square(44),
