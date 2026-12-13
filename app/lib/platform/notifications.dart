@@ -2,8 +2,9 @@
 //
 // `flutter_local_notifications`를 부르는 곳은 이 파일 하나다. 초기화(`timezone`의 Asia/Seoul), OS 알림 권한 확인과
 // 요청, 이 앱의 OS 알림 설정 열기, `zonedSchedule`, 예약된 목록과 떠 있는 목록 읽기, 지우기, 누른 알림의 경로 받기를
-// 둔다. Android는 정확한 알람 권한 없이 `AndroidScheduleMode.inexactAllowWhileIdle`로 예약하므로 OS가 몇 분 늦출 수
-// 있다. iOS는 초기화할 때 권한을 묻지 않고 [NotificationClient.requestPermission]에서만 묻는다.
+// 둔다. Android는 정확한 알람(`AndroidScheduleMode.exactAllowWhileIdle`)으로 예약하고, 쓸 수 없는 기기에서만 OS가 늦출
+// 수 있는 예약(`inexactAllowWhileIdle`)을 쓴다. iOS는 초기화할 때 권한을 묻지 않고
+// [NotificationClient.requestPermission]에서만 묻는다.
 //
 // 알림의 payload는 누르면 열 go_router 경로이고, [notificationRoute]가 정해 둔 꼴만 받는다. bootstrap이 앱을 켤 때
 // [AppNotifications.initialize]를 부르고, 앱을 켠 알림의 경로를 `launchPayloadProvider`로 라우터에 넘긴다. 앱이 켜져
@@ -139,9 +140,9 @@ class PluginNotificationClient implements NotificationClient {
       false;
 
   @override
-  Future<void> schedule(PlannedNotification notification) {
+  Future<void> schedule(PlannedNotification notification) async {
     final at = notification.at;
-    return _plugin.zonedSchedule(
+    await _plugin.zonedSchedule(
       id: notification.id,
       scheduledDate: tz.TZDateTime(
         tz.getLocation(_seoul),
@@ -153,11 +154,18 @@ class PluginNotificationClient implements NotificationClient {
         at.second,
       ),
       notificationDetails: _details(notification),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await _scheduleMode(),
       body: notification.body,
       payload: notification.route,
     );
   }
+
+  /// 정확한 알람을 쓸 수 없는데(Android 12에서 사용자가 끔) 그대로 예약하면 플러그인이 던지므로, 그때는 OS가 늦출 수
+  /// 있는 예약으로 둔다.
+  Future<AndroidScheduleMode> _scheduleMode() async =>
+      await _android?.canScheduleExactNotifications() ?? false
+      ? AndroidScheduleMode.exactAllowWhileIdle
+      : AndroidScheduleMode.inexactAllowWhileIdle;
 
   @override
   Future<Set<int>> pendingIds() async => {

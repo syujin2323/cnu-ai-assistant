@@ -5,11 +5,16 @@
 
     <!-- 알림 권한과 예약 알림 (docs/architecture.md '플랫폼 프로젝트 설정', '알림').
          POST_NOTIFICATIONS는 Android 13부터 실행 중에 묻고(lib/platform/notifications.dart), RECEIVE_BOOT_COMPLETED는
-         재부팅 뒤 예약을 되살리는 리시버가 쓴다. 정확한 알람 권한은 두지 않는다. USE_EXACT_ALARM은 Play 신고와 심사가,
-         SCHEDULE_EXACT_ALARM은 Android 14부터 사용자 허용이 필요하고 예약은 부정확 예약(inexactAllowWhileIdle)만 쓴다
-         (docs/decisions.md 2026-11-15 '첫 테스터 release에 네이티브 바닥을 미리 넣는다'). -->
+         재부팅 뒤 예약을 되살리는 리시버가 쓴다. 아래 둘은 알림을 정한 시각에 보내는 정확한 알람 권한이다. 없으면 OS가
+         늦출 수 있다(보통 1시간 안, 절전 중이면 더 늦음). USE_EXACT_ALARM(Android 13부터)은 설치할 때 허용되고 Play에
+         낼 때 신고와 심사가 필요하다. SCHEDULE_EXACT_ALARM은 Android 12에만 쓴다(설치할 때 허용되고 사용자가 끌 수 있음)
+         (docs/decisions.md 2026-12-13 'Android 알림은 정확한 알람으로 예약한다'). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
 
     <!-- 폰 DB, WebView 저장소, 쿠키 금고는 클라우드 백업과 기기 이전에서 뺀다 (docs/lms.md '쿠키 금고').
          평문 HTTP는 막는다(network_security_config). -->

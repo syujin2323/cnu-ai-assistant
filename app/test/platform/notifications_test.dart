@@ -1,12 +1,14 @@
 // 예약 알림 테스트. docs/architecture.md '알림'.
 //
-// payload 검사, 앱을 켠 알림과 실행 중에 누른 알림의 경로 넘기기, 초기화 실패, Android 알림 아이콘 리소스를 본다.
-// 플러그인 대신 정한 값을 돌려주는 가짜를 쓴다.
+// payload 검사, 앱을 켠 알림과 실행 중에 누른 알림의 경로 넘기기, 초기화 실패, Android 알림 아이콘 리소스, 정확한
+// 알람 권한과 예약 방식을 본다. 플러그인 대신 정한 값을 돌려주는 가짜를 쓰고, 예약 방식만 플러그인의 채널을 흉내 낸다.
 
 import 'dart:io';
 
 import 'package:cnu_ai_assistant/domain/notification_plan.dart';
 import 'package:cnu_ai_assistant/platform/notifications.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 앱을 켠 payload를 정해 두고, 초기화에서 받은 누름 처리기를 테스트가 부르게 하는 가짜.
@@ -64,6 +66,67 @@ void main() {
       File('$res/raw/keep.xml').readAsStringSync(),
       contains('@drawable/$icon'),
     );
+  });
+
+  group('Android 정확한 알람', () {
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+
+    /// 정확한 알람을 쓸 수 있는지가 [exact]인 기기에서 예약할 때 플러그인에 넘기는 예약 방식.
+    Future<Object?> modeWhen({required bool exact}) async {
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      AndroidFlutterLocalNotificationsPlugin.registerWith();
+      Object? mode;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'initialize':
+            return true;
+          case 'canScheduleExactNotifications':
+            return exact;
+          case 'zonedSchedule':
+            final arguments = call.arguments as Map<Object?, Object?>;
+            final android = arguments['platformSpecifics'];
+            mode = (android! as Map<Object?, Object?>)['scheduleMode'];
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final client = PluginNotificationClient();
+      await client.initialize(onTap: (_) {});
+      await client.schedule(
+        PlannedNotification(
+          id: 1,
+          kind: NotificationKind.taskStart,
+          at: DateTime(2100, 1, 1, 9),
+          body: '합성',
+        ),
+      );
+      return mode;
+    }
+
+    test('쓸 수 있으면 정한 시각에 보내는 예약을 쓴다', () async {
+      expect(await modeWhen(exact: true), 'exactAllowWhileIdle');
+    });
+
+    test('쓸 수 없으면 OS가 늦출 수 있는 예약으로 둔다', () async {
+      expect(await modeWhen(exact: false), 'inexactAllowWhileIdle');
+    });
+
+    test('매니페스트에 권한이 있다', () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+
+      expect(manifest, contains('"android.permission.USE_EXACT_ALARM"'));
+      expect(
+        manifest,
+        matches(
+          RegExp(
+            r'"android\.permission\.SCHEDULE_EXACT_ALARM"\s+'
+            'android:maxSdkVersion="32"',
+          ),
+        ),
+      );
+    });
   });
 
   group('경로 검사', () {
