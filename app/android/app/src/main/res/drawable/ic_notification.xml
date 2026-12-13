@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림의 작은 아이콘(상태 표시줄, 알림 창). 앱 아이콘의 U 체크(drawable/ic_launcher_foreground.xml)와 같은 선을 24dp 칸에
+     맞춘 것이다. 앱 아이콘 그림은 기기가 잘라 낼 여백이 있어 그대로 쓰면 다른 앱 아이콘의 절반 크기로 보인다.
+     Android는 알파만 보고 한 색으로 그리므로 흰색이다. Dart(lib/platform/notifications.dart)가 이름으로만 부르므로
+     raw/keep.xml이 release 빌드의 리소스 줄이기에서 지킨다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="760"
+    android:viewportHeight="760">
+    <group
+        android:translateX="-150"
+        android:translateY="-131">
+        <path
+            android:pathData="M282,372 L282,532 C282,652 354,726 462,726 C540,726 590,688 624,620 L778,296"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="126"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
