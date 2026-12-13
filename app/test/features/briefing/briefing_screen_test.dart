@@ -519,7 +519,7 @@ void main() {
         await scrollTo(tester, field);
         await tester.enterText(field, '목요일 8시 팀플 회의');
         await tester.pumpAndSettle();
-        await tapFinder(tester, find.byTooltip('06 AI 비서로 보내기'));
+        await tapFinder(tester, find.byTooltip('AI 비서로 보내기'));
 
         expect(app.router.state.uri.path, Routes.assistant);
 

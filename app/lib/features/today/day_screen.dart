@@ -688,7 +688,7 @@ class _ConfirmBand extends StatelessWidget {
                   style: AppText.body.copyWith(fontWeight: AppText.semibold),
                 ),
                 Text(
-                  '확정하면 02 홈에도 보여요',
+                  '확정하면 데일리에도 보여요',
                   style: AppText.caption.copyWith(color: colors.muted),
                 ),
               ],
