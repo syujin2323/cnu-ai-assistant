@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 840" width="1000" height="840" role="img" aria-labelledby="t d" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+  <title id="t">Univ Planner 시스템 구조</title>
+  <desc id="d">폰 앱이 학생 본인의 로그인으로 LMS와 통합정보시스템에 직접 연결해 마감과 시간표를 읽고 폰 DB에 저장한다. 배치 엔진과 화면은 폰 DB를 쓴다. 서버는 Firebase에 있으며 동기화 신호와 원격 설정을 보내고, AI 비서에 쓴 말을 받아 검사한 뒤 Claude Sonnet 5.5에 전달한다.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M2 1.5 8 5 2 8.5" fill="none" stroke="#5F646B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M2 1.5 8 5 2 8.5" fill="none" stroke="#2E5CEA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect x="1" y="1" width="998" height="838" rx="24" fill="#FFFFFF" stroke="#E4E7EB" stroke-width="2"/>
+
+  <!-- 학교 시스템 -->
+  <rect x="36" y="36" width="928" height="148" rx="20" fill="#FFF7F1" stroke="#F8DCCB" stroke-width="1.5"/>
+  <text x="64" y="104" font-size="21" font-weight="700" fill="#A8501A">학교 시스템</text>
+  <text x="64" y="132" font-size="16" fill="#8A6A55">읽기만 합니다</text>
+  <g fill="#FFFFFF" stroke="#F3CDB6" stroke-width="1.5"><rect x="232" y="60" width="334" height="100" rx="14"/><rect x="604" y="60" width="334" height="100" rx="14"/></g>
+  <g text-anchor="middle">
+    <text x="399" y="104" font-size="20" font-weight="700" fill="#17181C">LMS (사이버캠퍼스)</text><text x="399" y="132" font-size="16" fill="#5F646B">과제 · 퀴즈 · 영상강의 마감</text>
+    <text x="771" y="104" font-size="20" font-weight="700" fill="#17181C">통합정보시스템</text><text x="771" y="132" font-size="16" fill="#5F646B">이번 학기 시간표</text>
+  </g>
+
+  <path d="M335 192V260" stroke="#5F646B" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="358" y="221" font-size="17" font-weight="600" fill="#42464D">폰이 학생 본인의 로그인으로 직접 연결</text>
+  <text x="358" y="245" font-size="15" fill="#80858D">우리 서버를 거치지 않습니다</text>
+
+  <!-- 폰 앱 -->
+  <rect x="36" y="268" width="928" height="304" rx="20" fill="#EEF3FF" stroke="#BFD0FB" stroke-width="1.5"/>
+  <text x="64" y="405" font-size="21" font-weight="700" fill="#2E5CEA">폰 앱</text>
+  <text x="64" y="433" font-size="16" fill="#4A5E9B">Flutter</text>
+  <text x="64" y="456" font-size="16" fill="#4A5E9B">iOS · Android</text>
+  <g fill="#FFFFFF" stroke="#C9D7FB" stroke-width="1.5">
+    <rect x="232" y="292" width="206" height="106" rx="14"/><rect x="732" y="292" width="206" height="106" rx="14"/>
+    <rect x="232" y="442" width="206" height="106" rx="14"/><rect x="482" y="442" width="456" height="106" rx="14"/>
+  </g>
+  <rect x="482" y="292" width="206" height="106" rx="14" fill="#2E5CEA"/>
+  <g text-anchor="middle">
+    <text x="335" y="332" font-size="20" font-weight="700" fill="#17181C">LMS 연동</text><text x="335" y="358" font-size="16" fill="#5F646B">로그인 유지</text><text x="335" y="380" font-size="16" fill="#5F646B">자동 동기화</text>
+    <text x="585" y="332" font-size="20" font-weight="700" fill="#FFFFFF">폰 DB</text><text x="585" y="358" font-size="16" fill="#DCE6FF">할 일 · 시간표</text><text x="585" y="380" font-size="16" fill="#DCE6FF">일정 · 계획 · 내 규칙</text>
+    <text x="835" y="332" font-size="20" font-weight="700" fill="#17181C">배치 엔진</text><text x="835" y="358" font-size="16" fill="#5F646B">빈 시간 계산</text><text x="835" y="380" font-size="16" fill="#5F646B">급한 일부터 배치</text>
+    <text x="335" y="490" font-size="20" font-weight="700" fill="#17181C">보안 저장소</text><text x="335" y="518" font-size="16" fill="#5F646B">학번 · 비밀번호</text>
+    <text x="710" y="490" font-size="20" font-weight="700" fill="#17181C">화면</text><text x="710" y="518" font-size="16" fill="#5F646B">계획 · 홈 · 할 일 · 캘린더 · AI 비서</text>
+  </g>
+  <g stroke="#2E5CEA" stroke-width="2.5" fill="none">
+    <path d="M443 345H477" marker-end="url(#b)"/>
+    <path d="M693 345H727" marker-start="url(#b)" marker-end="url(#b)"/>
+    <path d="M335 437V403" marker-end="url(#b)"/>
+    <path d="M585 403V437" marker-start="url(#b)" marker-end="url(#b)"/>
+  </g>
+
+  <path d="M335 648V580" stroke="#5F646B" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="358" y="609" font-size="17" font-weight="600" fill="#42464D">동기화 신호</text>
+  <text x="358" y="633" font-size="15" fill="#80858D">원격 설정</text>
+  <path d="M585 580V648" stroke="#5F646B" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text x="608" y="609" font-size="17" font-weight="600" fill="#42464D">AI 비서에 쓴 말</text>
+  <text x="608" y="633" font-size="15" fill="#80858D">AI 사용에 동의한 학생만</text>
+
+  <!-- 서버 -->
+  <rect x="36" y="656" width="676" height="148" rx="20" fill="#F5F6F8" stroke="#DDE0E5" stroke-width="1.5"/>
+  <text x="64" y="714" font-size="21" font-weight="700" fill="#42464D">서버</text>
+  <text x="64" y="742" font-size="16" fill="#5F646B">Firebase</text>
+  <text x="64" y="765" font-size="16" fill="#5F646B">서울 리전</text>
+  <g fill="#FFFFFF" stroke="#D3D7DD" stroke-width="1.5"><rect x="232" y="680" width="206" height="100" rx="14"/><rect x="482" y="680" width="206" height="100" rx="14"/></g>
+  <g text-anchor="middle">
+    <text x="335" y="724" font-size="20" font-weight="700" fill="#17181C">신호 · 설정</text><text x="335" y="752" font-size="16" fill="#5F646B">FCM · Remote Config</text>
+    <text x="585" y="714" font-size="20" font-weight="700" fill="#17181C">AI 게이트웨이</text><text x="585" y="740" font-size="16" fill="#5F646B">Cloud Functions</text><text x="585" y="762" font-size="16" fill="#5F646B">인증 · 한도 · 응답 검사</text>
+  </g>
+  <path d="M719 730H757" stroke="#5F646B" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <rect x="765" y="656" width="199" height="148" rx="20" fill="#FFFFFF" stroke="#2E5CEA" stroke-width="2"/>
+  <g text-anchor="middle">
+    <text x="864" y="713" font-size="20" font-weight="700" fill="#17181C">Claude</text><text x="864" y="739" font-size="17" font-weight="600" fill="#2E5CEA">Sonnet 5.5</text><text x="864" y="767" font-size="16" fill="#5F646B">말 알아듣기</text>
+  </g>
+</svg>
