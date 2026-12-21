@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 408" width="1000" height="408" role="img" aria-labelledby="t d" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+  <title id="t">사람이 하던 네 단계 가운데 세 단계를 앱이 대신한다</title>
+  <desc id="d">지금은 학생이 LMS에서 과목마다 확인하고, 캘린더에 옮겨 적고, 언제 할지 계획을 짠 뒤에야 할 일을 시작한다. Univ Planner에서는 앱이 마감과 시간표를 자동으로 모으고 빈 시간에 할 일을 놓아 제안하므로 학생은 확정하고 시작하기만 하면 된다.</desc>
+  <rect x="1" y="1" width="998" height="406" rx="24" fill="#FFFFFF" stroke="#E4E7EB" stroke-width="2"/>
+
+  <!-- 지금 -->
+  <text x="36" y="52" font-size="20" font-weight="700" fill="#5F646B">지금은<tspan dx="14" font-size="17" font-weight="400" fill="#80858D">네 단계를 모두 학생이 합니다</tspan></text>
+  <g fill="#F4F5F7" stroke="#DDE0E5" stroke-width="1.5">
+    <rect x="36" y="72" width="208" height="108" rx="16"/>
+    <rect x="276" y="72" width="208" height="108" rx="16"/>
+    <rect x="516" y="72" width="208" height="108" rx="16"/>
+    <rect x="756" y="72" width="208" height="108" rx="16"/>
+  </g>
+  <g font-size="20" font-weight="600" fill="#42464D" text-anchor="middle">
+    <text x="140" y="112">LMS에 들어가</text><text x="140" y="140">과목마다 확인</text>
+    <text x="380" y="112">캘린더에 하나씩</text><text x="380" y="140">옮겨 적기</text>
+    <text x="620" y="112">언제 할지</text><text x="620" y="140">계획 짜기</text>
+    <text x="860" y="112">드디어</text><text x="860" y="140">할 일 시작하기</text>
+  </g>
+  <g font-size="15" font-weight="600" fill="#80858D" text-anchor="middle">
+    <text x="140" y="167">학생</text><text x="380" y="167">학생</text><text x="620" y="167">학생</text><text x="860" y="167">학생</text>
+  </g>
+  <g fill="none" stroke="#B4B9C1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M253 126h14m-6-6 6 6-6 6"/><path d="M493 126h14m-6-6 6 6-6 6"/><path d="M733 126h14m-6-6 6 6-6 6"/>
+  </g>
+
+  <path d="M36 204H964" stroke="#EEEFF2" stroke-width="2"/>
+
+  <!-- Univ Planner -->
+  <text x="36" y="252" font-size="20" font-weight="700" fill="#2E5CEA">Univ Planner에서는<tspan dx="14" font-size="17" font-weight="400" fill="#5F646B">앞의 세 단계를 앱이 대신합니다</tspan></text>
+  <g fill="#E7EEFE" stroke="#BFD0FB" stroke-width="1.5">
+    <rect x="36" y="272" width="448" height="108" rx="16"/>
+    <rect x="516" y="272" width="208" height="108" rx="16"/>
+  </g>
+  <rect x="756" y="272" width="208" height="108" rx="16" fill="#FFFFFF" stroke="#2E5CEA" stroke-width="2.5"/>
+  <g font-size="20" font-weight="700" fill="#1F3E9E" text-anchor="middle">
+    <text x="260" y="326">마감과 시간표를 자동으로 모으기</text>
+    <text x="620" y="312">빈 시간에</text><text x="620" y="340">할 일 놓기</text>
+    <text x="860" y="312" fill="#17181C">확정하고</text><text x="860" y="340" fill="#17181C">시작하기</text>
+  </g>
+  <g font-size="15" font-weight="700" text-anchor="middle">
+    <text x="260" y="354" fill="#2E5CEA">앱</text><text x="620" y="367" fill="#2E5CEA">앱</text><text x="860" y="367" fill="#5F646B">학생</text>
+  </g>
+  <g fill="none" stroke="#8FAAF3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M493 326h14m-6-6 6 6-6 6"/><path d="M733 326h14m-6-6 6 6-6 6"/>
+  </g>
+</svg>

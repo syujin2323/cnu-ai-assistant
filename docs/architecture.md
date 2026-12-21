@@ -77,7 +77,7 @@ cnu-ai-assistant/
 ├── schema/                   앱·서버 공용 JSON Schema: parse_result.schema.json, extract_result.schema.json(스토어 공개 뒤), samples/(합성 예시)
 ├── Makefile                  개발 명령(`make check` 등). 아래 '확인과 CI'의 명령과 같습니다
 ├── firebase.json, firestore.rules, firestore.indexes.json
-└── docs/
+└── docs/                     설계 문서와 결정 기록. images/는 README에 쓰는 그림
 ```
 
 - `domain/`은 Flutter, drift, Firebase를 import하지 않습니다. 모델 클래스(`Course`, `LmsItem`, `Task`, `Event`, `PlanBlock` 등)는 `domain/models/`에 한 벌만 두고, drift 테이블은 `@UseRowClass`로 이 클래스를 행으로 씁니다(`settings`만 예외로 생성 행 `SettingRow`와 값 객체 `AppSettings`를 씁니다). `data/`에 별도 모델이나 매퍼를 두지 않고, 쓰기는 생성된 companion으로 합니다. 배치 엔진의 중간 값은 `domain/planner/`(`TimeSpan`과 구간 연산, `Schedule`, `DayAvailability`, 하루 시간표 항목 `DayItem`), 규칙 값 클래스(`MinuteRange` 등)는 `domain/rules.dart`에 둡니다. `fromJson`/`toJson`은 JSON이 필요한 모델(`BlockReason`, `RuleParams` 등)에만 손으로 쓰고, 서버와 맞출 필드 이름은 `schema/`를 따릅니다. 배치 엔진과 날짜 규칙은 여기서 단위 테스트로 지킵니다.
