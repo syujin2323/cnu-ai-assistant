@@ -10,8 +10,8 @@
 #     이스케이프(\/)·퍼센트 인코딩(%3A·%2F)·HTML 엔티티(&#x2F;)를 풀어 보고, 프로토콜 없는 //호스트도 본다.
 # 보는 곳
 #   - PR의 모든 커밋에서 추가된 줄. 중간 커밋에 넣었다 지운 값도 PR 기록에 남으므로 커밋마다 본다.
-#     병합 커밋은 결합 diff(--cc)로 봐서 충돌을 풀며 새로 넣은 줄도 본다. 이 스크립트 파일도 예외 없이
-#     본다(자체 시험의 쿠키 꼴 샘플은 파일에 그대로 두지 않고 실행할 때 만든다).
+#     병합 커밋은 결합 diff(--cc)로 봐서 충돌을 풀며 새로 넣은 줄도 본다. 이 스크립트 파일도 본다.
+#     예외는 아래 REVIEWED_SAMPLE_COMMIT 하나다(자체 시험의 쿠키 꼴 샘플은 파일에 그대로 두지 않고 실행할 때 만든다).
 #   - PR 제목·본문(squash 병합 때 develop 기록에 남는다)과 커밋 메시지
 #   - 바이너리 파일은 내용을 볼 수 없어 경고만 낸다.
 # 일치한 값은 로그에 남지 않도록 출력하지 않고 파일 이름만 알린다.
@@ -37,6 +37,11 @@ STUDENT_NO_RE='(^|[^0-9])20[0-9]{7}([^0-9]|$)'
 NAMES_FORMAT_RE='^[A-Za-z0-9_.-]+([|][A-Za-z0-9_.-]+)*$'
 
 SELF_PATH='.github/scripts/leak-check.sh'
+# 확인한 합성 샘플 커밋 하나. #24가 자체 시험 샘플(값은 모두 지어낸 것)을 이 파일에 그대로 적었다. #51에서 실행할 때
+# 만들도록 바꿨지만 커밋 기록에는 남아 있어, develop 전체를 보는 release PR에서 걸린다. 이 커밋이 이 파일에 더한 줄에서만
+# 쿠키 꼴과 토큰 모양을 넘기고 LMS 쿠키 이름은 그대로 본다. 커밋 해시는 내용으로 정해지므로 다른 줄이 섞일 수 없다.
+# 이 커밋이 main에 합쳐지면 검사 범위에서 빠지므로 예외도 지운다. 걸린 PR을 통과시키려고 다른 커밋을 적지 않는다.
+REVIEWED_SAMPLE_COMMIT='4228729244819310f0448a13fbb0b099b071c682'
 
 work="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/leak-check.XXXXXX")"
 names_file=""
@@ -60,12 +65,29 @@ grep_rc() {
 # 파일 $1의 줄에 쿠키 헤더·쿠키 문자열·토큰·LMS 쿠키 이름이 있으면 0
 has_secret() {
   grep_rc -Eiq -e "$COOKIE_HEADER_RE" -e "$COOKIE_STRING_RE" -e "$JWT_RE" -- "$1" && return 0
-  if [[ -n "$names_file" ]]; then
-    # 이름은 정규식이 아닌 고정 문자열로, 단어 경계(-w)를 붙여 찾는다.
-    # 경계가 없으면 짧은 이름이 다른 낱말 속에 맞아 모든 PR이 걸린다.
-    grep_rc -Fiwq -f "$names_file" -- "$1" && return 0
-  fi
-  return 1
+  has_cookie_name "$1"
+}
+
+# 파일 $1의 줄에 LMS 쿠키 이름이 있으면 0. 이름을 받지 못했으면(포크 PR) 1
+has_cookie_name() {
+  [[ -n "$names_file" ]] || return 1
+  # 이름은 정규식이 아닌 고정 문자열로, 단어 경계(-w)를 붙여 찾는다.
+  # 경계가 없으면 짧은 이름이 다른 낱말 속에 맞아 모든 PR이 걸린다.
+  grep_rc -Fiwq -f "$names_file" -- "$1"
+}
+
+# 범위 $1의 파일 $2에서 걸린 줄이 모두 REVIEWED_SAMPLE_COMMIT이 이 스크립트 파일에 더한 합성 샘플이면 0.
+# 그 커밋을 뺀 줄은 모두 다시 보고, LMS 쿠키 이름은 그 커밋의 줄까지 본다($3: 그 파일에 추가된 줄 전부).
+# git이나 awk가 실패하면 넘기지 않는다.
+only_reviewed_sample() {
+  local range="$1" file="$2" all_lines="$3" rest="$work/rest"
+  [[ "$file" == "$SELF_PATH" ]] || return 1
+  if has_cookie_name "$all_lines"; then return 1; fi
+  git log --format='commit %H' -p -U0 --cc "$range" -- "$file" \
+    | awk -v skip="$REVIEWED_SAMPLE_COMMIT" '
+        /^commit / { keep = ($2 != skip); next }
+        keep && /^\+/ && !/^\+\+\+ /' > "$rest" || return 1
+  if has_secret "$rest"; then return 1; fi
 }
 
 # 합성 샘플의 추가된 줄(파일 $1)에 example.invalid 밖 호스트나 학번 꼴 숫자가 있으면 0.
@@ -149,7 +171,7 @@ scan_pr() {
     git log --format= -p -U0 --cc "$range" -- "$file" \
       | { grep -E '^\+' || true; } | { grep -vE '^\+\+\+ ' || true; } > "$lines"
     [[ -s "$lines" ]] || continue
-    if has_secret "$lines"; then
+    if has_secret "$lines" && ! only_reviewed_sample "$range" "$file" "$lines"; then
       echo "::error file=$file::추가된 줄에 쿠키 헤더, 토큰, LMS 쿠키 이름으로 보이는 문자열이 있습니다(이 PR의 커밋 가운데 하나). 쿠키 헤더 꼴과 토큰 모양이 아닌 합성 값으로 바꾸세요. 실제 값이었으면 지운 커밋도 PR 기록에 남으므로 발급한 곳에서 먼저 폐기하세요."
       found=1
     fi
@@ -312,9 +334,10 @@ SAMPLES
 }
 
 # 임시 레포($1)의 $2..$3 범위를 LMS_COOKIE_NAMES=$5로 검사해 종료 코드가 $4인지 본다. $6은 PR을 낸 레포와
-# 이 레포의 이름이다(비우면 포크 PR처럼 이름이 없어도 경고만 낸다).
+# 이 레포의 이름이다(비우면 포크 PR처럼 이름이 없어도 경고만 낸다). $7은 확인한 샘플 커밋으로 볼 커밋이다.
 self_test_scan_case() {
   local repo="$1" base_ref="$2" head_ref="$3" expect="$4" names="$5" own="${6:-}" rc=0
+  local REVIEWED_SAMPLE_COMMIT="${7:-$REVIEWED_SAMPLE_COMMIT}"
   git -C "$repo" update-ref refs/remotes/origin/self-test "$base_ref"
   (cd "$repo" && names_file="" && BASE=self-test HEAD_SHA="$head_ref" HEAD_REPO="$own" REPO="$own" PR_TITLE=self-test PR_BODY= \
     LMS_COOKIE_NAMES="$names" scan_pr) > /dev/null 2>&1 || rc=$?
@@ -326,7 +349,7 @@ self_test_scan_case() {
 
 # 임시 레포에서 scan_pr을 돌려 본다. 모두 맞으면 0이다.
 self_test_scan() {
-  local repo="$work/scan-repo" base_a base_b base_c base_d bad=0
+  local repo="$work/scan-repo" base_a add_a base_b base_c base_d base_e bad=0
   local -a git_in=(git -C "$repo" -c user.name=leak-check -c user.email=leak-check@example.invalid
     -c commit.gpgsign=false -c core.hooksPath=/dev/null)
   git init -q "$repo"
@@ -335,6 +358,7 @@ self_test_scan() {
   # A: 쿠키 줄을 넣었다가 다음 커밋에서 지운다(PR 기록에는 남는다).
   printf '%s\n' "${CK}: SAMPLEID=abc123" > "$repo/a.txt"
   "${git_in[@]}" add a.txt && "${git_in[@]}" commit -q -m add
+  add_a="$("${git_in[@]}" rev-parse HEAD)"
   "${git_in[@]}" rm -q a.txt && "${git_in[@]}" commit -q -m remove
   base_b="$("${git_in[@]}" rev-parse HEAD)"
   # B: 이 스크립트 파일 자리에 쿠키 줄을 넣는다.
@@ -349,14 +373,24 @@ self_test_scan() {
   # D: LMS 쿠키 이름으로만 잡히는 줄
   printf '%s\n' "id = 'SAMPLENAME'" > "$repo/d.txt"
   "${git_in[@]}" add d.txt && "${git_in[@]}" commit -q -m name
+  base_e="$("${git_in[@]}" rev-parse HEAD)"
+  # E: 이 스크립트 파일에 쿠키 줄을 하나 더 넣는다.
+  printf '%s\n' "final ${ck} = 'OTHERID=def456'" >> "$repo/$SELF_PATH"
+  "${git_in[@]}" add "$SELF_PATH" && "${git_in[@]}" commit -q -m script-again
 
   self_test_scan_case "$repo" "$base_a" "$base_b" 1 '' || bad=1
   self_test_scan_case "$repo" "$base_b" "$base_c" 1 '' || bad=1
   self_test_scan_case "$repo" "$base_c" "$base_d" 0 '' || bad=1
   # 비밀값 끝의 줄바꿈은 지우고 이름으로 잡는다. 이름 사이를 줄바꿈으로 나눈 값과 이 레포 PR의 빈 값은 검사 실패(2)다.
-  self_test_scan_case "$repo" "$base_d" HEAD 1 $'OTHERNAME|SAMPLENAME\n' || bad=1
-  self_test_scan_case "$repo" "$base_d" HEAD 2 $'OTHERNAME\nSAMPLENAME' || bad=1
+  self_test_scan_case "$repo" "$base_d" "$base_e" 1 $'OTHERNAME|SAMPLENAME\n' || bad=1
+  self_test_scan_case "$repo" "$base_d" "$base_e" 2 $'OTHERNAME\nSAMPLENAME' || bad=1
   self_test_scan_case "$repo" "$base_c" "$base_d" 2 '' self-test/repo || bad=1
+  # 확인한 샘플 커밋: 그 커밋이 이 스크립트 파일에 더한 줄만 넘긴다. 그 줄의 LMS 쿠키 이름, 같은 파일의 다른 커밋,
+  # 다른 파일에 더한 줄은 그대로 잡는다.
+  self_test_scan_case "$repo" "$base_b" "$base_c" 0 '' '' "$base_c" || bad=1
+  self_test_scan_case "$repo" "$base_b" "$base_c" 1 'SAMPLEID' '' "$base_c" || bad=1
+  self_test_scan_case "$repo" "$base_b" HEAD 1 '' '' "$base_c" || bad=1
+  self_test_scan_case "$repo" "$base_a" "$base_b" 1 '' '' "$add_a" || bad=1
   return "$bad"
 }
 
