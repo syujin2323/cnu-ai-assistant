@@ -1,3 +1,66 @@
 .env
 .env.*
 !.env.example
+
+# Firebase 설정 파일과 로컬 비밀값 (docs/architecture.md)
+firebase_options.dart
+google-services.json
+GoogleService-Info.plist
+.secret.local
+# flutterfire configure 기록(프로젝트 ID·앱 ID). 레포 루트의 firebase.json(에뮬레이터 설정)은 커밋한다.
+app/firebase.json
+# firebase use가 만드는 프로젝트 ID 기록. 각자 firebase use --add로 만든다.
+.firebaserc
+
+# 앱 서명 파일
+key.properties
+*.jks
+*.keystore
+
+# OS·IDE 파일, 기기마다 다른 로컬 설정
+.DS_Store
+.idea/
+*.iml
+local.properties
+
+# 의존성과 빌드 산출물 (docs/architecture.md 실행 방법)
+node_modules/
+.dart_tool/
+build/
+coverage/
+functions/lib/
+functions/src/schema/
+
+# 로그, Firebase CLI·에뮬레이터 로컬 산출물
+*.log
+.firebase/
+
+# iOS 서명·배포 파일, Firebase 서비스 계정 키
+*.p12
+*.p8
+*.mobileprovision
+*-adminsdk-*.json
+
+# 네트워크 캡처 파일 (쿠키와 실제 응답이 들어간다, docs/lms.md)
+*.har
+*.chls
+*.chlsj
+*.saz
+*.pcap
+*.pcapng
+*.mitm
+
+# 기기에서 꺼낸 폰 DB 사본 (LMS 할 일·시간표·규칙이 들어간다). 합성 DB 고정 파일이 필요하면
+# !app/test/**/fixtures/*.sqlite처럼 예외를 둔다
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# 빌드 산출물 (Firebase 설정이 들어간다)
+*.apk
+*.aab
+*.ipa
+*.xcarchive

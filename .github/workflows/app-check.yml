@@ -1,0 +1,184 @@
+name: app-check
+
+# develop 필수 검사라 모든 PR(develop → main release PR 포함)과 develop push에서 돈다. 경로 필터를 워크플로에 두면
+# 앱을 바꾸지 않은 PR에서 검사가 생기지 않아 필수로 둘 수 없으므로, 첫 잡에서 바뀐 경로를 보고 앱과 관계없는 변경이면
+# 뒤 잡을 건너뛰고 성공으로 끝낸다(docs/decisions.md 2026-11-14 'app-check·pr-rules·leak-check를 develop 필수 검사로 둔다').
+#
+# 검사는 잡 여럿으로 나눠 동시에 돌리고(생성 파일, 포맷·분석, 테스트 조각 8개), 마지막 `app-check` 잡이 결과를
+# 모은다. 필수 검사 이름은 이 마지막 잡의 이름이므로 잡을 나누거나 조각 수를 바꿔도 규칙 세트는 그대로다
+# (docs/decisions.md 2026-12-09 'app-check를 잡 여럿으로 나눠 동시에 돌린다').
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions: {}
+
+# 같은 PR에 새 커밋을 올리면 앞 커밋의 검사는 멈춘다. develop push는 실행마다 다른 그룹이라 서로 멈추지 않는다.
+concurrency:
+  group: app-check-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: app-changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # app/·schema/·이 워크플로·공용 준비 액션·Makefile, 그리고 docs/architecture.md(디자인 토큰·모션 표를 테스트가
+      # 읽음)가 바뀌었을 때만 뒤 잡을 돌린다. 비교할 커밋을 찾지 못하면(새 브랜치의 첫 push 등) 모두 돌린다.
+      - name: 바뀐 경로 보기
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="$PR_BASE"
+          if [[ "$EVENT" == "push" ]]; then base="$PUSH_BEFORE"; fi
+          if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$base" HEAD | grep -Eq '^(app/|schema/|\.github/workflows/app-check\.yml$|\.github/actions/flutter-setup/|Makefile$|docs/architecture\.md$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "앱과 관계없는 변경이라 검사를 건너뜁니다."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # drift 테이블·쿼리를 바꾸고 생성 파일(*.g.dart)을 다시 만들지 않으면 analyze·test는 통과해도 실제 DB 스키마
+  # (생성된 CREATE TABLE)가 코드·문서와 달라진다. 생성 파일을 다시 만들어 보고 바뀌거나 새로 생긴 파일이 있으면 실패한다.
+  # git diff는 커밋하지 않은 새 생성 파일을 못 보므로 전후 체크섬을 비교한다. 레포 루트의 make gen-check와 같은 검사다.
+  generated:
+    name: app-generated
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/flutter-setup
+        with:
+          firebase-options: ${{ secrets.FIREBASE_OPTIONS_DART }}
+      - name: drift 생성 파일 검사
+        run: |
+          snapshot() { find lib -name '*.g.dart' -type f -exec cksum {} + | sort; }
+          before="$(snapshot)"
+          if ! dart run build_runner build -d; then
+            echo "::error::build_runner가 실패했습니다. 위 로그의 오류를 고친 뒤 레포 루트에서 make gen으로 다시 만들어 보세요."
+            exit 1
+          fi
+          if [[ "$(snapshot)" != "$before" ]]; then
+            git status --short -- '*.g.dart'
+            echo "::error::drift 생성 파일이 최신이 아닙니다. 레포 루트에서 make gen을 돌려 위에 나온 생성 파일을 함께 커밋하세요."
+            exit 1
+          fi
+
+  static:
+    name: app-static
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/flutter-setup
+        with:
+          firebase-options: ${{ secrets.FIREBASE_OPTIONS_DART }}
+
+      # 대상은 lib test다. macOS의 flutter pub get이 build/ios/SourcePackages에 만드는 패키지 사본까지 '.'에 잡혀 로컬 검사가 늘 실패하므로 로컬과 같은 명령을 쓴다.
+      - name: 코드 포맷 검사
+        run: |
+          if ! dart format --output=none --set-exit-if-changed lib test; then
+            echo "::error::dart format으로 맞추지 않은 Dart 파일이 있습니다. 위에 나온 파일을 app/에서 dart format으로 맞춘 뒤 커밋하세요."
+            exit 1
+          fi
+
+      - name: 정적 분석
+        run: |
+          if ! flutter analyze; then
+            echo "::error::flutter analyze가 문제를 찾았습니다. 위 목록을 고친 뒤 커밋하세요. 경고와 정보(info)도 모두 0개여야 합니다."
+            exit 1
+          fi
+
+  # test/의 모든 *_test.dart를 이름 순서로 세워 조각마다 번갈아 나눈다(조각 i는 i, i+8, i+16번째 파일). 모든 조각을
+  # 합치면 `flutter test`가 도는 파일과 같다. 테스트 시간의 대부분이 파일마다의 컴파일이라 파일 단위로 나눈다.
+  test:
+    name: app-test (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/flutter-setup
+        with:
+          firebase-options: ${{ secrets.FIREBASE_OPTIONS_DART }}
+      - name: 테스트
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 8
+        run: |
+          mapfile -t files < <(find test -name '*_test.dart' -type f | LC_ALL=C sort | awk -v n="$SHARDS" -v i="$SHARD" '(NR - 1) % n == i')
+          if (( ${#files[@]} == 0 )); then
+            echo "이 조각에 테스트 파일이 없습니다."
+            exit 0
+          fi
+          echo "테스트 파일 ${#files[@]}개를 돌립니다."
+          if ! flutter test "${files[@]}"; then
+            echo "::error::flutter test가 실패했습니다. 위 로그에서 실패한 테스트를 확인하고 app/에서 flutter test로 다시 돌려 보세요."
+            exit 1
+          fi
+
+  # 필수 검사 이름. 앞 잡이 모두 성공했거나 앱과 관계없는 변경이라 건너뛰었을 때만 성공한다(실패·취소는 실패).
+  app-check:
+    name: app-check
+    needs: [changes, generated, static, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 결과 모으기
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [[ "$result" != "success" && "$result" != "skipped" ]]; then
+              echo "::error::앞 잡 가운데 성공하지 못한 것이 있습니다($RESULTS). 실패한 잡의 로그를 확인하세요."
+              exit 1
+            fi
+          done
